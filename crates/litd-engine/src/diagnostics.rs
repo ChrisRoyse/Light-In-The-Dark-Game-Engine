@@ -61,6 +61,6 @@ pub fn log_engine_error(context: &'static str, error: &EngineError) -> ErrorRepo
     report
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "diagnostics_tests.rs"]
 mod tests;

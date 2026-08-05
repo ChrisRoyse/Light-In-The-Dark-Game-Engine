@@ -292,6 +292,6 @@ pub(crate) fn invalid_placement_brush_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "placement_brush_tests.rs"]
 mod tests;

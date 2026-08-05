@@ -1,6 +1,6 @@
 //! #1559: worktree-portable fixture paths for the binary crate's tests.
 //!
-//! The editor's `#[cfg(test)]` fixtures used to bake `C:\code\GameEditor\...` literals for the
+//! The editor's `#[cfg(all(test, feature = "full-tests"))]` fixtures used to bake `C:\code\GameEditor\...` literals for the
 //! executable path and repo root. Those pass only on a checkout at exactly that location and go
 //! stale in a linked git worktree or any other clone — the same disease #1543 killed for the
 //! asset vault, one target further out. These helpers resolve both at RUNTIME through the one

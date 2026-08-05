@@ -371,6 +371,6 @@ fn validate_subsystem_uses(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "structured_capability_coverage_tests.rs"]
 mod tests;

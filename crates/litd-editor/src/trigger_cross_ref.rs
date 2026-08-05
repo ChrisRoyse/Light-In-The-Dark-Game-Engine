@@ -151,6 +151,6 @@ pub fn answer_cross_ref(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_cross_ref_tests.rs"]
 mod tests;

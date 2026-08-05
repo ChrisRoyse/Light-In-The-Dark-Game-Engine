@@ -459,18 +459,18 @@ fn finish_story_mutation(
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_lore_entry_tests.rs"]
 mod lore_entry_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_lore_graph_tests.rs"]
 mod lore_graph_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_lore_surface_tests.rs"]
 mod lore_surface_tests;

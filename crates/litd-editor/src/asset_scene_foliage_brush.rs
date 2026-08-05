@@ -461,6 +461,6 @@ fn point_in_brush(xz: [f32; 2], center_xz: [f32; 2], radius: f32) -> bool {
 mod foliage_brush_support;
 use foliage_brush_support::*;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_scene_foliage_brush_tests.rs"]
 mod tests;

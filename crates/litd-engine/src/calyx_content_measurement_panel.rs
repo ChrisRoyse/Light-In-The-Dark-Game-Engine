@@ -171,6 +171,6 @@ pub(super) fn measurement_failed(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "calyx_content_measurement_panel_tests.rs"]
 mod tests;

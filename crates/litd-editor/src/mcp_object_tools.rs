@@ -471,6 +471,6 @@ pub(super) fn invalid_mcp_object(
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_object_tools_tests.rs"]
 mod tests;

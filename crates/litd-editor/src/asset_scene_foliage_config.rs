@@ -244,7 +244,7 @@ fn write_foliage_config_bytes(
     Ok(readback)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(crate) fn seed_default_foliage_config(
     path: &Path,
 ) -> Result<CalyxJsonStoreReadback, EngineError> {
@@ -262,7 +262,7 @@ pub(crate) fn seed_default_foliage_config(
 /// edit fails loud with a clear expected-vs-actual diff, while a legitimate edit updates exactly
 /// ONE literal here. To refresh after an intentional edit:
 /// `sha256sum crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json`.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(crate) const DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256: &str =
     "3598cf406d6069f907fd7091eb26b8ea918b6a5f5a1009df9a05e04a12b9274d";
 
@@ -277,7 +277,7 @@ pub(crate) const DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256: &str =
 /// drift (see `DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256`); the callers pin the derived value against the
 /// golden literal for that. The semantic assertions (prototype/patch/clump counts, render modes,
 /// cull range) still pin the config's meaning, so a content-changing edit is not silently masked.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(crate) fn default_foliage_config_source_sha256() -> String {
     format!("{:x}", Sha256::digest(DEFAULT_CONFIG_JSON.as_bytes()))
 }
@@ -476,6 +476,6 @@ fn validate_patches(
 mod foliage_config_support;
 use foliage_config_support::*;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_scene_foliage_config_tests.rs"]
 mod tests;

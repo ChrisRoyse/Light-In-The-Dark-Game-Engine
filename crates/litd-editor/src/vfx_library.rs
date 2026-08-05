@@ -307,6 +307,6 @@ fn library_error(field: impl Into<String>, reason: impl Into<String>) -> EngineE
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "vfx_library_tests.rs"]
 mod tests;

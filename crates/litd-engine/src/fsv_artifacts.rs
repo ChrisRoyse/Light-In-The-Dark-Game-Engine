@@ -443,7 +443,7 @@ fn issue1344_immutable_fsv_runs_preserve_historical_reports() {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 fn artifact_state(slug: &str) -> Value {
     let root = issue_root(slug);
     let runs_dir = root.join("runs");

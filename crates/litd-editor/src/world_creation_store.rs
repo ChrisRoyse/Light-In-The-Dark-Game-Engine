@@ -344,6 +344,6 @@ fn hex_preview(bytes: &[u8]) -> String {
         .join("")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_creation_store_tests.rs"]
 mod tests;

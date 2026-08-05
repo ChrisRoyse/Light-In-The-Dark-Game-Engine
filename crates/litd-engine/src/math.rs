@@ -225,7 +225,7 @@ fn fixed_from_i128(value: i128, operation: &'static str) -> Result<Fixed, Engine
     Ok(Fixed(value as i64))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

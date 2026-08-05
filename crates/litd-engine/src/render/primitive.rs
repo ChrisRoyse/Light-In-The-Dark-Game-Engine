@@ -426,6 +426,6 @@ fn line_pairs() -> Vec<[f32; 3]> {
     ]
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "primitive_tests.rs"]
 mod tests;

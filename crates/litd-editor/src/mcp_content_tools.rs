@@ -2,7 +2,7 @@
 //!
 //! `author_race` is the keystone that lets an editor author write a race straight into the
 //! CANONICAL engine content-panel vault, so the row loads at runtime (via
-//! `litd_engine::calyx_content_runtime`) instead of living only in a `#[cfg(test)]` fixture.
+//! `litd_engine::calyx_content_runtime`) instead of living only in a `#[cfg(all(test, feature = "full-tests"))]` fixture.
 //!
 //! The record is built through the SAME canonical builder the fixture uses
 //! (`race_spec_content_records`), which forces the `editor://` source path, forbids self-attesting
@@ -25,7 +25,7 @@ pub const AUTHOR_RACE_TOOL: &str = "litd.editor.rpg.author_race";
 
 /// The one race id the #1455 vertical slice loads at editor boot. The Elf row is authored by the
 /// `author_race` tool (or the FSV harness) into the canonical vault; boot freezes it back so it is
-/// live and editable, not stranded in a `#[cfg(test)]` fixture.
+/// live and editable, not stranded in a `#[cfg(all(test, feature = "full-tests"))]` fixture.
 pub const ELF_RACE_CONTENT_ID: &str = "race.elf";
 
 /// Outcome of the boot-time authored-content load. Held by the editor app so the content browser
@@ -206,6 +206,6 @@ fn invalid_mcp_content(field: impl Into<String>, reason: impl Into<String>) -> E
     EngineError::RpgStatsInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_content_tools_tests.rs"]
 mod tests;

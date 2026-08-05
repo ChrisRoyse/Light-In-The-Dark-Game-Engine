@@ -353,6 +353,6 @@ pub(crate) fn heightmap_error(field: impl Into<String>, reason: impl Into<String
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "terrain_heightmap_tests.rs"]
 mod tests;

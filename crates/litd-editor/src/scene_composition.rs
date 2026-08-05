@@ -400,6 +400,6 @@ fn invalid_scene_composition_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "scene_composition_tests.rs"]
 mod tests;

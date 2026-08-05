@@ -317,6 +317,6 @@ fn check_tech_list_len(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_tech_fields_tests.rs"]
 mod tests;

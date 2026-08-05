@@ -317,7 +317,7 @@ impl World {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn issue1331_set_slot_generation_for_test(
         &mut self,
         entity: Entity,
@@ -326,12 +326,12 @@ impl World {
         self.slots[entity.index() as usize].generation = generation;
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn issue1331_entity_for_slot_for_test(&self, index: u32) -> Entity {
         Entity::new(index, self.slots[index as usize].generation)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn issue1331_push_free_slot_for_test(&mut self, index: u32) {
         self.free_slots.push(index);
     }
@@ -426,7 +426,7 @@ impl<T: Event> EventQueueDyn for EventQueue<T> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

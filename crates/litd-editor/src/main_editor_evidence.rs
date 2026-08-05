@@ -2,7 +2,7 @@ use super::*;
 use litd_engine::render::editor_world::EditorViewportRect;
 
 impl EditorShellRuntime {
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub fn evidence(&self) -> EditorShellRuntimeEvidence {
         self.evidence_for_render_target(
             self.plan.settings.viewport_width.round().max(1.0) as u32,

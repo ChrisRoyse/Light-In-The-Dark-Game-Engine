@@ -164,6 +164,6 @@ pub fn load_frozen_content_for_sim(
     Ok(FrozenContentTable::freeze(store, ids)?.artifacts())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "calyx_content_runtime_tests.rs"]
 mod tests;

@@ -17,6 +17,6 @@ pub use wayfinding_authoring_validate::{
     build_wayfinding_ledger, validate_wayfinding_ledger, validate_wayfinding_request,
 };
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "wayfinding_authoring_tests.rs"]
 mod tests;

@@ -277,9 +277,9 @@ struct TopBarLayout {
     view_width: f32,
     play_width: f32,
     play_label: &'static str,
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     available_width: f32,
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     reserved_width: f32,
 }
 
@@ -306,12 +306,12 @@ impl TopBarLayout {
         let help_width = 48.0;
         let build_width = 78.0;
         let view_width = 74.0;
-        #[cfg(test)]
+        #[cfg(all(test, feature = "full-tests"))]
         let mode_width_total: f32 = _modes
             .iter()
             .map(|mode| mode_width(*mode, compact_labels))
             .sum();
-        #[cfg(test)]
+        #[cfg(all(test, feature = "full-tests"))]
         let reserved_width = title_width
             + if full_title { 8.0 } else { 4.0 }
             + command_width
@@ -343,9 +343,9 @@ impl TopBarLayout {
             view_width,
             play_width,
             play_label: play_button_label(running, full_play),
-            #[cfg(test)]
+            #[cfg(all(test, feature = "full-tests"))]
             available_width: available,
-            #[cfg(test)]
+            #[cfg(all(test, feature = "full-tests"))]
             reserved_width,
         }
     }
@@ -368,7 +368,7 @@ impl TopBarLayout {
         (remaining_after_modes - trailing_controls).max(0.0)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     fn fits(self) -> bool {
         self.reserved_width <= self.available_width + 0.5
     }
@@ -403,7 +403,7 @@ fn play_button_label(running: bool, full_play: bool) -> &'static str {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

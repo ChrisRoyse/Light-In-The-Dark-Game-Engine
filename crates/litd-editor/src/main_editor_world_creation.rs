@@ -134,7 +134,7 @@ impl WorldCreationRuntime {
         Self::new(aster_dir_from_env()?)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(super) fn new(aster_dir: PathBuf) -> Result<Self, EngineError> {
         Ok(Self {
             aster_dir,
@@ -417,6 +417,6 @@ fn level_pair(ui: &mut egui::Ui, label: &str, cliff: &mut i16, water: &mut i16) 
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_world_creation_tests.rs"]
 mod tests;

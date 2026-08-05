@@ -367,6 +367,6 @@ fn current_thread_id() -> String {
     format!("{:?}", thread::current().id())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "assets_tests.rs"]
 mod tests;

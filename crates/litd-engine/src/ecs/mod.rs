@@ -10,7 +10,7 @@ pub use schedule::{Schedule, ScheduleReport};
 pub use storage::{Component, ComponentBundle, Event};
 pub use world::{ArchetypeInfo, World, WorldSlotStats};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use crate::{EngineError, math::Vec3};

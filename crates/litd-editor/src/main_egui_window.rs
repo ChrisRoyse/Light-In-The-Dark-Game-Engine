@@ -43,7 +43,7 @@ pub fn request_minimum_inner_size(
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

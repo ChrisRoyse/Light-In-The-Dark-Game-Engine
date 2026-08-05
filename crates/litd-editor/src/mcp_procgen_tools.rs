@@ -197,6 +197,6 @@ fn invalid(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_procgen_tools_tests.rs"]
 mod tests;

@@ -321,6 +321,6 @@ pub(super) fn invalid_mcp_asset(
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_asset_tools_tests.rs"]
 mod tests;

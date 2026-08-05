@@ -371,6 +371,6 @@ fn require_matches(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "terrain_bulk_ops_tests.rs"]
 mod tests;

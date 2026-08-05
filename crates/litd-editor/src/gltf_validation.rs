@@ -372,6 +372,6 @@ fn invalid_gltf<T>(field: impl Into<String>, reason: impl Into<String>) -> Resul
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "gltf_validation_tests.rs"]
 mod tests;

@@ -247,6 +247,6 @@ fn invalid_id(value: &str) -> bool {
     value.trim().is_empty() || value.contains(['\n', '\r', '\t'])
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_content_coverage_tests.rs"]
 mod tests;

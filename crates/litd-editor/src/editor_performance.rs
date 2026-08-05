@@ -449,6 +449,6 @@ fn invalid_performance_error(field: impl Into<String>, reason: impl Into<String>
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_performance_tests.rs"]
 mod tests;

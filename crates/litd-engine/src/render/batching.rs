@@ -404,6 +404,6 @@ fn invalid_batching_error(field: impl Into<String>, reason: impl Into<String>) -
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "batching_tests.rs"]
 mod tests;

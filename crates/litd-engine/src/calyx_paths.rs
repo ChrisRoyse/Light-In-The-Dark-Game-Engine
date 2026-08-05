@@ -229,6 +229,6 @@ fn path_key_is_within(root: &str, candidate: &str) -> bool {
             .is_some_and(|suffix| suffix.starts_with('\\'))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "calyx_paths_tests.rs"]
 mod tests;

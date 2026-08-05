@@ -220,6 +220,6 @@ fn validate_request(request: &SemanticAuthoringRequest) -> Result<(), EngineErro
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "semantic_authoring_ops_tests.rs"]
 mod tests;

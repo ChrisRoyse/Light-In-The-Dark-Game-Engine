@@ -123,364 +123,364 @@ pub mod fsv_deadline;
 pub mod fsv_quality_harness;
 pub mod test_temp;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod agent_response_corpus_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod agent_response_gate_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod agent_response_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod anneal_optimization_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod audio_spatial_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod audio_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_agent_runtime_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_asset_pipeline_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_content_backfill_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_content_issue1479_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_content_issue1511_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_content_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_editor_intelligence_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_lowering_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_replay_analytics_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_semantic_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_ward_gate_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod calyx_world_activation_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod determinism_boundary_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod ecs_slot_freelist_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod forge_compute_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod fsv_quality_harness_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod game_package_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "game_runtime/game_runtime_tests.rs"]
 mod game_runtime_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod gpu_context_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod live_world_forecast_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod net_authority_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod performance_min_spec_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod performance_quality_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod physics_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod profile_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod reference_scene_quality_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/abilities_stealth_tests.rs"]
 mod rpg_abilities_stealth_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/abilities_test_fixture.rs"]
 mod rpg_abilities_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/abilities_tests.rs"]
 mod rpg_abilities_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/advancement_test_fixture.rs"]
 mod rpg_advancement_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/advancement_tests.rs"]
 mod rpg_advancement_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/area_registry_corpus_tests.rs"]
 mod rpg_area_registry_corpus_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/area_reset_repop_corpus_tests.rs"]
 mod rpg_area_reset_repop_corpus_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/area_specs_galadon_satellites.rs"]
 mod rpg_area_specs_galadon_satellites;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/area_specs_test_fixture.rs"]
 mod rpg_area_specs_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/area_specs_tests.rs"]
 mod rpg_area_specs_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/area_terrain_acoustics_corpus_tests.rs"]
 mod rpg_area_terrain_acoustics_corpus_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/attributes_tests.rs"]
 mod rpg_attributes_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/authored_content_tests.rs"]
 mod rpg_authored_content_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/cities_thera_batch_1637_1643.rs"]
 mod rpg_cities_thera_batch_1637_1643;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_access_corpus_tests.rs"]
 mod rpg_class_access_corpus_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_anti_paladin.rs"]
 mod rpg_class_specs_fixture_anti_paladin;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_assassin.rs"]
 mod rpg_class_specs_fixture_assassin;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_bard.rs"]
 mod rpg_class_specs_fixture_bard;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_berserker.rs"]
 mod rpg_class_specs_fixture_berserker;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_conjurer.rs"]
 mod rpg_class_specs_fixture_conjurer;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_druid.rs"]
 mod rpg_class_specs_fixture_druid;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_healer.rs"]
 mod rpg_class_specs_fixture_healer;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_invoker.rs"]
 mod rpg_class_specs_fixture_invoker;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_necromancer.rs"]
 mod rpg_class_specs_fixture_necromancer;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_paladin.rs"]
 mod rpg_class_specs_fixture_paladin;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_raider.rs"]
 mod rpg_class_specs_fixture_raider;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_ranger.rs"]
 mod rpg_class_specs_fixture_ranger;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_shaman.rs"]
 mod rpg_class_specs_fixture_shaman;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_shapeshifter.rs"]
 mod rpg_class_specs_fixture_shapeshifter;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_thief.rs"]
 mod rpg_class_specs_fixture_thief;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_fixture_transmuter.rs"]
 mod rpg_class_specs_fixture_transmuter;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_test_fixture.rs"]
 mod rpg_class_specs_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_tests.rs"]
 mod rpg_class_specs_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_tests_batch1.rs"]
 mod rpg_class_specs_tests_batch1;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_tests_batch2.rs"]
 mod rpg_class_specs_tests_batch2;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_tests_batch3.rs"]
 mod rpg_class_specs_tests_batch3;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_tests_batch4.rs"]
 mod rpg_class_specs_tests_batch4;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/class_specs_tests_support.rs"]
 mod rpg_class_specs_tests_support;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/combat_test_fixture.rs"]
 mod rpg_combat_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/combat_tests.rs"]
 mod rpg_combat_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/dungeons_thera_batch_1657_1659.rs"]
 mod rpg_dungeons_thera_batch_1657_1659;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/faction_leaders_tests.rs"]
 mod rpg_faction_leaders_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/hall_of_remembered_test_fixture.rs"]
 mod rpg_hall_of_remembered_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/hall_of_remembered_tests.rs"]
 mod rpg_hall_of_remembered_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/human_immortal_avatar_test_fixture.rs"]
 mod rpg_human_immortal_avatar_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/human_immortal_avatar_tests.rs"]
 mod rpg_human_immortal_avatar_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/immortal_coembodiment_test_fixture.rs"]
 mod rpg_immortal_coembodiment_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/immortal_coembodiment_tests.rs"]
 mod rpg_immortal_coembodiment_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/immortals_tests.rs"]
 mod rpg_immortals_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_access_test_fixture.rs"]
 mod rpg_infernal_access_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_access_tests.rs"]
 mod rpg_infernal_access_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_attrition_test_fixture.rs"]
 mod rpg_infernal_attrition_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_attrition_tests.rs"]
 mod rpg_infernal_attrition_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_boss_agents_tests.rs"]
 mod rpg_infernal_boss_agents_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_deeps_tests.rs"]
 mod rpg_infernal_deeps_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_relic_vaults_tests.rs"]
 mod rpg_infernal_relic_vaults_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_zones_test_fixture.rs"]
 mod rpg_infernal_zones_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/infernal_zones_tests.rs"]
 mod rpg_infernal_zones_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_flags_materials_tests.rs"]
 mod rpg_item_flags_materials_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_ingest_tests.rs"]
 mod rpg_item_ingest_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_limited_test_fixture.rs"]
 mod rpg_item_limited_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_limited_tests.rs"]
 mod rpg_item_limited_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_specs_taxonomy_tests.rs"]
 mod rpg_item_specs_taxonomy_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_specs_test_fixture.rs"]
 mod rpg_item_specs_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_specs_tests.rs"]
 mod rpg_item_specs_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/map_access_tests.rs"]
 mod rpg_map_access_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/mortality_test_fixture.rs"]
 mod rpg_mortality_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/mortality_tests.rs"]
 mod rpg_mortality_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/outfit_shop_test_fixture.rs"]
 mod rpg_outfit_shop_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/outfit_shop_tests.rs"]
 mod rpg_outfit_shop_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/overworld_roads_thera_tests.rs"]
 mod rpg_overworld_roads_thera_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/overworld_topology_thera_fixture.rs"]
 mod rpg_overworld_topology_thera_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/race_specs_batch_1001_1018.rs"]
 mod rpg_race_specs_batch_1001_1018;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/race_specs_test_fixture.rs"]
 mod rpg_race_specs_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/race_specs_tests.rs"]
 mod rpg_race_specs_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/racial_stealth_tests.rs"]
 mod rpg_racial_stealth_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/regions_thera_batch_1649_1660.rs"]
 mod rpg_regions_thera_batch_1649_1660;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/road_network_thera_fixture.rs"]
 mod rpg_road_network_thera_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/skilled_rewards_test_fixture.rs"]
 mod rpg_skilled_rewards_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/skilled_rewards_tests.rs"]
 mod rpg_skilled_rewards_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/stealth_acquisition_tests.rs"]
 mod rpg_stealth_acquisition_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod rpg_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/themes_test_fixture.rs"]
 mod rpg_themes_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/themes_tests.rs"]
 mod rpg_themes_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/towns_thera_batch_1644_1647.rs"]
 mod rpg_towns_thera_batch_1644_1647;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/undeath_test_fixture.rs"]
 mod rpg_undeath_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/undeath_tests.rs"]
 mod rpg_undeath_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/unhallowed_knight_test_fixture.rs"]
 mod rpg_unhallowed_knight_test_fixture;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/unhallowed_knight_tests.rs"]
 mod rpg_unhallowed_knight_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/withering_raid_path_tests.rs"]
 mod rpg_withering_raid_path_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod sim_attack_retention_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod sim_order_pruning_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod sim_order_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod sim_replay_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod sim_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod two_d_pipeline_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod visual_target_acceptance_tests;
 #[cfg(all(test, feature = "wasm-script"))]
 mod wasm_script_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod what_if_preview_tests;
 
 pub use error::EngineError;
 mod logging;
 pub use logging::{init_file_logging, init_logging};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod presentation_tests;
 
 /// Engine version, sourced from this crate's Cargo manifest.

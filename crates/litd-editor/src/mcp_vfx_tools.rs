@@ -365,6 +365,6 @@ pub fn descriptor_from_sha(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_vfx_tools_tests.rs"]
 mod tests;

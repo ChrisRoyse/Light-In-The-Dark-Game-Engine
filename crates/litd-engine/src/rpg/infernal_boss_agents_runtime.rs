@@ -140,6 +140,6 @@ fn read_str(row: &FrozenContentRow, pointer: &str) -> Result<String, EngineError
         })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "infernal_boss_agents_runtime_tests.rs"]
 mod tests;

@@ -320,6 +320,6 @@ fn has_extension(path: &str, extensions: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_vault_semantics_tests.rs"]
 mod tests;

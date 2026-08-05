@@ -486,6 +486,6 @@ pub enum EngineError {
     Rendering(#[from] RenderingError),
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "error_size_tests.rs"]
 mod issue1480_error_size;

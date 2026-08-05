@@ -435,6 +435,6 @@ fn vfx_editor_error_value(field: impl Into<String>, reason: impl Into<String>) -
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "vfx_editor_tests.rs"]
 mod tests;

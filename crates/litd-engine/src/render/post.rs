@@ -17,7 +17,7 @@ pub use post_gpu::{
 };
 pub use post_gpu_image::{PostGpuImage, PostGpuMetrics};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "post_gpu_tests.rs"]
 mod post_gpu_tests;
 
@@ -356,7 +356,7 @@ fn invalid_post<T>(field: impl Into<String>, reason: impl Into<String>) -> Resul
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

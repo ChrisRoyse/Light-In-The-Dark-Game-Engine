@@ -153,6 +153,6 @@ impl RuntimeCampaignManifest {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "game_campaign_tests.rs"]
 mod tests;

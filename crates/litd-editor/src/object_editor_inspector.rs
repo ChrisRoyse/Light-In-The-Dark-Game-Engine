@@ -93,6 +93,6 @@ impl ObjectEditorInspectorCache {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_inspector_tests.rs"]
 mod object_editor_inspector_tests;

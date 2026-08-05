@@ -420,6 +420,6 @@ fn invalid_skill<T>(field: impl Into<String>, reason: impl Into<String>) -> Resu
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "agent_skills_tests.rs"]
 mod tests;

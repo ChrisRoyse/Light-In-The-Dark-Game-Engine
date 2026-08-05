@@ -1,6 +1,6 @@
 // Aggregator for the #1644-#1647 Thera town/settlement batch (27 AreaSpecs across the
 // NW guild towns, central & eastern villages, far-east & south settlements, and racial
-// homelands). Registered as a single #[cfg(test)] module in lib.rs so the crate root
+// homelands). Registered as a single #[cfg(all(test, feature = "full-tests"))] module in lib.rs so the crate root
 // stays under the <500-line ratchet (#1466/#800 sec.6); the shared support, the
 // per-group fixtures, and the per-concern tests live in sibling files here. #[path] is
 // resolved relative to this file's directory (crates/litd-engine/src/rpg/).

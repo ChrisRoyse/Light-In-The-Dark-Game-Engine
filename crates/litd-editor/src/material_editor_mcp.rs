@@ -143,6 +143,6 @@ fn invalid_mcp_material(field: impl Into<String>, reason: impl Into<String>) -> 
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "material_editor_mcp_tests.rs"]
 mod tests;

@@ -246,7 +246,7 @@ fn deepest_existing_ancestor(path: &Path) -> PathBuf {
 /// while the rejection logic is proven separately by pure unit tests over
 /// [`confine_path`]. `get_or_init` serializes the one `set_var`, so delivery tests
 /// never race to write different values.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(crate) fn ensure_project_root_env_for_tests() {
     use std::sync::OnceLock;
     static INIT: OnceLock<()> = OnceLock::new();
@@ -267,7 +267,7 @@ pub(crate) fn ensure_project_root_env_for_tests() {
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod confinement_tests {
     use super::*;
     use std::fs;

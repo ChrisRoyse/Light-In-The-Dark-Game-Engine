@@ -368,6 +368,6 @@ fn lerp_scalar(a: f32, b: f32, alpha: f32) -> f32 {
     a + (b - a) * alpha
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "cinematic_timeline_tests.rs"]
 mod tests;

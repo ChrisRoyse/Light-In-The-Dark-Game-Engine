@@ -400,8 +400,13 @@ function Invoke-TestGateStep {
     # return control to the edit loop; exhaustive validation remains explicit
     # via -FullTests with the historical 900-second budget.
     $testTimeoutSeconds = if ($FullTests) { 900 } else { 120 }
-    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds"
+    $fullTestFeatures = if ($FullTests -and $Package -in @("litd-editor", "litd-engine")) { @("full-tests") } else { @() }
+    $featureText = if ($fullTestFeatures.Count -gt 0) { " -Features $($fullTestFeatures -join ',')" } else { "" }
+    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds$featureText"
     $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget, "-TestTimeoutSeconds", $testTimeoutSeconds)
+    if ($fullTestFeatures.Count -gt 0) {
+        $testArgs += @("-Features", ($fullTestFeatures -join ","))
+    }
     & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {

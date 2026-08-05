@@ -178,7 +178,7 @@ fn compact_status_text(text: &str, limit: usize) -> String {
     value
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use litd_editor::editor_commands::{COMMAND_CREATE_WORLD, COMMAND_MODE_OBJECTS};
 

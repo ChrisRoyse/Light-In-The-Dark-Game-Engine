@@ -334,6 +334,6 @@ fn invalid_builder<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "hud_ui_builder_tests.rs"]
 mod tests;

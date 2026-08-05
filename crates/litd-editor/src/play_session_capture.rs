@@ -222,6 +222,6 @@ impl PlaySessionCaptureRequest {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "play_session_capture_tests.rs"]
 mod tests;

@@ -23,7 +23,7 @@ mod editor_world_gpu;
 mod editor_world_layers;
 #[path = "editor_world_package_scene.rs"]
 mod editor_world_package_scene;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_world_package_scene_tests.rs"]
 mod editor_world_package_scene_tests;
 #[path = "editor_world_post.rs"]
@@ -376,9 +376,9 @@ fn world_error<T>(field: impl Into<String>, reason: impl Into<String>) -> Result
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_world_tests.rs"]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_world_visual_preset_tests.rs"]
 mod visual_preset_tests;

@@ -147,6 +147,6 @@ pub fn call_mcp_harness_tool(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_harness_tools_test_modules.rs"]
 mod test_modules;

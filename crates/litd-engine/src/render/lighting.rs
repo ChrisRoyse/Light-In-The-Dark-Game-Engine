@@ -432,10 +432,10 @@ fn invalid_config_error(field: impl Into<String>, reason: impl Into<String>) -> 
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "lighting_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "lighting_gpu_tests.rs"]
 mod lighting_gpu_tests;

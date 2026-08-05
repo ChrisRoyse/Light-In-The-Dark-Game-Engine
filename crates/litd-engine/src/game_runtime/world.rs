@@ -23,7 +23,7 @@ use super::structures::{ProductionItem, RallyPoint, Structure, validate_footprin
 #[path = "world_tick.rs"]
 mod world_tick;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_test_support.rs"]
 mod world_test_support;
 

@@ -48,7 +48,7 @@ impl GraphicsQualitySettings {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::super::GraphicsQualityTier;
     use crate::EngineError;

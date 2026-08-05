@@ -374,10 +374,10 @@ pub use scatter_runtime::{
     load_lowered_scatter_into_runtime,
 };
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_p2_fields_tests.rs"]
 mod p2_fields_tests;

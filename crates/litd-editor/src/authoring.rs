@@ -185,6 +185,6 @@ pub(crate) fn invalid_authoring_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "authoring_tests.rs"]
 mod tests;

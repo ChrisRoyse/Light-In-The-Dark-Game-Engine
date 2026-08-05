@@ -438,6 +438,6 @@ fn invalid_panel<T>(field: impl Into<String>, reason: impl Into<String>) -> Resu
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "panels_tests.rs"]
 mod tests;

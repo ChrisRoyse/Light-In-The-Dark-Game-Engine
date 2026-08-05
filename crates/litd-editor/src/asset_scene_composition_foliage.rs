@@ -386,7 +386,7 @@ placement_footprint!(super::kenney::KenneyPlacement);
 placement_footprint!(super::polyhaven::PolyhavenPlacement);
 placement_footprint!(super::village::VillagePlacement);
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

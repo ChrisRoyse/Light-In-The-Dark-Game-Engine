@@ -354,7 +354,7 @@ const fn fog_pbr() -> [f32; 4] {
     [0.0, 0.82, 0.0, -1.0]
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

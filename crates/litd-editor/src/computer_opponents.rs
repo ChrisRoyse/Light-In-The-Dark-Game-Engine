@@ -230,6 +230,6 @@ fn ledger_fingerprint(ledger: &ComputerOpponentRunLedger) -> Result<String, Engi
     stable_fingerprint(&expected)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "computer_opponents_tests.rs"]
 mod tests;

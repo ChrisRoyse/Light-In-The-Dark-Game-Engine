@@ -211,6 +211,6 @@ fn fingerprint(report: &DestructibleSimReport) -> Result<String, WorldAuthoringE
     Ok(sha256_hex(&bytes))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_destructibles_sim_tests.rs"]
 mod tests;

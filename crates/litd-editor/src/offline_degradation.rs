@@ -493,6 +493,6 @@ fn ui_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError 
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "offline_degradation_tests.rs"]
 mod tests;

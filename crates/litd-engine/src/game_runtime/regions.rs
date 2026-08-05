@@ -143,7 +143,7 @@ pub fn lower_region_set(mut regions: Vec<LoweredRegion>) -> Result<LoweredRegion
     Ok(set)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

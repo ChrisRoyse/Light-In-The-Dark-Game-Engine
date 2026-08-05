@@ -347,6 +347,6 @@ fn is_id_safe(value: &str) -> bool {
         .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_scatter_tests.rs"]
 mod tests;

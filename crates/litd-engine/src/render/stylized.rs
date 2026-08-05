@@ -429,10 +429,10 @@ fn invalid_stylized<T>(
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "stylized_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "stylized_gpu_tests.rs"]
 mod stylized_gpu_tests;

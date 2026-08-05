@@ -354,6 +354,6 @@ fn check_f64_bits(key: &str, bits: u64, max: f64) -> Result<(), EngineError> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_constants_fields_tests.rs"]
 mod tests;

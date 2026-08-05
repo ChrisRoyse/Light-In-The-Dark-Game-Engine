@@ -189,6 +189,6 @@ fn write_receipt(receipt_path: &Path, key: &str, record_count: usize) -> std::io
     fs::rename(&temp_path, receipt_path)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_vault_verify_cache_tests.rs"]
 mod tests;

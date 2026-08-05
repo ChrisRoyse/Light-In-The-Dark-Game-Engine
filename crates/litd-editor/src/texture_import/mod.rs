@@ -29,7 +29,7 @@ pub use ktx2_container::{
 };
 pub use roles::{TextureColorSpace, TextureRole};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 fn expected_bc7_bytes(width: u32, height: u32) -> Result<usize, EngineError> {
     import::expected_bc7_bytes(width, height)
 }
@@ -148,10 +148,10 @@ pub(super) fn texture_import_error<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "../texture_import_mip_artifact_tests.rs"]
 mod mip_artifact_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "../texture_import_tests.rs"]
 mod tests;

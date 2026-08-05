@@ -346,6 +346,6 @@ fn preview_error(field: impl Into<String>, reason: impl Into<String>) -> EngineE
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "material_preview_tests.rs"]
 mod tests;

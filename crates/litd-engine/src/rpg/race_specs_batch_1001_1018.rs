@@ -1,5 +1,5 @@
 // Aggregator for the #1001-#1018 race-spec batch (18 races). Registered as a single
-// #[cfg(test)] module in lib.rs so the crate root stays under the <500-line ratchet
+// #[cfg(all(test, feature = "full-tests"))] module in lib.rs so the crate root stays under the <500-line ratchet
 // (#1466/#800 sec.6); the per-group fixtures, the shared test support, and the per-group
 // tests live in sibling files here. #[path] is resolved relative to this file's directory
 // (crates/litd-engine/src/rpg/).

@@ -171,7 +171,7 @@ fn persistence_failure(
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use litd_engine::test_temp::TestTempDir;
 

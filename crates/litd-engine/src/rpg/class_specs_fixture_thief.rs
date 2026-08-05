@@ -1,6 +1,6 @@
 // Factual mechanics transcribed from wiki.carrionfields.net/class/thief (issue #1021 FACTUAL
 // SPEC comment). Name/lore originalized per #984; mechanics are factual CF data. Uses the
-// `litd_engine` self-alias so this file works unmodified as both a `#[cfg(test)]` lib module and
+// `litd_engine` self-alias so this file works unmodified as both a `#[cfg(all(test, feature = "full-tests"))]` lib module and
 // (via `#[path]`) the issue1021 FSV example's fixture include.
 use std::collections::BTreeSet;
 

@@ -165,7 +165,7 @@ impl EditorShellRuntime {
         self.invoke_editor_command_by_id(&command_id, source)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn invoke_editor_command_search(
         &mut self,
         query: &str,
@@ -254,7 +254,7 @@ impl EditorShellRuntime {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn invoke_editor_keybinding(
         &mut self,
         key_chord: &EditorKeyChord,
@@ -276,7 +276,7 @@ impl EditorShellRuntime {
         self.invoke_editor_command_by_id(&command_id, "hotkey")
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn rebind_editor_command(
         &mut self,
         command_id: &str,
@@ -461,6 +461,6 @@ pub(super) fn world_layer_command_id(toggle: WorldLayerToggle) -> &'static str {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_commands_tests.rs"]
 mod tests;

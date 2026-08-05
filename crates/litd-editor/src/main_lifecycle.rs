@@ -300,7 +300,7 @@ fn panic_location(info: &PanicHookInfo<'_>) -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use crate::main_test_support::{editor_exe_for_tests, repo_root_for_tests};

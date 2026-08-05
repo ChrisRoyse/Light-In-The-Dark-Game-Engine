@@ -490,9 +490,9 @@ fn invalid_sound_editor<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "sound_editor_audio_tests.rs"]
 mod audio_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "sound_editor_tests.rs"]
 mod tests;

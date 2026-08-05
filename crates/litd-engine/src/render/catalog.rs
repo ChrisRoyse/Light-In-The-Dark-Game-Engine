@@ -431,6 +431,6 @@ fn invalid_catalog<T>(
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "catalog_tests.rs"]
 mod tests;

@@ -136,9 +136,9 @@ pub struct NavRebakeReport {
     pub navmesh: BakedNavMesh,
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod astar_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod avoidance_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests;

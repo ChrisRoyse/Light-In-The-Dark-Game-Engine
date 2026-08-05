@@ -51,7 +51,7 @@ pub use upscale_gpu::{
 };
 pub use upscale_gpu_image::{UpscaleImage, UpscaleMetrics, psnr as psnr_for_readback};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "upscale_tests.rs"]
 mod upscale_tests;
 

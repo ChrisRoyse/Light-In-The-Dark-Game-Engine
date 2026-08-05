@@ -165,7 +165,7 @@ fn adapter_error(field: &str, reason: impl Into<String>) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

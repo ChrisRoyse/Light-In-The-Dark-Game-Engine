@@ -70,7 +70,7 @@ pub fn frame_delta(start: u64) -> u32 {
         .min(u32::MAX as u64) as u32
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

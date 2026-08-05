@@ -394,6 +394,6 @@ fn invalid_animation_catalog<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "animation_catalog_tests.rs"]
 mod tests;

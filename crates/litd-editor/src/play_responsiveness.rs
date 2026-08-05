@@ -491,6 +491,6 @@ fn responsiveness_error(field: impl Into<String>, reason: impl Into<String>) -> 
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "play_responsiveness_tests.rs"]
 mod tests;

@@ -487,10 +487,10 @@ fn invalid_shadow_error(field: impl Into<String>, reason: impl Into<String>) -> 
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "shadow_tests.rs"]
 mod shadow_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "shadow_gpu_tests.rs"]
 mod shadow_gpu_tests;

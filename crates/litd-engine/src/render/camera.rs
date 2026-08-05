@@ -440,6 +440,6 @@ fn invalid_camera<T>(
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "camera_tests.rs"]
 mod tests;

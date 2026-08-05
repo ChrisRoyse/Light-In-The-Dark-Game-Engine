@@ -270,7 +270,7 @@ fn invalid<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> 
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod issue1514_tests {
     use super::*;
 

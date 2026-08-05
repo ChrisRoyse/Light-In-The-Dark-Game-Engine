@@ -341,6 +341,6 @@ fn gpu_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "runtime_text_gpu_tests.rs"]
 mod tests;

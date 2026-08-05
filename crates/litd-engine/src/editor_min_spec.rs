@@ -355,6 +355,6 @@ fn budget_error(field: &str, reason: impl Into<String>) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_min_spec_tests.rs"]
 mod editor_min_spec_tests;

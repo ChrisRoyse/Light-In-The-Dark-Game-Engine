@@ -28,7 +28,7 @@ pub(crate) const DELAR_TOL_PAST_AREA_ID: &str = "area.thera.past.delar_tol";
 // #1725 region-variant base areas: the present-day counterparts of the two
 // Past-era towns above, authored by the #1657-#1659 dungeons batch
 // (`dungeons_thera_support::{RUINS_OF_MAETHIEN_AREA_ID, RUINS_OF_DELAR_TOL_AREA_ID}`).
-// That batch is a sibling `#[cfg(test)]` module, so its consts are not importable
+// That batch is a sibling `#[cfg(all(test, feature = "full-tests"))]` module, so its consts are not importable
 // here; the ids are mirrored as literals and the #1704 corpus registry resolves
 // the `variant_of_area_id` link, failing loud on any drift between the two.
 const RUINS_OF_MAETHIEN_PRESENT_AREA_ID: &str = "area.thera.ruins_of_maethien";

@@ -415,6 +415,6 @@ fn lower_condition(
 mod action_lowering;
 use action_lowering::lower_action;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_runtime_lowering_tests.rs"]
 mod tests;

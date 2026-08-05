@@ -456,6 +456,6 @@ fn invalid_governance_error(field: impl Into<String>, reason: impl Into<String>)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "render_budget_governance_tests.rs"]
 mod tests;

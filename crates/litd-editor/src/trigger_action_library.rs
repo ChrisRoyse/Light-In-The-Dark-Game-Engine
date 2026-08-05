@@ -366,6 +366,6 @@ pub(crate) fn catalog_error(field: impl Into<String>, reason: impl Into<String>)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_action_library_tests.rs"]
 mod tests;

@@ -135,6 +135,6 @@ fn invalid_region_transition(field: &str, reason: impl Into<String>) -> EngineEr
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "region_transitions_tests.rs"]
 mod tests;

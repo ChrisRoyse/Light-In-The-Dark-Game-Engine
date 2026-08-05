@@ -489,6 +489,6 @@ pub fn selected_cell_ids(ids: &[&str]) -> BTreeSet<String> {
     ids.iter().map(|id| (*id).to_string()).collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_world_tools_tests.rs"]
 mod tests;

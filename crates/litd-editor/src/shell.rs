@@ -423,6 +423,6 @@ pub(super) fn invalid_shell<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "shell_tests.rs"]
 mod tests;

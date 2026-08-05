@@ -32,10 +32,10 @@ mod main_egui_world_profile;
 mod main_fsv;
 #[cfg(not(test))]
 mod main_fsv_app;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod main_fsv_tests;
 mod main_lifecycle;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod main_test_support;
 
 // #1532: install the shared counting allocator as the process global allocator so

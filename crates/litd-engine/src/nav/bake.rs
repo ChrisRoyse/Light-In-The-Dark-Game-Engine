@@ -390,7 +390,7 @@ fn invalid_navmesh<T>(
     invalid_config(field, reason)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

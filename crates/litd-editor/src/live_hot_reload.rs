@@ -468,6 +468,6 @@ fn live_hot_reload_error(field: impl Into<String>, reason: impl ToString) -> Eng
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "live_hot_reload_tests.rs"]
 mod tests;

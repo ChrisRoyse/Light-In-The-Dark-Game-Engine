@@ -425,6 +425,6 @@ fn empty_readback() -> AgentLatencyBudgetReadback {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "agent_latency_budget_tests.rs"]
 mod tests;

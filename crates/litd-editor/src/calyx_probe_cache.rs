@@ -133,6 +133,6 @@ impl CalyxProbeCache {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "calyx_probe_cache_tests.rs"]
 mod tests;

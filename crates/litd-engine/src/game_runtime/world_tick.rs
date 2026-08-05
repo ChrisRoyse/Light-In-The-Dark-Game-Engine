@@ -297,7 +297,7 @@ fn fixed_to_cell(coord: Fixed) -> i32 {
     (coord.raw() >> Fixed::FRACTIONAL_BITS) as i32
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod rally_to_unit_tests {
     //! #1842/#1843 falsifier: a `RallyPoint::Unit` must resolve to the target body's LIVE
     //! cell at production time, not the structure origin and not a spawn-time snapshot.

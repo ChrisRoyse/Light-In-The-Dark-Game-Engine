@@ -443,6 +443,6 @@ fn validate_records(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "authoring_dedup_governance_tests.rs"]
 mod tests;

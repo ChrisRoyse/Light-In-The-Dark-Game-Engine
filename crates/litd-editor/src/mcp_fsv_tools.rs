@@ -437,6 +437,6 @@ pub(super) fn invalid_mcp_fsv(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_fsv_tools_tests.rs"]
 mod tests;

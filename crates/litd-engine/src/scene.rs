@@ -283,7 +283,7 @@ fn missing_node(entity: Entity) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use crate::{EngineError, ecs::World};

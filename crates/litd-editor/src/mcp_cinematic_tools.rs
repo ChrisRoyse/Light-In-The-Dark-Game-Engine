@@ -247,6 +247,6 @@ pub fn lower_stored_timeline(
     lower_cinematic_timeline(document, timeline)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_cinematic_tools_tests.rs"]
 mod tests;

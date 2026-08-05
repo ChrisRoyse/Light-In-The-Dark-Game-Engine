@@ -418,74 +418,74 @@ impl MatchRuntimeSession {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_tests.rs"]
 mod session_trigger_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_resource_tests.rs"]
 mod session_trigger_resource_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_worker_assignment_tests.rs"]
 mod session_trigger_worker_assignment_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_economy_tests.rs"]
 mod session_trigger_economy_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_production_tests.rs"]
 mod session_trigger_production_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_supply_tests.rs"]
 mod session_trigger_supply_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_harvest_tests.rs"]
 mod session_trigger_harvest_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_transaction_tests.rs"]
 mod session_trigger_transaction_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_cancel_tests.rs"]
 mod session_trigger_cancel_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_alliance_tests.rs"]
 mod session_trigger_alliance_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_defeat_tests.rs"]
 mod session_trigger_defeat_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_ability_tests.rs"]
 mod session_trigger_ability_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_damage_tests.rs"]
 mod session_trigger_damage_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_group_tests.rs"]
 mod session_trigger_group_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_selection_tests.rs"]
 mod session_trigger_selection_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_spawn_tests.rs"]
 mod session_trigger_spawn_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_dialog_tests.rs"]
 mod session_trigger_dialog_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_trigger_timer_tests.rs"]
 mod session_trigger_timer_tests;

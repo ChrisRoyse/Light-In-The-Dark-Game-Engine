@@ -270,6 +270,6 @@ pub(crate) fn invalid(field: impl Into<String>, reason: impl Into<String>) -> En
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "gpu_driven_tests.rs"]
 mod tests;

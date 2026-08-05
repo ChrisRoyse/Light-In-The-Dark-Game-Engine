@@ -160,6 +160,6 @@ fn read_bool(row: &FrozenContentRow, pointer: &str) -> Result<bool, EngineError>
         })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "withering_raid_path_runtime_tests.rs"]
 mod tests;

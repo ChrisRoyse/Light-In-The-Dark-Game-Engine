@@ -1,7 +1,7 @@
 use litd_engine::EngineError;
 
 use crate::history::EditorDocument;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use crate::play::PlayCameraRig;
 use crate::play::PlaySession;
 
@@ -201,6 +201,6 @@ fn context_feedback_error(field: impl Into<String>, reason: impl Into<String>) -
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "in_context_feedback_tests.rs"]
 mod tests;

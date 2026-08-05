@@ -104,6 +104,6 @@ fn map_mcp_error(error: litd_editor_mcp::EditorMcpError) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_tools_tests.rs"]
 mod tests;

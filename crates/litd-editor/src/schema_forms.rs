@@ -382,6 +382,6 @@ pub(super) fn schema_error(field: impl Into<String>, reason: impl Into<String>) 
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "schema_forms_tests.rs"]
 mod tests;

@@ -334,14 +334,14 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize> GameRuntime<MAX_BODIES, M
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "save_load_tests.rs"]
 mod save_load_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "presentation_tests.rs"]
 mod presentation_tests;

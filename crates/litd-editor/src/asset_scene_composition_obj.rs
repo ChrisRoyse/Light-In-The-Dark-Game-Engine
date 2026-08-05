@@ -402,7 +402,7 @@ fn checked_vertex_base(len: usize) -> Result<u32, EngineError> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use crate::asset_vault::AssetVaultCatalog;
 

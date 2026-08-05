@@ -375,6 +375,6 @@ pub(crate) fn item_id_set(document: &crate::history::EditorDocument) -> BTreeSet
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_shop_fields_tests.rs"]
 mod tests;

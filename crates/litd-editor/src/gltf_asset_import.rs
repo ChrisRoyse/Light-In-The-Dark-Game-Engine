@@ -179,6 +179,6 @@ pub fn import_gltf_asset_receipt(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "gltf_asset_import_tests.rs"]
 mod tests;

@@ -278,7 +278,7 @@ impl ReflectType for crate::math::FixedVec3 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use crate::math::{Transform, Vec3};

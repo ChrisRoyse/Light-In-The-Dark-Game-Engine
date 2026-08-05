@@ -417,6 +417,6 @@ fn plan_error(reason: &str) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "runtime_text_tests.rs"]
 mod tests;

@@ -186,7 +186,7 @@ pub fn slot_active_for_chapter(
     Ok(current_order <= bound_order)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod roster_tests {
     use super::*;
 

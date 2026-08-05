@@ -473,6 +473,6 @@ fn hash_f32(hasher: &mut Fnv1a64, value: f32) {
     hasher.update_u64_le(u64::from(value.to_bits()));
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "text_shaping_tests.rs"]
 mod tests;

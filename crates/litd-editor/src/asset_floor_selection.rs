@@ -257,6 +257,6 @@ fn floors_met(floors: &BTreeMap<String, usize>, role_counts: &BTreeMap<String, u
         .all(|(role, minimum)| role_counts.get(role).copied().unwrap_or(0) >= *minimum)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_floor_selection_tests.rs"]
 mod tests;

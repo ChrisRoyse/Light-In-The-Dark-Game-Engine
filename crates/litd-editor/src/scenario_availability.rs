@@ -446,6 +446,6 @@ fn invalid_availability<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "scenario_availability_tests.rs"]
 mod tests;

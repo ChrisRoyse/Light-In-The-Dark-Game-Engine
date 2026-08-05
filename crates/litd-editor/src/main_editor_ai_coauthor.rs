@@ -439,6 +439,6 @@ fn invalid_ai<T>(
     Err(ai_error(field, reason))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_ai_coauthor_tests.rs"]
 mod tests;

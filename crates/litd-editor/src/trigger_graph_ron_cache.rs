@@ -43,6 +43,6 @@ impl TriggerGraphRonBytesCache {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_graph_ron_cache_tests.rs"]
 mod tests;

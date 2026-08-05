@@ -308,6 +308,6 @@ pub(crate) fn validate_item_fields(fields: &ItemWc3Fields) -> Result<(), EngineE
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_item_fields_tests.rs"]
 mod tests;

@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use std::{
     collections::BTreeMap,
     sync::{Mutex, OnceLock},
@@ -113,7 +113,7 @@ pub(super) fn build_asset_entries(
 pub(super) fn build_runtime_asset_entries(
     catalog: &AssetVaultCatalog,
 ) -> Result<Vec<AssetEntry>, EngineError> {
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     {
         build_asset_entries_cached_for_tests(catalog)
     }
@@ -125,10 +125,10 @@ pub(super) fn build_runtime_asset_entries(
 
 /// Memoized per-catalog asset-entry build results for the test path, keyed by catalog
 /// cache key. `Result<_, String>` because the cached error is stringified for reuse.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 type AssetEntriesCache = OnceLock<Mutex<BTreeMap<String, Result<Vec<AssetEntry>, String>>>>;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 fn build_asset_entries_cached_for_tests(
     catalog: &AssetVaultCatalog,
 ) -> Result<Vec<AssetEntry>, EngineError> {
@@ -158,7 +158,7 @@ fn build_asset_entries_cached_for_tests(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(super) fn catalog_cache_key_for_tests(catalog: &AssetVaultCatalog) -> String {
     format!(
         "ptr={:p};records={};usable={};manifests={};sources={}",

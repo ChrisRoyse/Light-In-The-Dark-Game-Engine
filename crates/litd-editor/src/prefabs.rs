@@ -401,6 +401,6 @@ impl PrefabLibrary {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "prefabs_tests.rs"]
 mod tests;

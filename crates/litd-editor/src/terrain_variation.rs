@@ -449,6 +449,6 @@ fn invalid_terrain_variation<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "terrain_variation_tests.rs"]
 mod tests;

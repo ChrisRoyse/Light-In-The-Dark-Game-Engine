@@ -106,17 +106,17 @@ pub use perception_store::{
     PerceptionRunFileReadback, load_perception_run_json, write_perception_run_json,
 };
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod behavior_tree_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod controller_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod local_dialogue_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod model_tiering_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod npc_agents_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod object_micro_agents_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod perception_tests;

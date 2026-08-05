@@ -418,6 +418,6 @@ fn issue743_error(field: impl Into<String>, reason: impl Into<String>) -> Engine
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "tower_defense_fsv_tests.rs"]
 mod tests;

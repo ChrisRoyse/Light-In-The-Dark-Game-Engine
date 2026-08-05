@@ -479,6 +479,6 @@ impl CampaignFlow {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "campaign_flow_tests.rs"]
 mod tests;

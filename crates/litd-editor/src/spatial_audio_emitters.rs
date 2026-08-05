@@ -444,6 +444,6 @@ fn invalid_spatial_audio_emitter_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "spatial_audio_emitters_tests.rs"]
 mod tests;

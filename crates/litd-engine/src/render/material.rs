@@ -232,7 +232,7 @@ fn texture_slot_index(slot: TextureSlot) -> u32 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

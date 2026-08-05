@@ -270,6 +270,6 @@ pub(crate) fn validate_hero_fields(fields: &HeroFields) -> Result<(), EngineErro
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_hero_fields_tests.rs"]
 mod tests;

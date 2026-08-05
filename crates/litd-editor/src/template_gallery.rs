@@ -275,6 +275,6 @@ pub(crate) fn unknown_template(template_id: &str) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "template_gallery_tests.rs"]
 mod tests;

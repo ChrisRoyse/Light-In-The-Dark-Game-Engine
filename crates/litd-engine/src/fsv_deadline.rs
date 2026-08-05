@@ -128,7 +128,7 @@ fn abort_process(label: &str, deadline: Duration) {
     std::process::exit(DEADLINE_EXIT_CODE);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use std::sync::mpsc;

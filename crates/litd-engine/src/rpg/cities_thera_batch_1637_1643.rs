@@ -1,6 +1,6 @@
 // Aggregator for the #1637-1643 Thera city batch (7 cities: Voralian City,
 // Hamsah Mu-tazz, Udgaard, Seantryn Modan, Arkham, Tir-Talath, Darsylon).
-// Registered as a single #[cfg(test)] module in lib.rs so the crate root stays
+// Registered as a single #[cfg(all(test, feature = "full-tests"))] module in lib.rs so the crate root stays
 // under the <500-line ratchet (#1466/#800 sec.6), mirroring the precedent set
 // by race_specs_batch_1001_1018.rs. The per-city fixtures, shared fixture
 // helpers, and tests live in sibling files here. #[path] is resolved relative

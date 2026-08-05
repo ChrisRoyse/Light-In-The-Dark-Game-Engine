@@ -51,6 +51,6 @@ impl EditorShellRuntime {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_validation_tests.rs"]
 mod tests;

@@ -199,6 +199,6 @@ pub fn default_temporal_authoring_policy(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "temporal_content_tests.rs"]
 mod tests;

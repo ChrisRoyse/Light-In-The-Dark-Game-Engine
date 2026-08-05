@@ -314,5 +314,5 @@ impl GameHudWorld {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests;

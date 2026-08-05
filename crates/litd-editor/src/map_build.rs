@@ -79,6 +79,6 @@ pub(crate) fn invalid_map_build_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "map_build_tests.rs"]
 mod tests;

@@ -186,6 +186,6 @@ pub(crate) fn invalid_cinematic(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "cinematic_authoring_tests.rs"]
 mod tests;

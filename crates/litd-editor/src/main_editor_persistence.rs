@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::{
     env,
@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use super::main_editor_world_layers::WorldLayerVisibility;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use litd_editor::editor_commands::{EditorCommandRegistry, EditorKeyChord};
 
 const STATE_SCHEMA_VERSION: u32 = 12;
@@ -42,7 +42,7 @@ const LEGACY_SCHEMA_VERSION: u32 = 1;
 const STATE_RECORD_KIND: &str = "litd.editor.shell_state";
 const STATE_ENV: &str = "LITD_EDITOR_SHELL_STATE";
 const MODE_ENV: &str = "LITD_EDITOR_MODE";
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 static TEST_STATE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone)]
@@ -184,7 +184,7 @@ impl ShellStateStore {
         &self.command_keybindings
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub fn replace_command_keybinding(
         &mut self,
         registry: &EditorCommandRegistry,
@@ -432,7 +432,7 @@ fn default_state_path_for_build() -> PathBuf {
         .join("litd-editor-shell-state-aster")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 fn default_state_path_for_build() -> PathBuf {
     let index = TEST_STATE_COUNTER.fetch_add(1, Ordering::Relaxed);
     workspace_root().join("tmp").join(format!(
@@ -492,6 +492,6 @@ fn persistence_error(field: impl Into<String>, reason: impl Into<String>) -> Eng
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_persistence_tests.rs"]
 mod tests;

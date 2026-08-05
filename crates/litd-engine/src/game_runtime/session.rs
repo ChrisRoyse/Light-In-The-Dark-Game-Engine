@@ -463,28 +463,28 @@ fn bake_grid(width: u32, height: u32) -> Result<BakedNavMesh, EngineError> {
     bake_navmesh(&NavBakeInput::new(65536, cells, Vec::new()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_tests.rs"]
 mod session_tests;
 
 // Shared builder + per-issue coverage for the #1855/#1857/#1854/#1859/#1861
 // session-order cluster.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_order_test_support.rs"]
 mod session_order_test_support;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_effects_tests.rs"]
 mod session_effects_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_extra_orders_tests.rs"]
 mod session_extra_orders_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_duration_tests.rs"]
 mod session_duration_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_timer_transaction_tests.rs"]
 mod session_timer_transaction_tests;

@@ -326,6 +326,6 @@ pub(super) fn stream_readback<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_tests.rs"]
 mod tests;

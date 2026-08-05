@@ -1,6 +1,6 @@
 // Aggregator for the #1657-#1659 Thera dungeon batch (parent #987 world build,
 // world-graph #1632): 20 AreaSpecs across crypts/undead (#1657), keeps/citadels
-// (#1658), and towers/arcane sites (#1659). Registered as a single #[cfg(test)]
+// (#1658), and towers/arcane sites (#1659). Registered as a single #[cfg(all(test, feature = "full-tests"))]
 // module in lib.rs so the crate root stays under the <500-line ratchet (#1466/#800
 // sec.6); the per-group fixtures, shared support, test support, and per-group tests
 // live in sibling files here. #[path] resolves relative to this file's directory

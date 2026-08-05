@@ -396,6 +396,6 @@ fn invalid_err(field: &str, reason: impl Into<String>) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "terrain_lowering_tests.rs"]
 mod tests;

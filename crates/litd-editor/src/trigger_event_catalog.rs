@@ -466,6 +466,6 @@ fn catalog_error(field: impl Into<String>, reason: impl Into<String>) -> EngineE
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_event_catalog_tests.rs"]
 mod tests;

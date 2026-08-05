@@ -406,6 +406,6 @@ pub fn validate_trigger_graph_against_blueprint(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_graph_tests.rs"]
 mod trigger_graph_tests;

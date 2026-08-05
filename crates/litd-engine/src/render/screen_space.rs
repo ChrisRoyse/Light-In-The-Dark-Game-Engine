@@ -23,7 +23,7 @@ pub use screen_space_gpu::{
 pub use screen_space_gpu_image::{ScreenSpaceGpuImage, ScreenSpaceGpuMetrics};
 pub use screen_space_gpu_input::ScreenSpaceGpuInputImage;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "screen_space_gpu_tests.rs"]
 mod screen_space_gpu_tests;
 
@@ -358,7 +358,7 @@ fn invalid_screen<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

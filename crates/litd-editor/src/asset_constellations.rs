@@ -414,6 +414,6 @@ pub(crate) fn invalid_constellation_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_constellations_tests.rs"]
 mod tests;

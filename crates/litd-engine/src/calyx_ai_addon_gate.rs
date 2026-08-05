@@ -89,7 +89,7 @@ pub fn require_mode_unavailable(detail: impl Into<String>) -> EngineCalyxContent
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

@@ -255,7 +255,7 @@ impl EditorShellRuntime {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn set_world_foliage_visible(&mut self, visible: bool) -> Result<(), EngineError> {
         self.set_world_layer_visible(WorldLayerToggle::Foliage, visible)
     }

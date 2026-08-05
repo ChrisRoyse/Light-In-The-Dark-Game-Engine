@@ -315,6 +315,6 @@ fn hud_snapshot(viewport: ImmersiveViewport, layout: HudReferenceLayout) -> Imme
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "immersive_play_tests.rs"]
 mod tests;

@@ -493,6 +493,6 @@ const HISTORY_NAMES: &[&str] = &[
     "The Crown Without Heirs",
 ];
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_lore_templates_tests.rs"]
 mod tests;

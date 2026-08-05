@@ -12,6 +12,10 @@ description = "Light in the Dark editor — the no-code creation tool, built on 
 autoexamples = false
 
 [features]
+# The default edit loop proves production behavior through the dedicated
+# routine-golden package. Keep the historical monolithic unit-test graph
+# available only for explicit deep diagnostics.
+full-tests = []
 # Enables the FSV example binaries (one-shot verification programs). Off by default so
 # `cargo test` skips them; run with `cargo run --features fsv --example <name>`.
 # Forwards to litd-engine/fsv so material-preview FSV examples can naga-validate WGSL (#862).

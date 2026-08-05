@@ -321,6 +321,6 @@ pub fn resolve_quick_share_endpoint(
     resolve_validated_endpoint(endpoint)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "quick_share_tests.rs"]
 mod tests;

@@ -442,6 +442,6 @@ fn lowered_fingerprint(
     Ok(sha256_hex(&bytes))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_lore_cowriter_tests.rs"]
 mod tests;

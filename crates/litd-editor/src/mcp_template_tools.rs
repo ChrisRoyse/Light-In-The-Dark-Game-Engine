@@ -216,6 +216,6 @@ pub(crate) fn invalid_template_tool(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_template_tools_tests.rs"]
 mod tests;

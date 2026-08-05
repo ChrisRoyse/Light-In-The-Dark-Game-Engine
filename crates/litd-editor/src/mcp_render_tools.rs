@@ -402,18 +402,18 @@ fn read_render(
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_render_tools_primitive_tests.rs"]
 mod primitive_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_render_tools_sprite_billboard_tests.rs"]
 mod sprite_billboard_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_render_tools_hud_ui_builder_tests.rs"]
 mod hud_ui_builder_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_render_tools_tests.rs"]
 mod tests;

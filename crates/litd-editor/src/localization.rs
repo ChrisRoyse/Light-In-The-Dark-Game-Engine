@@ -483,9 +483,9 @@ pub(crate) fn invalid_localization_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "localization_render_ui_tests.rs"]
 mod render_ui_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "localization_tests.rs"]
 mod tests;

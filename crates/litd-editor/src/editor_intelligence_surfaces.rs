@@ -213,6 +213,6 @@ pub fn validate_editor_intelligence_surface_deck(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_intelligence_surfaces_tests.rs"]
 mod tests;

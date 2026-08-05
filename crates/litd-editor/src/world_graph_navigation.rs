@@ -439,6 +439,6 @@ fn navigation_error(field: impl Into<String>, reason: impl Into<String>) -> Engi
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_graph_navigation_tests.rs"]
 mod tests;

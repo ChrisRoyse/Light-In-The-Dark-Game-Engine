@@ -58,7 +58,7 @@ pub(crate) mod mcp_project_tools_validation;
 
 // Test-only: let delivery/social fixtures set the confinement root (#1487) via a
 // stable path without reaching into the private validation submodule.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(crate) use mcp_project_tools_validation::ensure_project_root_env_for_tests;
 
 pub use mcp_project_tools_campaign::{
@@ -437,6 +437,6 @@ pub(super) fn invalid_mcp_project(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_project_tools_test_modules.rs"]
 mod test_modules;

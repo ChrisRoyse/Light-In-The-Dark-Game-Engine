@@ -187,7 +187,7 @@ impl EditorShellRuntime {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn start_playtest_with_document_for_test(
         &mut self,
         document: EditorDocument,

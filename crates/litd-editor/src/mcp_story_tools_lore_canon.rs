@@ -326,6 +326,6 @@ fn validate_symbol(field: &str, value: &str) -> Result<(), EngineError> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_story_tools_lore_canon_tests.rs"]
 mod tests;

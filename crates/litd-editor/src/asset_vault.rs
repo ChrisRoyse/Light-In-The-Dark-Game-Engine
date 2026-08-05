@@ -17,7 +17,7 @@ mod verify_cache;
 
 pub use p0_floors::ISSUE1242_PROGRESSIVE_STATUS;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use manifest::is_verified_download_status;
 use manifest::{asset_vault_error, load_manifest_records};
 pub use semantics::{
@@ -398,6 +398,6 @@ fn summary_line(counts: &BTreeMap<String, usize>) -> String {
         .join(",")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_vault_tests.rs"]
 mod tests;

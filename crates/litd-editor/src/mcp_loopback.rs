@@ -287,6 +287,6 @@ fn default_tool_arguments() -> Value {
     json!({})
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_loopback_tests.rs"]
 mod tests;

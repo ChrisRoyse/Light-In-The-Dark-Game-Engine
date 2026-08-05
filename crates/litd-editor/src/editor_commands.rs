@@ -374,6 +374,6 @@ fn invalid_editor_command<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_commands_tests.rs"]
 mod tests;

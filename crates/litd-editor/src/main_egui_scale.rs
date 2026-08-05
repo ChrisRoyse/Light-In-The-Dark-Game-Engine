@@ -23,12 +23,12 @@ pub fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub fn editor_chrome_zoom_factor(size: PhysicalSize<u32>) -> Result<f32, EngineError> {
     editor_chrome_zoom_factor_with_text_scale(size, 1.0)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub fn editor_chrome_zoom_factor_with_text_scale(
     size: PhysicalSize<u32>,
     text_scale: f32,
@@ -99,7 +99,7 @@ fn editor_chrome_zoom_factor_from_logical_dimensions(
     Ok(zoom)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

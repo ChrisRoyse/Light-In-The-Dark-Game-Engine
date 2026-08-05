@@ -458,6 +458,6 @@ fn invalid_binding(field: impl Into<String>, reason: impl Into<String>) -> Engin
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "agent_object_binding_tests.rs"]
 mod tests;

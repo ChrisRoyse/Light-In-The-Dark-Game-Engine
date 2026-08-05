@@ -217,6 +217,6 @@ fn check_scaling(key: &str, values: &[u32], levels: u32) -> Result<(), EngineErr
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_ability_fields_tests.rs"]
 mod tests;

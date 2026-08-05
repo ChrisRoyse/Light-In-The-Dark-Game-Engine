@@ -12,11 +12,11 @@ use crate::{main_build_identity::BuildIdentity, main_lifecycle::EditorLifecycleE
 #[cfg(not(test))]
 use crate::main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_fsv_test_shell.rs"]
 mod main_fsv_test_shell;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use main_fsv_test_shell::{EditorShellRuntimeEvidence, format_shell_stats};
 
 #[derive(Debug, Clone, Copy)]

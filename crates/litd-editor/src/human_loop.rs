@@ -492,6 +492,6 @@ fn human_loop_error(field: impl Into<String>, reason: impl Into<String>) -> Engi
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "human_loop_tests.rs"]
 mod tests;

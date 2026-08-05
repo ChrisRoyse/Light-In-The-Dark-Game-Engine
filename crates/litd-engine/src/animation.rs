@@ -85,18 +85,18 @@ pub(crate) fn invalid_animation<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "animation/tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "animation/morph_tests.rs"]
 mod morph_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "animation/blend_tests.rs"]
 mod blend_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "animation/drive_tests.rs"]
 mod drive_tests;

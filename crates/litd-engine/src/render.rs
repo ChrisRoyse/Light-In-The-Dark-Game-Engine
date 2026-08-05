@@ -341,7 +341,7 @@ fn color_from_array(color: [f64; 4]) -> wgpu::Color {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

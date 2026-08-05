@@ -137,6 +137,6 @@ fn read_i64(
         })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "infernal_deeps_runtime_tests.rs"]
 mod tests;

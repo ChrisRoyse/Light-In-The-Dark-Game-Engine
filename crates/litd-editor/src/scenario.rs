@@ -350,6 +350,6 @@ fn invalid_scenario<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "scenario_tests.rs"]
 mod tests;

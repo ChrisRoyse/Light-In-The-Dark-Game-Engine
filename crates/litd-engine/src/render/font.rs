@@ -392,6 +392,6 @@ pub fn ui_reference_text_atlas_request() -> FontAtlasBuildRequest {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "font_tests.rs"]
 mod tests;

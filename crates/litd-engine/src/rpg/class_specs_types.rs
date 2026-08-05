@@ -17,7 +17,7 @@ use super::race_specs_types::RaceAccessRule;
 ///     economy (gap 1).
 ///
 /// Migration is source-level, not on-disk: authored `ClassSpec` rows are
-/// `#[cfg(test)]` Rust fixtures (#1630, no runtime loader / no persisted v1
+/// `#[cfg(all(test, feature = "full-tests"))]` Rust fixtures (#1630, no runtime loader / no persisted v1
 /// corpus), so every fixture is rewritten to v2 in the same change and there is
 /// deliberately NO `serde(default)` / permissive-default path - a v1 payload
 /// missing the new fields fails to deserialize loudly rather than defaulting.

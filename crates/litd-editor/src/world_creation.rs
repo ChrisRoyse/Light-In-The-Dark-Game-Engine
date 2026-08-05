@@ -422,6 +422,6 @@ pub(crate) fn invalid_world_creation<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_creation_tests.rs"]
 mod tests;

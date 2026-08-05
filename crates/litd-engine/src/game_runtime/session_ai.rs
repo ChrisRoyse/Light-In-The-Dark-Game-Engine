@@ -246,7 +246,7 @@ impl AiDirector {
     /// Test-only mutation of a live AI cursor, used by the mutation-falsifiable determinism
     /// test: bumping it MUST change `combined_state_hash`. If the AI fold is severed from the
     /// hash, the bump becomes invisible and that test fails -- which is the point.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(crate) fn debug_bump_cursor(&mut self) -> bool {
         match self.executors.first_mut() {
             Some(exec) => {
@@ -399,6 +399,6 @@ impl MatchRuntimeSession {
 #[path = "session_ai_assault.rs"]
 mod session_ai_assault;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "session_ai_tests.rs"]
 mod session_ai_tests;

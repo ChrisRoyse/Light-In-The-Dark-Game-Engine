@@ -382,6 +382,6 @@ fn invalid_previewer<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_previewer_tests.rs"]
 mod tests;

@@ -457,6 +457,6 @@ enum HistoryDirection {
     Redo,
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_editor_session_tools_tests.rs"]
 mod tests;

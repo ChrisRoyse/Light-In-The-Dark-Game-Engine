@@ -68,13 +68,13 @@ pub(crate) fn invalid_vfx<T>(
     Err(invalid_vfx_error(field, reason))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod event_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod gpu_particles_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod light_atlas_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod workload_tests;

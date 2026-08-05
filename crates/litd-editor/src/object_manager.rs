@@ -355,6 +355,6 @@ pub fn rename_object_and_refs(
     Ok(next)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_manager_tests.rs"]
 mod tests;

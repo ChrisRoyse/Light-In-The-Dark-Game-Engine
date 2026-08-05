@@ -202,6 +202,6 @@ fn preferences_error(field: impl Into<String>, reason: impl Into<String>) -> Eng
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "editor_preferences_tests.rs"]
 mod tests;

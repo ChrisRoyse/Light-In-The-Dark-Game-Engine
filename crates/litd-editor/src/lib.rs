@@ -39,7 +39,7 @@ pub mod editor_preferences;
 pub mod editor_state_store;
 pub mod fsv_support;
 // #1825: shared fail-loud provisioning diagnostics for the real-asset-vault fixture tests.
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod asset_vault_fixture;
 // Test-only canonical scratch-dir helper shared across the editor test suite (#1520).
 pub mod first_launch_coach;
@@ -112,7 +112,7 @@ pub mod terrain_heightmap;
 pub mod terrain_lowering;
 pub mod terrain_pathing;
 pub mod terrain_variation;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod test_scratch;
 pub mod texture_import;
 pub mod tower_defense_fsv;
@@ -137,48 +137,48 @@ pub mod world_graph_navigation;
 pub mod world_memory;
 pub mod world_validation;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod mcp_project_social_test_support;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1359_calyx_state_tests.rs"]
 mod issue1359_calyx_state_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1360_calyx_state_tests.rs"]
 mod issue1360_calyx_state_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1362_calyx_state_tests.rs"]
 mod issue1362_calyx_state_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "ashen_reach_cartography_tests.rs"]
 mod ashen_reach_cartography_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1363_side_store_tests.rs"]
 mod issue1363_side_store_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1429_row_safe_ledger_id_tests.rs"]
 mod issue1429_row_safe_ledger_id_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1490_project_ledger_append_tests.rs"]
 mod issue1490_project_ledger_append_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1490_publish_atomicity_tests.rs"]
 mod issue1490_publish_atomicity_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "issue1521_sibling_ledger_append_tests.rs"]
 mod issue1521_sibling_ledger_append_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "vfx_end_to_end_tests.rs"]
 mod vfx_end_to_end_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod trigger_wasm_authoring_tests;

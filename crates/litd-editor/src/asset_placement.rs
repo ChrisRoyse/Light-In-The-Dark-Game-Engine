@@ -353,6 +353,6 @@ fn invalid_asset_placement_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_placement_tests.rs"]
 mod tests;

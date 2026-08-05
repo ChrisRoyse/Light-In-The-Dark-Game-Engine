@@ -364,7 +364,7 @@ const fn glow_pbr() -> [f32; 4] {
     [0.0, 0.42, 0.0, 0.0]
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

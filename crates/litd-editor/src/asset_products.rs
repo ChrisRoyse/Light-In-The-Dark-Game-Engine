@@ -300,6 +300,6 @@ fn invalid_asset_product<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_products_tests.rs"]
 mod tests;

@@ -271,7 +271,7 @@ impl EffectRuntime {
         &self.instances
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(super) fn set_next_id_for_test(&mut self, next_id: u64) {
         self.next_id = next_id;
     }

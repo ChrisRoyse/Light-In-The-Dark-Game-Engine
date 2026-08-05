@@ -271,6 +271,6 @@ fn contextual_help_error(field: &str, reason: impl Into<String>) -> EngineError 
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "contextual_help_tests.rs"]
 mod tests;

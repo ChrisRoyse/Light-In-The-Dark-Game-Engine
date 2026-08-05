@@ -93,6 +93,6 @@ fn verify_hash(field: &'static str, bytes: &[u8], expected: &str) -> Result<(), 
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "runtime_font_tests.rs"]
 mod tests;

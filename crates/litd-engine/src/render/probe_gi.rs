@@ -312,6 +312,6 @@ pub(crate) fn luminance(rgb: Vec3) -> f32 {
     0.2126 * rgb.x + 0.7152 * rgb.y + 0.0722 * rgb.z
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "probe_gi_tests.rs"]
 mod probe_gi_tests;

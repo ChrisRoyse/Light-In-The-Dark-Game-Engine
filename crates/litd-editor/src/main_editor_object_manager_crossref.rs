@@ -126,6 +126,6 @@ pub(super) fn object_manager_cross_ref(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_object_manager_crossref_tests.rs"]
 mod tests;

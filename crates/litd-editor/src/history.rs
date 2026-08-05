@@ -492,6 +492,6 @@ fn invalid_history_error(field: impl Into<String>, reason: impl Into<String>) ->
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "history_tests.rs"]
 mod tests;

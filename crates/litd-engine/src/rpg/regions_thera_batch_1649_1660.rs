@@ -1,7 +1,7 @@
 // Aggregator for the #1649-#1660 Thera wilderness/region batch (~57 places
 // across the Underdark, western forests, plains/hills, mountains, desert,
 // swamps/wetlands, seas, rivers/lochs, and The Past). Registered as a single
-// #[cfg(test)] module in lib.rs so the crate root stays under the <500-line
+// #[cfg(all(test, feature = "full-tests"))] module in lib.rs so the crate root stays under the <500-line
 // ratchet (#1466/#800 sec.6); the per-cluster fixtures (each issue split into
 // a/b halves to also stay under the ratchet after rustfmt expansion), the
 // shared authoring support, the world-graph registry, and the tests live in

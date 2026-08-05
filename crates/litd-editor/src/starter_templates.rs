@@ -372,6 +372,6 @@ pub(crate) fn starter_error<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "starter_templates_tests.rs"]
 mod tests;

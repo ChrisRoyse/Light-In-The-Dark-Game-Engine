@@ -65,21 +65,21 @@ mod main_editor_object_manager;
 mod main_editor_object_manager_crossref;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_persisted_state.rs"]
 mod main_editor_persisted_state;
 #[path = "main_editor_persistence.rs"]
 mod main_editor_persistence;
 #[path = "main_editor_play.rs"]
 mod main_editor_play;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_save_failure_fsv_tests.rs"]
 mod main_editor_save_failure_fsv_tests;
 #[path = "main_editor_shell_stats.rs"]
 mod main_editor_shell_stats;
 #[path = "main_editor_status.rs"]
 mod main_editor_status;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_test_scenes.rs"]
 mod main_editor_test_scenes;
 #[path = "main_editor_top_bar.rs"]
@@ -109,7 +109,7 @@ use main_editor_minimap::{EditorMinimapModel, MinimapLayerVisibility};
 use main_editor_panels::PlacementMode;
 use main_editor_persistence::ShellStateStore;
 pub use main_editor_shell_stats::format_shell_stats;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 use main_editor_test_scenes::{
     default_scene_report_for_tests, empty_minimap_scene_report_for_tests,
 };
@@ -237,7 +237,7 @@ pub struct EditorShellRuntime {
 }
 
 impl EditorShellRuntime {
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub fn new(width: u32, height: u32) -> Result<Self, EngineError> {
         let report = default_scene_report_for_tests()?;
         Self::new_with_world_scene_report(width as f32, height as f32, &report)
@@ -466,12 +466,12 @@ fn invalid_shell_runtime<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_ui_interaction_tests.rs"]
 mod interaction_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_ui_mode_tests.rs"]
 mod mode_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_ui_tests.rs"]
 mod tests;

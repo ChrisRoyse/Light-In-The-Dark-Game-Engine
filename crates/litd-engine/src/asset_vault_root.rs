@@ -379,6 +379,6 @@ pub fn resolve_repo_root_from(
     )))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_vault_root_tests.rs"]
 mod tests;

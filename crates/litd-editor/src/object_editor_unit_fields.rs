@@ -439,6 +439,6 @@ fn check_flags(key: &str, flags: &[String]) -> Result<(), EngineError> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "object_editor_unit_fields_tests.rs"]
 mod tests;

@@ -92,7 +92,7 @@ fn resolve_log_file_path(
         .join(format!("{app_name}.log")))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::resolve_log_file_path;
     use std::path::PathBuf;

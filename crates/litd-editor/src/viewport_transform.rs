@@ -290,6 +290,6 @@ fn invalid_viewport_transform_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "viewport_transform_tests.rs"]
 mod tests;

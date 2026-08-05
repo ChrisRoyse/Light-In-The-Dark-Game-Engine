@@ -463,6 +463,6 @@ fn invalid_ui<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "ui_tests.rs"]
 mod tests;

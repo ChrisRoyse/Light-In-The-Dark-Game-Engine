@@ -403,7 +403,7 @@ fn align_to(value: u32, alignment: u32) -> u32 {
     value.div_ceil(alignment) * alignment
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod history_tests {
     use super::*;
     use crate::EngineError;

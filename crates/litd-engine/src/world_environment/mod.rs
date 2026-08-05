@@ -166,6 +166,6 @@ pub(crate) fn build_content_record(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "tests.rs"]
 mod tests;

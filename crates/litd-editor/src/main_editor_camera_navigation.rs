@@ -245,6 +245,6 @@ impl EditorShellRuntime {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "main_editor_camera_navigation_tests.rs"]
 mod tests;

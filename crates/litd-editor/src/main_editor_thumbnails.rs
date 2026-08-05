@@ -271,7 +271,7 @@ fn thumbnail_error<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use litd_editor::asset_vault::AssetVaultCatalog;

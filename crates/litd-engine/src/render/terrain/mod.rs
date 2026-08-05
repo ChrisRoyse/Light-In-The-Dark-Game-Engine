@@ -36,7 +36,7 @@ mod runtime;
 mod select;
 mod streaming;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests;
 
 pub use config::{HeightField, TerrainConfig};

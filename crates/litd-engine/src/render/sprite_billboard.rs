@@ -328,6 +328,6 @@ pub(crate) fn sprite_billboard_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "sprite_billboard_tests.rs"]
 mod tests;

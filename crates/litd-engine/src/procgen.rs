@@ -71,6 +71,6 @@ pub fn generate_primitive_frozen(
     generate_primitive(spec, mesh_id)?.freeze()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "procgen/tests.rs"]
 mod tests;

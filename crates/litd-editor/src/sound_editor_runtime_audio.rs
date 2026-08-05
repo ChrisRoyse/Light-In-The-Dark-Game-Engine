@@ -181,6 +181,6 @@ fn linear_volume_to_db(volume: f32) -> f32 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "sound_editor_runtime_audio_tests.rs"]
 mod tests;

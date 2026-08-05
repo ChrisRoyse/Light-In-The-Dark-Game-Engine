@@ -357,6 +357,6 @@ fn invalid_terrain_authoring_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "terrain_authoring_tests.rs"]
 mod tests;

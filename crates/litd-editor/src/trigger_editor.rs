@@ -450,45 +450,45 @@ pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError>
     to_stable_ron(graph)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_condition_lifecycle_tests.rs"]
 mod trigger_editor_condition_lifecycle_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_condition_mutation_tests.rs"]
 mod trigger_editor_condition_mutation_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_create_unit_payload_tests.rs"]
 mod trigger_editor_create_unit_payload_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_event_lifecycle_tests.rs"]
 mod trigger_editor_event_lifecycle_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_event_mutation_tests.rs"]
 mod trigger_editor_event_mutation_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_graph_lifecycle_tests.rs"]
 mod trigger_editor_graph_lifecycle_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_graph_metadata_tests.rs"]
 mod trigger_editor_graph_metadata_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_persistence_tests.rs"]
 mod trigger_editor_persistence_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_reference_payload_tests.rs"]
 mod trigger_editor_reference_payload_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_scalar_payload_tests.rs"]
 mod trigger_editor_scalar_payload_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_variable_array_tests.rs"]
 mod trigger_editor_variable_array_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_variable_definition_tests.rs"]
 mod trigger_editor_variable_definition_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "trigger_editor_variable_mutation_tests.rs"]
 mod trigger_editor_variable_mutation_tests;

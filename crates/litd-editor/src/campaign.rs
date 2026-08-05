@@ -314,6 +314,6 @@ pub(crate) fn invalid_campaign(field: impl Into<String>, reason: impl Into<Strin
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "campaign_tests.rs"]
 mod tests;

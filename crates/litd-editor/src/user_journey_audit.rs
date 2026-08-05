@@ -363,6 +363,6 @@ fn audit_error(field: &str, reason: impl Into<String>) -> EngineError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "user_journey_audit_tests.rs"]
 mod tests;

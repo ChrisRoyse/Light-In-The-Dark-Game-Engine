@@ -452,6 +452,6 @@ fn material_error(field: impl Into<String>, reason: impl Into<String>) -> Engine
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "material_editor_tests.rs"]
 mod tests;

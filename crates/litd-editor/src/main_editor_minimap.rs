@@ -122,7 +122,7 @@ impl EditorMinimapModel {
         ))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub(super) fn world_center_xz(&self) -> [f32; 2] {
         [
             (self.map.bounds_min[0] + self.map.bounds_max[0]) * 0.5,

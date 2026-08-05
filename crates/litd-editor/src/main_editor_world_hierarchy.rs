@@ -237,7 +237,7 @@ fn draw_sound(painter: &egui::Painter, center: Pos2) {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

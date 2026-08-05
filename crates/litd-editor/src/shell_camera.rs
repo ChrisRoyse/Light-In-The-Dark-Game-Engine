@@ -312,7 +312,7 @@ fn validate_bookmark_slot(slot: u8) -> Result<(), EngineError> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

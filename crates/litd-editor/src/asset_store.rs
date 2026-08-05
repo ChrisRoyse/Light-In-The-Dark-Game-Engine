@@ -310,6 +310,6 @@ fn asset_store_error<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_store_tests.rs"]
 mod tests;

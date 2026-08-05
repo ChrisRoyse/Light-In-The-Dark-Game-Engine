@@ -1,6 +1,6 @@
 // Shared Warrior fixture. Uses the `litd_engine` self-alias
 // (`extern crate self as litd_engine` in lib.rs) for its type paths so this
-// single file is the source of truth for BOTH the `#[cfg(test)]` lib tests and
+// single file is the source of truth for BOTH the `#[cfg(all(test, feature = "full-tests"))]` lib tests and
 // the `issue1020_warrior_class_fsv` example (included there via `#[path]`),
 // keeping the two byte-identical without duplicating the CF-factual data.
 use std::collections::BTreeSet;

@@ -480,12 +480,12 @@ fn script_constellation(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_memory_entity_tests.rs"]
 mod entity_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_memory_search_guard_tests.rs"]
 mod search_guard_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "world_memory_tests.rs"]
 mod tests;

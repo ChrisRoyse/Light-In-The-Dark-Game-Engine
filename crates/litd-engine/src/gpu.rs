@@ -348,7 +348,7 @@ fn read_device_lost_report(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use std::sync::Arc;
 

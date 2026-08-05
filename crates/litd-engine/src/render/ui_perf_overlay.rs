@@ -442,6 +442,6 @@ fn ui_error_value(field: impl Into<String>, reason: impl Into<String>) -> Engine
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "ui_perf_overlay_tests.rs"]
 mod tests;

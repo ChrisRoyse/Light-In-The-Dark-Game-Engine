@@ -135,7 +135,7 @@ fn fill_skeleton(skeleton: &str, terms: &[String], offset: usize) -> String {
         .replace("{c}", pick(2))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

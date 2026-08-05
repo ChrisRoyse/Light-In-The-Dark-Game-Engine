@@ -15,7 +15,7 @@ use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 // test helper resolve exactly as before — no external call site changes.
 #[path = "mcp_project_tools_path_confinement.rs"]
 mod mcp_project_tools_path_confinement;
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 pub(crate) use mcp_project_tools_path_confinement::ensure_project_root_env_for_tests;
 pub use mcp_project_tools_path_confinement::{
     PROJECT_ROOT_ENV, confine_path, confine_tool_paths, resolve_project_root,

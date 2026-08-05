@@ -366,6 +366,6 @@ fn lod_error(field: impl Into<String>, reason: impl ToString) -> EngineError {
     EngineError::UiRenderInvalidConfig { field, reason }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "asset_lod_tests.rs"]
 mod tests;

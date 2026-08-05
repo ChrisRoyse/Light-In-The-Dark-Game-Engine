@@ -485,6 +485,6 @@ pub(crate) fn invalid_pathing_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "terrain_pathing_tests.rs"]
 mod tests;

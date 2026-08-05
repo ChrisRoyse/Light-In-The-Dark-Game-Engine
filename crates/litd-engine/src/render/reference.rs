@@ -427,6 +427,6 @@ fn reference_scene_error(field: impl Into<String>, reason: impl Into<String>) ->
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "reference_tests.rs"]
 mod tests;
