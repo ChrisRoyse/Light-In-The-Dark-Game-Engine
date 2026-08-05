@@ -153,9 +153,15 @@ impl EditorShellRuntime {
             "lobby.world_{}",
             &published.publish_id["litd.publish.".len()..]
         );
+        let host = configured_host()?;
+        let transport = if is_loopback_host(&host) {
+            MultiplayerTransport::Loopback
+        } else {
+            MultiplayerTransport::Lan
+        };
         let endpoint = json!({
-            "transport": MultiplayerTransport::Loopback,
-            "host": configured_host()?,
+            "transport": transport,
+            "host": host,
             "port": HOST_PORT,
             "path": format!("/lobby/{lobby_id}")
         });
@@ -335,10 +341,7 @@ impl EditorShellRuntime {
             self.world_creation.last_error.clear();
             return Ok(());
         }
-        let mode = if matches!(
-            lobby.endpoint.host.as_str(),
-            "127.0.0.1" | "localhost" | "::1"
-        ) {
+        let mode = if is_loopback_host(&lobby.endpoint.host) {
             JoinConnectionMode::Localhost
         } else {
             JoinConnectionMode::Lan
@@ -466,6 +469,10 @@ fn configured_host() -> Result<String, EngineError> {
         ));
     }
     Ok(host)
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "127.0.0.1" | "localhost" | "::1")
 }
 
 fn title_for_hub(title: &str) -> String {
