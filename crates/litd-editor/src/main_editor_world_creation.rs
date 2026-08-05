@@ -414,6 +414,7 @@ impl EditorShellRuntime {
                 TEXT_DIM
             },
         ));
+        self.world_region_controls(ui);
         self.world_terrain_controls(ui);
     }
 }

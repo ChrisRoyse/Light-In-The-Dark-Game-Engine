@@ -98,6 +98,8 @@ mod main_editor_world_delivery;
 mod main_editor_world_layers;
 #[path = "main_editor_world_persistence.rs"]
 mod main_editor_world_persistence;
+#[path = "main_editor_world_region.rs"]
+mod main_editor_world_region;
 #[path = "main_editor_world_terrain.rs"]
 mod main_editor_world_terrain;
 
@@ -121,6 +123,7 @@ use main_editor_test_scenes::{
 };
 use main_editor_world_creation::WorldCreationRuntime;
 use main_editor_world_layers::WorldLayerVisibility;
+use main_editor_world_region::WorldRegionDraft;
 use main_editor_world_terrain::WorldTerrainStampDraft;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
@@ -190,6 +193,7 @@ pub struct EditorShellRuntime {
     map_build_status: String,
     map_build_operation_count: u32,
     world_creation: WorldCreationRuntime,
+    world_region: WorldRegionDraft,
     world_terrain_stamp: WorldTerrainStampDraft,
     world_validation_report: WorldValidationReport,
     world_validation_run_count: u32,
@@ -332,6 +336,7 @@ impl EditorShellRuntime {
             map_build_status: "idle".to_string(),
             map_build_operation_count: 0,
             world_creation: WorldCreationRuntime::from_env()?,
+            world_region: WorldRegionDraft::default(),
             world_terrain_stamp: WorldTerrainStampDraft::default(),
             world_validation_report: WorldValidationReport::ok(WorldValidationUseCase::Edit),
             world_validation_run_count: 0,
