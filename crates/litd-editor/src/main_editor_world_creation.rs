@@ -50,6 +50,7 @@ pub(super) struct WorldCreationRuntime {
     pub(super) last_aster_seq: u64,
     pub(super) last_aster_graph_rows: usize,
     placement_count: u32,
+    pub(super) invite_target_account: String,
     pub(super) active_record: Option<EditorWorldRecord>,
 }
 
@@ -149,6 +150,7 @@ impl WorldCreationRuntime {
             last_aster_seq: 0,
             last_aster_graph_rows: 0,
             placement_count: 0,
+            invite_target_account: String::new(),
             active_record: None,
         })
     }
@@ -168,6 +170,7 @@ impl WorldCreationRuntime {
             last_aster_seq: 0,
             last_aster_graph_rows: 0,
             placement_count: 0,
+            invite_target_account: String::new(),
             active_record: None,
         })
     }
@@ -382,6 +385,12 @@ impl EditorShellRuntime {
             &mut self.world_creation.draft.preview_asset_ref,
             compact,
         );
+        text_field(
+            ui,
+            "Invite account",
+            &mut self.world_creation.invite_target_account,
+            compact,
+        );
         ui.horizontal(|ui| {
             if ui.button("Create World").clicked()
                 && let Err(err) = self.create_world_from_draft_command()
@@ -412,6 +421,11 @@ impl EditorShellRuntime {
                 && let Err(err) = self.share_hosted_world_command()
             {
                 tracing::error!(error = %err, "world join-link sharing failed");
+            }
+            if ui.button("Invite Friend").clicked()
+                && let Err(err) = self.invite_friend_to_hosted_world_command()
+            {
+                tracing::error!(error = %err, "world friend invite failed");
             }
             if ui.button("Reset").clicked() {
                 self.world_creation.draft.reset_defaults();

@@ -12,6 +12,9 @@ use serde_json::json;
 
 use super::*;
 
+#[path = "main_editor_world_invite.rs"]
+mod main_editor_world_invite;
+
 const HOST_PORT: u16 = 37_891;
 const MAX_PACKAGE_BYTES: usize = 64 * 1024 * 1024;
 const TICK_RATE_HZ: u16 = 30;
