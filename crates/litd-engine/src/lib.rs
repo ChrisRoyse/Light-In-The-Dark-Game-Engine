@@ -471,7 +471,7 @@ mod sim_tests;
 mod two_d_pipeline_tests;
 #[cfg(all(test, feature = "full-tests"))]
 mod visual_target_acceptance_tests;
-#[cfg(all(test, feature = "wasm-script"))]
+#[cfg(all(test, feature = "full-tests", feature = "wasm-script"))]
 mod wasm_script_tests;
 #[cfg(all(test, feature = "full-tests"))]
 mod what_if_preview_tests;
