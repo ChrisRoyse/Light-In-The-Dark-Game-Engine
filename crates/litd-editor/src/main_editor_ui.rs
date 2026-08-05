@@ -94,6 +94,8 @@ mod main_editor_vfx;
 mod main_editor_world_creation;
 #[path = "main_editor_world_layers.rs"]
 mod main_editor_world_layers;
+#[path = "main_editor_world_persistence.rs"]
+mod main_editor_world_persistence;
 
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};

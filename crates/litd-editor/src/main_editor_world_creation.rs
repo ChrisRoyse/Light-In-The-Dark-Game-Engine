@@ -7,7 +7,7 @@ use litd_editor::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
         MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
         WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
-        read_world_record, write_world_record,
+        write_world_record,
     },
 };
 use litd_engine::{EngineError, math::Vec3};
@@ -19,8 +19,8 @@ use super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct WorldCreationDraft {
-    calyx_document_id: String,
-    revision_id: String,
+    pub(super) calyx_document_id: String,
+    pub(super) revision_id: String,
     display_name: String,
     description: String,
     width_tiles: u32,
@@ -38,19 +38,19 @@ pub(super) struct WorldCreationDraft {
 
 #[derive(Debug, Clone)]
 pub(super) struct WorldCreationRuntime {
-    aster_dir: PathBuf,
-    draft: WorldCreationDraft,
-    status: String,
-    last_error: String,
+    pub(super) aster_dir: PathBuf,
+    pub(super) draft: WorldCreationDraft,
+    pub(super) status: String,
+    pub(super) last_error: String,
     create_count: u32,
-    last_document_id: String,
-    last_summary: String,
-    last_terrain_cell_count: usize,
-    last_default_tile_count: usize,
-    last_aster_seq: u64,
-    last_aster_graph_rows: usize,
+    pub(super) last_document_id: String,
+    pub(super) last_summary: String,
+    pub(super) last_terrain_cell_count: usize,
+    pub(super) last_default_tile_count: usize,
+    pub(super) last_aster_seq: u64,
+    pub(super) last_aster_graph_rows: usize,
     placement_count: u32,
-    active_record: Option<EditorWorldRecord>,
+    pub(super) active_record: Option<EditorWorldRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,7 +74,7 @@ impl Default for WorldCreationDraft {
 }
 
 impl WorldCreationDraft {
-    fn from_spec(spec: &EditorWorldCreationSpec) -> Self {
+    pub(super) fn from_spec(spec: &EditorWorldCreationSpec) -> Self {
         let properties = &spec.properties;
         Self {
             calyx_document_id: spec.calyx_document_id.clone(),
@@ -202,7 +202,7 @@ impl WorldCreationRuntime {
         );
     }
 
-    fn record_error(&mut self, error: &EngineError) {
+    pub(super) fn record_error(&mut self, error: &EngineError) {
         self.status = format!("error:{}", error.code());
         self.last_error = error.to_string();
     }
@@ -280,44 +280,6 @@ impl EditorShellRuntime {
         self.world_creation.evidence()
     }
 
-    pub(crate) fn verify_created_world_command(&mut self) -> Result<(), EngineError> {
-        let expected = self.world_creation.active_record.as_ref().ok_or_else(|| {
-            EngineError::UiRenderInvalidConfig {
-                field: "editor.world_creation.verify.active_world".to_string(),
-                reason: "create a world before verifying its persisted record".to_string(),
-            }
-        })?;
-        let document_id = expected.spec.calyx_document_id.clone();
-        let expected_fingerprint = expected.document_fingerprint.clone();
-        let readback = read_world_record(&self.world_creation.aster_dir, &document_id)?
-            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-                field: "editor.world_creation.verify.persisted_record".to_string(),
-                reason: format!("Aster has no world record for {document_id}"),
-            })?;
-        let parsed = parse_world_record(&readback.bytes)?;
-        if parsed.document_fingerprint != expected_fingerprint
-            || readback.document_fingerprint != expected_fingerprint
-        {
-            return Err(EngineError::UiRenderInvalidConfig {
-                field: "editor.world_creation.verify.fingerprint".to_string(),
-                reason: format!(
-                    "persisted fingerprint drifted: expected {expected_fingerprint}, record {}, readback {}",
-                    parsed.document_fingerprint, readback.document_fingerprint
-                ),
-            });
-        }
-        self.world_creation.status = format!("verified:{}", parsed.document_fingerprint);
-        self.world_creation.last_error.clear();
-        self.world_creation.last_document_id = document_id;
-        self.world_creation.last_summary = parsed.summary.clone();
-        self.world_creation.last_terrain_cell_count = parsed.terrain_cell_count;
-        self.world_creation.last_default_tile_count = parsed.default_tile_count;
-        self.world_creation.last_aster_seq = readback.seq;
-        self.world_creation.last_aster_graph_rows = readback.graph_rows;
-        self.world_creation.active_record = Some(parsed);
-        Ok(())
-    }
-
     pub(crate) fn place_content_browser_assets_command(
         &mut self,
         assets: Vec<ContentBrowserAssetRef>,
@@ -343,6 +305,18 @@ impl EditorShellRuntime {
     pub(super) fn world_creation_controls(&mut self, ui: &mut egui::Ui) {
         let compact = panel_width(ui) < 260.0;
         ui.label(RichText::new("World").strong().color(GOLD));
+        text_field(
+            ui,
+            "Document",
+            &mut self.world_creation.draft.calyx_document_id,
+            compact,
+        );
+        text_field(
+            ui,
+            "Revision",
+            &mut self.world_creation.draft.revision_id,
+            compact,
+        );
         text_field(
             ui,
             "Name",
@@ -418,6 +392,11 @@ impl EditorShellRuntime {
                 && let Err(err) = self.verify_created_world_command()
             {
                 tracing::error!(error = %err, "world persistence verification failed");
+            }
+            if ui.button("Load persisted").clicked()
+                && let Err(err) = self.load_persisted_world_command()
+            {
+                tracing::error!(error = %err, "world persistence load failed");
             }
             if ui.button("Reset").clicked() {
                 self.world_creation.draft.reset_defaults();
