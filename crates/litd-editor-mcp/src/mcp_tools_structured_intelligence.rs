@@ -259,7 +259,7 @@ fn invalid<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, 
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

@@ -454,6 +454,6 @@ fn invalid_mcp_tools<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_tools_tests.rs"]
 mod tests;

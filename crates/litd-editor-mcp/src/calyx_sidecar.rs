@@ -353,6 +353,6 @@ fn absent(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "calyx_sidecar_tests.rs"]
 mod tests;

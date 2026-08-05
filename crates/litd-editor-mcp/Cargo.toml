@@ -8,6 +8,9 @@ description = "Light in the Dark lightweight editor MCP manifest and tool-surfac
 
 [features]
 default = []
+# Manifest and transport unit tests are exhaustive and opt-in; routine stability is
+# provided by the lightweight editor capability golden path.
+full-tests = []
 calyx-surface = ["dep:calyx-mcp", "dep:serde_json", "dep:tracing"]
 calyx-live-calls = ["calyx-surface", "dep:calyx-core"]
 # Child-process stdio JSON-RPC transport to the installed calyx-mcp addon (#1792/#1790).

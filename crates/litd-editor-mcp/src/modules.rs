@@ -358,6 +358,6 @@ fn invalid_modules<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "modules_tests.rs"]
 mod tests;

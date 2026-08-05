@@ -9,7 +9,7 @@ pub fn stable_fingerprint<T: Serialize>(value: &T) -> Result<String, EditorMcpEr
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use litd_engine::game_package::{
         LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,

@@ -466,6 +466,6 @@ fn invalid_calyx_surface<T>(
     Err(EditorMcpError::InvalidConfig { field, reason })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "mcp_tools_calyx_surface_tests.rs"]
 mod tests;

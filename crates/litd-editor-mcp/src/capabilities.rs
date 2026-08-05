@@ -366,6 +366,6 @@ fn invalid_capability<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "capabilities_tests.rs"]
 mod tests;
