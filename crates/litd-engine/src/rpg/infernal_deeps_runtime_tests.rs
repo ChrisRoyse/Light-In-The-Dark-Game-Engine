@@ -19,12 +19,14 @@ fn tuning(min_party: i64, min_level: i64) -> InfernalDeepsRuntimeTuning {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn admits_party_meeting_both_thresholds() {
     let admission = admit_withering_raid(&tuning(8, 47), 8, 47);
     assert_eq!(admission, WitheringRaidAdmission::Admitted);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn denies_party_below_minimum_size_with_threshold() {
     let admission = admit_withering_raid(&tuning(8, 47), 7, 51);
@@ -37,6 +39,7 @@ fn denies_party_below_minimum_size_with_threshold() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn denies_underleveled_party_with_threshold() {
     // Party is large enough but the raiders are under the frozen minimum character level.
@@ -50,6 +53,7 @@ fn denies_underleveled_party_with_threshold() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn raising_the_frozen_minimum_moves_the_admission_boundary() {
     // The same 8-person party that a min-8 tuning admits is denied once the authored minimum is
@@ -67,6 +71,7 @@ fn raising_the_frozen_minimum_moves_the_admission_boundary() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn from_frozen_errors_loud_when_row_absent() {
     // An empty frozen table has no Infernal Deeps rows: reading tuning must fail loudly with the

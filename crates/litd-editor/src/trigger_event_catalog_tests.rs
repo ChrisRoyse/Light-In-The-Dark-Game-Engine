@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_catalog_covers_wc3_style_categories() {
     validate_catalog_complete().unwrap();
@@ -15,6 +16,7 @@ fn event_catalog_covers_wc3_style_categories() {
     assert!(find_event("destructible_in_region_dies").is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_arg_validation_accepts_known_region_event() {
     let mut args = BTreeMap::new();
@@ -24,6 +26,7 @@ fn event_arg_validation_accepts_known_region_event() {
     assert_eq!(event.category, TriggerEventCategory::Region);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_arg_validation_fails_closed_for_unknown_event() {
     let error = find_event("unit_goes_missing").unwrap_err();
@@ -31,6 +34,7 @@ fn event_arg_validation_fails_closed_for_unknown_event() {
     assert!(error.to_string().contains("unknown trigger event"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_arg_validation_fails_closed_for_missing_required_arg() {
     let args = BTreeMap::new();
@@ -38,6 +42,7 @@ fn event_arg_validation_fails_closed_for_missing_required_arg() {
     assert!(error.to_string().contains("missing required arg unit_id"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_arg_validation_fails_closed_for_unknown_arg() {
     let mut args = BTreeMap::new();

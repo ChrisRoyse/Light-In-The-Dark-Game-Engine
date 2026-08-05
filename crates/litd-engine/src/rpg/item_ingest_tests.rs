@@ -13,6 +13,7 @@ use crate::{
 /// 247 complete records across weapon/armor/clothing/treasure/instrument.
 const SEED: &str = include_str!("itemsearch_seed_2026_07_12.txt");
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1688_real_tranche_accounts_for_every_record() {
     let parse = parse_itemsearch_dump(SEED);
@@ -59,6 +60,7 @@ fn issue1688_real_tranche_accounts_for_every_record() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1688_pipeline_round_trips_tranche_with_count_parity() {
     let (store, _vault) = content_store("ingest-tranche");
@@ -78,6 +80,7 @@ fn issue1688_pipeline_round_trips_tranche_with_count_parity() {
     assert_eq!(readback.package_fingerprint.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1688_spot_audit_real_armor_item_field_for_field() {
     let parse = parse_itemsearch_dump(SEED);
@@ -105,6 +108,7 @@ fn issue1688_spot_audit_real_armor_item_field_for_field() {
     assert!(spec.weapon.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1688_spot_audit_real_weapon_reconstructs_average() {
     let parse = parse_itemsearch_dump(SEED);
@@ -142,6 +146,7 @@ fn issue1688_spot_audit_real_weapon_reconstructs_average() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1688_kind_coverage_spans_the_browsable_set() {
     let parse = parse_itemsearch_dump(SEED);
@@ -155,6 +160,7 @@ fn issue1688_kind_coverage_spans_the_browsable_set() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1688_unparseable_records_fail_loud_and_itemized() {
     // Each malformed record is itemized (no silent drop): total == parsed+failed.

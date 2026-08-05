@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn controller_applies_pan_zoom_rotate_and_clamps_to_bounds() {
     let mut camera = fixture_camera();
@@ -19,6 +20,7 @@ fn controller_applies_pan_zoom_rotate_and_clamps_to_bounds() {
     assert!(camera.state.yaw_rad > 45.0_f32.to_radians());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn locks_prevent_control_axes() {
     let mut camera = fixture_camera();
@@ -42,6 +44,7 @@ fn locks_prevent_control_axes() {
     assert_eq!(camera.state, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_scroll_generates_viewport_edge_pan_and_respects_pan_lock() {
     let mut camera = fixture_camera();
@@ -80,6 +83,7 @@ fn edge_scroll_generates_viewport_edge_pan_and_respects_pan_lock() {
     assert_eq!(camera.state.target, locked);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_edge_scroll_input_fails_loud() {
     let camera = fixture_camera();
@@ -97,6 +101,7 @@ fn invalid_edge_scroll_input_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn frustum_culls_behind_camera_bounds() {
     let camera = fixture_camera();
@@ -108,6 +113,7 @@ fn frustum_culls_behind_camera_bounds() {
     assert!(!frustum.contains_aabb(behind));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cinematic_path_samples_between_keyframes() {
     let camera = fixture_camera();
@@ -132,6 +138,7 @@ fn cinematic_path_samples_between_keyframes() {
     assert!((sampled.distance - 40.0).abs() < 0.001);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_clip_planes_fail_loud() {
     let bounds = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(32.0)).unwrap();

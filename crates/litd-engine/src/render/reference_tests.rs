@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_scene_composes_renderer_foundations() {
     let plan = build_reference_scene_plan(ReferenceSceneSettings {
@@ -19,6 +20,7 @@ fn reference_scene_composes_renderer_foundations() {
     assert!(plan.reference_image_list().contains("GP03-combat.png"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_scene_image_passes_visual_target_bands() {
     let plan = build_reference_scene_plan(ReferenceSceneSettings {
@@ -33,6 +35,7 @@ fn reference_scene_image_passes_visual_target_bands() {
     assert_eq!(image.pixels().len(), 640 * 360);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_scene_edge_metric_is_resolution_stable() {
     let canonical = reference_image_comparison(960, 540);
@@ -44,6 +47,7 @@ fn reference_scene_edge_metric_is_resolution_stable() {
     assert!(delta <= 0.008, "edge metric drifted by {delta}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flat_reference_image_fails_edge_contrast_band() {
     let image = ReferenceSceneImage::from_rgba_pixels(
@@ -64,6 +68,7 @@ fn flat_reference_image_fails_edge_contrast_band() {
     assert!(!edge.pass);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_reference_scene_size_fails_loud() {
     match build_reference_scene_plan(ReferenceSceneSettings {
@@ -83,6 +88,7 @@ fn reference_image_comparison(width: u32, height: u32) -> ReferenceSceneComparis
     compare_reference_scene_image(&image)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_gpu_shader_declares_pipeline_contract() {
     assert!(GPU_REFERENCE_SCENE_WGSL.contains("@vertex"));
@@ -93,6 +99,7 @@ fn reference_gpu_shader_declares_pipeline_contract() {
     assert!(GPU_REFERENCE_SCENE_WGSL.contains("point_color_intensity"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_gpu_reference_scene_size_fails_before_adapter_request() {
     match pollster::block_on(render_reference_scene_gpu(ReferenceSceneSettings {

@@ -228,6 +228,7 @@ mod tests {
     // nonsense for a storage/SST-ordering fault and must not be what a store failure points at.
     const UI_GEOMETRY_REMEDIATION: &str = "Use non-zero viewport and atlas sizes, finite UI rectangles/colors, valid fog grids, and bounded minimap world coordinates.";
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn calyx_store_failure_propagates_source_remediation_not_ui_geometry() {
         // A real Aster storage fault carries its own PRD-18 code, message, AND remediation.
@@ -279,6 +280,7 @@ mod tests {
         assert_ne!(report.message, UI_GEOMETRY_REMEDIATION);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn non_calyx_state_failure_keeps_scoped_generic_reason_with_message() {
         // A source without its own remediation (here a plain validation reason) keeps a

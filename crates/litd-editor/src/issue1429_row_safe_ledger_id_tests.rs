@@ -16,6 +16,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1429_row_safe_ledger_ids_fail_closed_with_real_aster_readback() {
     let root = unique_root();

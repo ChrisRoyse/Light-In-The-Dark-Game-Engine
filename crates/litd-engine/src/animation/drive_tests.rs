@@ -14,6 +14,7 @@ use crate::{
 
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sim_order_state_drives_idle_walk_attack_cast_death_without_hash_feedback() {
     let asset = load_stan();
@@ -115,6 +116,7 @@ fn sim_order_state_drives_idle_walk_attack_cast_death_without_hash_feedback() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn driver_fails_loud_for_invalid_clip_map_signal_and_order_state() {
     let asset = load_stan();

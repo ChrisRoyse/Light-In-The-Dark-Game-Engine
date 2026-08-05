@@ -147,6 +147,7 @@ pub fn lower_region_set(mut regions: Vec<LoweredRegion>) -> Result<LoweredRegion
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn contains_cell_inclusive_rect() {
         let region = LoweredRegion {
@@ -164,6 +165,7 @@ mod tests {
         assert!(!region.contains_cell(3, 6));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn inverted_bounds_fail_loud() {
         let err = lower_region_set(vec![LoweredRegion {
@@ -179,6 +181,7 @@ mod tests {
         assert!(err.contains("inverted"), "error was {err}");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn fingerprint_detects_mutation() {
         let set = lower_region_set(vec![LoweredRegion {

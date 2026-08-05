@@ -11,6 +11,7 @@ use crate::{
     sim::{FixedTickSim, SimBodyId, SimConfig},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1323_blackboard_perception_manual_fsv() {
     let run = begin_issue_run("issue1323_blackboard_perception").unwrap();
@@ -318,6 +319,7 @@ fn error_code<T>(result: Result<T, EngineError>) -> String {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1486_perception_blocker_grid_area_cap_fails_loud() {
     let sim = known_world();

@@ -11,6 +11,7 @@ fn ability_object(props: &[(&str, &str)]) -> EditorObject {
     object
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_defaults_when_absent() {
     let fields = build_ability_fields(&ability_object(&[])).expect("defaults must build");
@@ -22,6 +23,7 @@ fn build_defaults_when_absent() {
     validate_ability_fields(&fields).expect("defaults must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_full_override_set() {
     let object = ability_object(&[
@@ -47,6 +49,7 @@ fn build_full_override_set() {
     validate_ability_fields(&fields).expect("full set must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scaling_length_must_match_levels() {
     let object = ability_object(&[
@@ -57,6 +60,7 @@ fn scaling_length_must_match_levels() {
     assert!(error.to_string().contains("scaling"), "{error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_kind_rejected() {
     let object = ability_object(&[("ability.kind", "bogus")]);
@@ -64,6 +68,7 @@ fn invalid_kind_rejected() {
     assert!(error.to_string().contains("bogus"), "{error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_target_flag_rejected() {
     let object = ability_object(&[("ability.targets_allowed", "ground,flying_carpet")]);

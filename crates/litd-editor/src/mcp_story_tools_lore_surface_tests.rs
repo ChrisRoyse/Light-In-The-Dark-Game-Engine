@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1051_lore_surfaces_cover_world_codex_and_dialogue_readback() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -64,6 +65,7 @@ fn issue1051_lore_surfaces_cover_world_codex_and_dialogue_readback() {
     assert_eq!(record.lore_surface_codex_unlock_count, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1051_lore_surface_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

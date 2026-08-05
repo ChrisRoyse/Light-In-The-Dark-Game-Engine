@@ -210,6 +210,7 @@ fn checked_vertex_base(len: usize) -> Result<u32, EngineError> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn selection_halo_adds_bounded_editor_gizmo_primitives() {
         let mut build = CompositionBuild::default();

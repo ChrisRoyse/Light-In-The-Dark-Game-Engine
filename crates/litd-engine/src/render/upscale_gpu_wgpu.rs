@@ -421,6 +421,7 @@ mod history_tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn first_frame_history_is_zeroed_at_correct_size() {
         // No prior output on the first frame: a correctly sized zero buffer (the
@@ -430,6 +431,7 @@ mod history_tests {
         assert!(bytes.iter().all(|b| *b == 0));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn mismatched_history_fails_loud_by_construction() {
         // 2x2 output = 4 pixels, but supply 3 pixels of history on a non-first
@@ -444,6 +446,7 @@ mod history_tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn correct_history_passes_through_in_order() {
         let hist = vec![

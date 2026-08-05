@@ -18,6 +18,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1686_pilots_match_helpfile_61_mechanics() {
     for spec in [
@@ -42,6 +43,7 @@ fn issue1686_pilots_match_helpfile_61_mechanics() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1686_pilots_persist_and_read_back_from_calyx_store() {
     for (spec, id) in [
@@ -78,6 +80,7 @@ fn issue1686_pilots_persist_and_read_back_from_calyx_store() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1686_limited_count_zero_or_negative_fails_loud() {
     // FSV edge: a limited count of zero.
@@ -96,6 +99,7 @@ fn issue1686_limited_count_zero_or_negative_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1686_container_rule_violation_fails_loud() {
     // FSV edge: a limited item authored as container-allowed contradicts CF.
@@ -106,6 +110,7 @@ fn issue1686_container_rule_violation_fails_loud() {
     assert!(error.to_string().contains("container"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1686_keep_floor_and_valves_must_hold() {
     // A zero offline-keep floor is meaningless.

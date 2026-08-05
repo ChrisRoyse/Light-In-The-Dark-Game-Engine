@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn culls_and_batches_visible_instances() {
     let plan = fixture_plan(BatchingSettings::default()).unwrap();
@@ -12,6 +13,7 @@ fn culls_and_batches_visible_instances() {
     assert_eq!(plan.indirect_commands[0].instance_count, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn draw_limit_fails_loud() {
     let settings = BatchingSettings {
@@ -30,6 +32,7 @@ fn draw_limit_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_screen_rect_fails_loud() {
     match ScreenRect::new(Vec2::new(0.8, 0.2), Vec2::new(0.4, 0.9)) {

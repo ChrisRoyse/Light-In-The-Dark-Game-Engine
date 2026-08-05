@@ -25,6 +25,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1359_terrain_world_nav_foliage_lives_in_calyx_aster_fsv() {
     let run = begin_issue_run("issue1359_terrain_world_nav_foliage_calyx").unwrap();

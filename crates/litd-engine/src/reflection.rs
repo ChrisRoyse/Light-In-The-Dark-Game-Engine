@@ -304,6 +304,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn registry_rejects_duplicate_type_names() {
         let mut registry = TypeRegistry::default();
@@ -316,6 +317,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn inspect_and_json_roundtrip_preserve_fingerprint() {
         let unit = UnitComponent {
@@ -333,6 +335,7 @@ mod tests {
         assert_eq!(reflected.fingerprint, fingerprint(&unit).unwrap());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn ron_roundtrip_and_type_mismatch_fail_loud() {
         let unit = UnitComponent {

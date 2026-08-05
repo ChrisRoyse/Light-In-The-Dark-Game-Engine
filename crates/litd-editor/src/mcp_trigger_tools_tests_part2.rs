@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue920_trigger_mcp_tools_author_graph_sound_and_read_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

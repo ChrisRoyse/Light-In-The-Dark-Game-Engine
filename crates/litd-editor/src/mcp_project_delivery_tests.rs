@@ -28,6 +28,7 @@ const PNG_1X1_RGBA: &[u8] = &[
     253, 167, 197, 129, 218, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ];
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1158_deliver_litdgame_source_of_truth_fsv() {
     let paths = prepare_published_fixture("unit");
@@ -140,6 +141,7 @@ fn issue1158_deliver_litdgame_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1158_delivery_edges_fail_closed_without_state_drift() {
     let paths = prepare_published_fixture("edges");
@@ -201,6 +203,7 @@ fn issue1158_delivery_edges_fail_closed_without_state_drift() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1487_delivery_paths_confined_to_project_root() {
     // FSV close gate for #1487: a poisoned install_root_path outside the project

@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1001_half_elf_race_spec_matches_source_facts_and_canon() {
     let spec = half_elf_race_spec();
@@ -44,6 +45,7 @@ fn issue1001_half_elf_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1001_half_elf_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -77,6 +79,7 @@ fn issue1001_half_elf_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, HALF_ELF_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1001_half_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = half_elf_race_spec();
@@ -116,6 +119,7 @@ fn issue1001_half_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1001_half_elf_race_spec_fail_closed_edges() {
     let mut wrong_schema = half_elf_race_spec();
@@ -146,6 +150,7 @@ fn issue1001_half_elf_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1002_ashkin_mixed_race_spec_matches_source_facts_and_canon() {
     let spec = ashkin_mixed_race_spec();
@@ -176,6 +181,7 @@ fn issue1002_ashkin_mixed_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1002_ashkin_mixed_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -209,6 +215,7 @@ fn issue1002_ashkin_mixed_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, ASHKIN_MIXED_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1002_ashkin_mixed_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = ashkin_mixed_race_spec();
@@ -248,6 +255,7 @@ fn issue1002_ashkin_mixed_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1002_ashkin_mixed_race_spec_fail_closed_edges() {
     let mut wrong_schema = ashkin_mixed_race_spec();
@@ -278,6 +286,7 @@ fn issue1002_ashkin_mixed_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1003_ashkin_deep_race_spec_matches_source_facts_and_canon() {
     let spec = ashkin_deep_race_spec();
@@ -325,6 +334,7 @@ fn issue1003_ashkin_deep_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1003_ashkin_deep_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -358,6 +368,7 @@ fn issue1003_ashkin_deep_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, ASHKIN_DEEP_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1003_ashkin_deep_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = ashkin_deep_race_spec();
@@ -397,6 +408,7 @@ fn issue1003_ashkin_deep_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1003_ashkin_deep_race_spec_fail_closed_edges() {
     let mut wrong_schema = ashkin_deep_race_spec();

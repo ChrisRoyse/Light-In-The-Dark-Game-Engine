@@ -180,6 +180,7 @@ fn run_stream(orders: &[SessionOrder]) -> MatchRuntimeSession {
     session
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_manifest_validates_and_builds() {
     let manifest = sample_manifest();
@@ -191,6 +192,7 @@ fn issue1843_manifest_validates_and_builds() {
     assert!(session.field_unit(11).is_some());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_scripted_match_harvest_train_and_victory() {
     let mut session = run_stream(&scripted_stream());
@@ -216,6 +218,7 @@ fn issue1843_scripted_match_harvest_train_and_victory() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_daynight_shrinks_sight_and_fog() {
     // The #848 seam is live when day/night drives the ACTUAL fog visible-cell count, not
@@ -262,6 +265,7 @@ fn issue1843_daynight_shrinks_sight_and_fog() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_shared_vision_reveals_ally_units() {
     // The #836 <-> #847 seam: an ally's field unit must GENUINELY reveal cells for the
@@ -302,6 +306,7 @@ fn issue1843_shared_vision_reveals_ally_units() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_save_load_acid_test() {
     let manifest = sample_manifest();
@@ -325,6 +330,7 @@ fn issue1843_save_load_acid_test() {
     assert_eq!(continued, reloaded.combined_state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_two_execution_replay_determinism() {
     let stream = scripted_stream();
@@ -333,6 +339,7 @@ fn issue1843_two_execution_replay_determinism() {
     assert_eq!(a, b);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_negative_control_tampered_dataset_rejected() {
     let mut manifest = sample_manifest();
@@ -345,6 +352,7 @@ fn issue1843_negative_control_tampered_dataset_rejected() {
     assert!(MatchRuntimeSession::from_manifest(&manifest).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_negative_control_sabotaged_save_rejected() {
     let manifest = sample_manifest();

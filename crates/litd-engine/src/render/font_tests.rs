@@ -9,6 +9,7 @@ use crate::{
     fsv_artifacts::{begin_issue_run, issue_root},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1325_ttf_sdf_font_atlas_manual_fsv() {
     let run = begin_issue_run("issue1325_ttf_sdf_font_atlas").unwrap();
@@ -261,6 +262,7 @@ fn error_report(error: &EngineError) -> Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1325_latest_fsv_manifest_points_at_real_report() {
     let root = issue_root("issue1325_ttf_sdf_font_atlas");

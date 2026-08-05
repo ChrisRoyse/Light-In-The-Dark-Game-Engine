@@ -24,6 +24,7 @@ fn request() -> PbrMaterialAuthorRequest {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn to_material_builds_validated_metallic_roughness_material() {
     let material = request().to_material().expect("valid request");
@@ -35,6 +36,7 @@ fn to_material_builds_validated_metallic_roughness_material() {
     assert!(!material.has_texture(TextureSlot::Emissive));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn to_material_rejects_out_of_range_roughness() {
     let mut req = request();
@@ -47,6 +49,7 @@ fn to_material_rejects_out_of_range_roughness() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn to_material_rejects_duplicate_slot_and_empty_asset_id() {
     let mut dup = request();
@@ -71,6 +74,7 @@ fn to_material_rejects_duplicate_slot_and_empty_asset_id() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn payload_round_trips_through_parse() {
     let req = request();
@@ -84,6 +88,7 @@ fn payload_round_trips_through_parse() {
     assert_eq!(parsed.preview_fingerprint(), material.preview_fingerprint());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn author_rejects_empty_id_and_author() {
     // material-id validation fails BEFORE any vault is opened, so the path below

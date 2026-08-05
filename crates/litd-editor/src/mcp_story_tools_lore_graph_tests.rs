@@ -9,6 +9,7 @@ use crate::world_graph_navigation::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1050_lore_relationship_graph_builds_and_traverses_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -77,6 +78,7 @@ fn issue1050_lore_relationship_graph_builds_and_traverses_real_state() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1050_lore_relationship_graph_edges_fail_without_graph_write() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

@@ -139,7 +139,8 @@ fn fill_skeleton(skeleton: &str, terms: &[String], offset: usize) -> String {
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn grounded_terms_are_deterministic_and_deduped() {
         let payload = serde_json::json!({
             "agent_id": "guard",
@@ -158,7 +159,8 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn trusted_narrations_carry_verb_prefix_and_grounded_terms() {
         let terms = vec![
             "gate".to_string(),
@@ -180,7 +182,8 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn ood_shares_no_grounded_vocabulary() {
         let ood = derive_calibration_ood(50);
         assert_eq!(ood.len(), 50);

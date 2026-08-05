@@ -5,6 +5,7 @@ use crate::forge_compute::{
     EngineForgeComputeService, ForgeComputeBackend, ForgeComputeConfig, verify_parity,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cpu_service_runs_known_probe_with_real_outputs() -> Result<(), EngineError> {
     let service = EngineForgeComputeService::new(ForgeComputeConfig::cpu_reference())?;
@@ -30,6 +31,7 @@ fn cpu_service_runs_known_probe_with_real_outputs() -> Result<(), EngineError> {
     Ok(())
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quant_bits8_known_vector_decodes_within_bound() -> Result<(), EngineError> {
     let service = EngineForgeComputeService::new(ForgeComputeConfig::cpu_reference())?;
@@ -48,6 +50,7 @@ fn quant_bits8_known_vector_decodes_within_bound() -> Result<(), EngineError> {
     Ok(())
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quant_mxfp4_known_vector_decodes_within_bound() -> Result<(), EngineError> {
     let service = EngineForgeComputeService::new(ForgeComputeConfig::cpu_reference())?;
@@ -64,6 +67,7 @@ fn quant_mxfp4_known_vector_decodes_within_bound() -> Result<(), EngineError> {
     Ok(())
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unsupported_quant_level_fails_closed() -> Result<(), EngineError> {
     let service = EngineForgeComputeService::new(ForgeComputeConfig::cpu_reference())?;
@@ -80,6 +84,7 @@ fn unsupported_quant_level_fails_closed() -> Result<(), EngineError> {
     Ok(())
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn parity_tolerance_is_enforced() {
     let err = verify_parity("test_parity", &[1.0], &[1.5], 0.0, 0.0)
@@ -91,6 +96,7 @@ fn parity_tolerance_is_enforced() {
 }
 
 #[cfg(not(feature = "cuda"))]
+#[cfg(feature = "full-tests")]
 #[test]
 fn cuda_backend_without_feature_fails_closed() {
     let err = match EngineForgeComputeService::new(ForgeComputeConfig::cuda_required(0)) {

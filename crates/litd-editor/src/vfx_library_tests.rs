@@ -5,6 +5,7 @@ use litd_engine::render::vfx::{count_effects_in_content_store, write_effect_to_c
 use super::*;
 use crate::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_proposal};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vfx_library_search_dedup_and_edges_read_real_state() {
     let (_fsv_run, root) =
@@ -92,6 +93,7 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vfx_library_offline_search_fails_closed() {
     let error = search_available_vfx_library(None, &request("issue750-offline", "fire explosion"))

@@ -14,6 +14,7 @@ use crate::{
     rpg_infernal_access_test_fixture::ashen_reach_infernal_access_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_earned_cindermark_opens_gate_after_long_descent() {
     let policy = ashen_reach_infernal_access_policy();
@@ -40,6 +41,7 @@ fn issue1066_earned_cindermark_opens_gate_after_long_descent() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_devil_brand_and_pact_paths_apply_hidden_debt() {
     let policy = ashen_reach_infernal_access_policy();
@@ -54,6 +56,7 @@ fn issue1066_devil_brand_and_pact_paths_apply_hidden_debt() {
     assert_eq!(pact.infernal_debt_after, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_hollow_pact_seam_requires_faction_membership() {
     let policy = ashen_reach_infernal_access_policy();
@@ -66,6 +69,7 @@ fn issue1066_hollow_pact_seam_requires_faction_membership() {
     assert!(readback.state_after.no_recall_lock_active);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_dragged_under_is_accidental_only() {
     let policy = ashen_reach_infernal_access_policy();
@@ -80,6 +84,7 @@ fn issue1066_dragged_under_is_accidental_only() {
     assert_eq!(readback.infernal_debt_after, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_recall_and_teleport_are_denied_inside_without_mutation() {
     let policy = ashen_reach_infernal_access_policy();
@@ -108,6 +113,7 @@ fn issue1066_recall_and_teleport_are_denied_inside_without_mutation() {
     assert!(teleport.state_unchanged);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_access_policy_persists_as_authored_calyx_content() {
     let policy = ashen_reach_infernal_access_policy();
@@ -153,6 +159,7 @@ fn issue1066_access_policy_persists_as_authored_calyx_content() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1066_access_fails_closed_on_invalid_edges() {
     let policy = ashen_reach_infernal_access_policy();

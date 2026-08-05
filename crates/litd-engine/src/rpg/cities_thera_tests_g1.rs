@@ -30,6 +30,7 @@ use super::rpg_cities_thera_fixture_voralian::{
     VORALIAN_AREA_ID, voralian_area_spec, voralian_known_area_ids,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1637_voralian_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = voralian_area_spec();
@@ -55,6 +56,7 @@ fn issue1637_voralian_area_spec_matches_facts_persists_and_is_registry_sound() {
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1638_hamsah_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = hamsah_area_spec();
@@ -80,6 +82,7 @@ fn issue1638_hamsah_area_spec_matches_facts_persists_and_is_registry_sound() {
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1639_udgaard_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = udgaard_area_spec();
@@ -104,6 +107,7 @@ fn issue1639_udgaard_area_spec_matches_facts_persists_and_is_registry_sound() {
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1640_seantryn_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = seantryn_area_spec();

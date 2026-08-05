@@ -31,6 +31,7 @@ use crate::mcp_project_social_test_support::{
     social_summary,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
     let paths = prepare_multiplayer_fixture_for_issue("issue1362_project_ecosystem_calyx", "happy");

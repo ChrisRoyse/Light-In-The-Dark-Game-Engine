@@ -4,6 +4,7 @@ use litd_editor::world_creation::{parse_world_record, read_world_record};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn create_world_command_records_evidence_and_persists_aster() {
     let (_temp_root, state_path, aster_dir) = test_paths("runtime-happy");
@@ -56,6 +57,7 @@ fn create_world_command_records_evidence_and_persists_aster() {
     assert_eq!(readback.bytes, serde_json::to_vec_pretty(&parsed).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_runtime_world_settings_do_not_write_state() {
     let (_temp_root, state_path, aster_dir) = test_paths("runtime-invalid");

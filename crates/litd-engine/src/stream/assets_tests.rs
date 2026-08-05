@@ -126,6 +126,7 @@ fn issue1329_asset_lod_streaming_source_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1329_latest_fsv_manifest_points_at_real_report() {
     issue1329_asset_lod_streaming_source_truth_fsv();

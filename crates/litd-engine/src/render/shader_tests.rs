@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn expands_variants_and_validates_bindings() {
     let shader = fixture_shader();
@@ -18,6 +19,7 @@ fn expands_variants_and_validates_bindings() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn binding_mismatch_fails_loud() {
     let shader = fixture_shader();
@@ -38,6 +40,7 @@ fn binding_mismatch_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_entry_point_fails_loud() {
     let shader = ShaderSource::new(
@@ -56,6 +59,7 @@ fn missing_entry_point_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reload_decision_detects_hash_change() {
     let previous = HotReloadStamp {

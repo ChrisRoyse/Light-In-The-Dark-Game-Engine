@@ -3,6 +3,7 @@ use litd_engine::math::{Transform, Vec3};
 use super::*;
 use crate::history::{EditorObject, stable_fingerprint};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn snapping_transform_gizmo_mutates_document_and_history_undo_restores() {
     let mut document = fixture_document();
@@ -80,6 +81,7 @@ fn snapping_transform_gizmo_mutates_document_and_history_undo_restores() {
     assert_ne!(stable_fingerprint(&document).unwrap(), before_undo);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rubber_band_select_align_distribute_and_duplicate_use_real_objects() {
     let mut document = fixture_document();
@@ -158,6 +160,7 @@ fn rubber_band_select_align_distribute_and_duplicate_use_real_objects() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_viewport_operations_fail_loud_without_mutating_document() {
     let mut document = fixture_document();

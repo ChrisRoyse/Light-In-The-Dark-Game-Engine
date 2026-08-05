@@ -178,6 +178,7 @@ mod tests {
     use super::*;
     use crate::main_editor_ui::EditorShellRuntime;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn save_then_reopen_restores_project_and_clears_dirty_state() {
         let root = TestTempDir::new("trigger-project-ui-save-reopen");
@@ -205,6 +206,7 @@ mod tests {
         assert!(runtime.trigger_editor_last_action.starts_with("reopened"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn open_adopts_strict_readback_and_authoritative_path() {
         let root = TestTempDir::new("trigger-project-ui-open");
@@ -229,6 +231,7 @@ mod tests {
         assert!(runtime.trigger_editor_last_action.starts_with("opened"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn failed_open_preserves_live_project_and_file_state() {
         let root = TestTempDir::new("trigger-project-ui-failed-open");
@@ -251,6 +254,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_path_and_reopen_without_source_fail_loud_without_mutation() {
         let mut runtime = EditorShellRuntime::new(1920, 1080).expect("runtime");

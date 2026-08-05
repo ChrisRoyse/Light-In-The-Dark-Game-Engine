@@ -48,6 +48,7 @@ fn harvest_manifest(
     manifest
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_deposit_overflow_rejects_before_tick_worker_or_carried_mutation() {
     let manifest = harvest_manifest(u64::MAX, 10, 1, 1);
@@ -93,6 +94,7 @@ fn issue804_deposit_overflow_rejects_before_tick_worker_or_carried_mutation() {
     assert_eq!(session.order_log().len(), before_orders);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_upkeep_ratio_uses_exact_wide_arithmetic_at_u64_max() {
     let manifest = harvest_manifest(0, u64::MAX, 2, 2);
@@ -110,6 +112,7 @@ fn issue804_upkeep_ratio_uses_exact_wide_arithmetic_at_u64_max() {
     assert_eq!(session.economy().node_remaining(NODE), 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_upkeep_result_overflow_rejects_before_deposit_tick_mutation() {
     let manifest = harvest_manifest(0, u64::MAX, 2, 1);
@@ -146,6 +149,7 @@ fn issue804_upkeep_result_overflow_rejects_before_deposit_tick_mutation() {
     assert_eq!(session.order_log().len(), before_orders);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_upkeep_zero_denominator_is_typed() {
     let tier = LoweredUpkeepTier {

@@ -20,6 +20,7 @@ fn damage_graph(unit: u32, amount_milli: u32) -> LoweredTriggerGraph {
     .expect("lower damage graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_damage_reduces_exact_hp_deterministically() {
     let manifest = manifest_with(Some(damage_graph(10, 250)));
@@ -49,6 +50,7 @@ fn issue804_map_init_damage_reduces_exact_hp_deterministically() {
     assert_eq!(run(), run(), "identical damage actions must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_zero_damage_rejected_before_play() {
     let manifest = manifest_with(Some(damage_graph(10, 0)));
@@ -62,6 +64,7 @@ fn issue804_zero_damage_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_damage_target_rejected_before_play() {
     let manifest = manifest_with(Some(damage_graph(999, 250)));

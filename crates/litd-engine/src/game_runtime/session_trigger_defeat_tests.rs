@@ -21,6 +21,7 @@ fn defeat_graph(player: u8) -> LoweredTriggerGraph {
     .expect("lower defeat graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_defeat_cascades_victory_deterministically() {
     let manifest = manifest_with(Some(defeat_graph(1)));
@@ -65,6 +66,7 @@ fn issue804_map_init_defeat_cascades_victory_deterministically() {
     assert_eq!(run(), run(), "identical defeat actions must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_defeat_player_rejected_before_play() {
     let manifest = manifest_with(Some(defeat_graph(7)));

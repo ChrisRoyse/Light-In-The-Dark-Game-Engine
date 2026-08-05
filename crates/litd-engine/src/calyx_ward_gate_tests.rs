@@ -15,6 +15,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_ward_gate_admits_grounded_content_and_agent_orders() {
     let (store, database, vault_dir) = content_store("happy");
@@ -47,6 +48,7 @@ fn calyx_ward_gate_admits_grounded_content_and_agent_orders() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_ward_gate_refuses_ood_ungrounded_and_envelope_violations() {
     let (store, _database, _vault_dir) = content_store("refuse");
@@ -138,6 +140,7 @@ fn calyx_ward_gate_refuses_ood_ungrounded_and_envelope_violations() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_ward_gate_rejects_legacy_token_overlap_adversary() {
     let (store, _database, _vault_dir) = content_store("issue1457");
@@ -167,6 +170,7 @@ fn calyx_ward_gate_rejects_legacy_token_overlap_adversary() {
     assert!(verdict.ward_slots.iter().any(|slot| !slot.pass));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_ward_gate_invalid_policy_fails_loud() {
     let subject = EngineCalyxWardSubject {

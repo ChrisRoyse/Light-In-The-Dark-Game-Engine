@@ -14,6 +14,7 @@ use crate::mcp_project_social_test_support::{
     send_friendship,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1162_game_updates_version_compatibility_fsv() {
     let paths = prepare_update_fixture("unit");
@@ -106,6 +107,7 @@ fn issue1162_game_updates_version_compatibility_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1162_game_update_edges_fail_closed_without_state_drift() {
     let paths = prepare_update_fixture("edges");

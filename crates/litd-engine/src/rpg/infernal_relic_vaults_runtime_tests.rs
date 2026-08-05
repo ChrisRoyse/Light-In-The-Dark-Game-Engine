@@ -15,6 +15,7 @@ fn brandblade() -> InfernalRelicRuntimeSpec {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn qualifies_at_floor_and_withholds_below() {
     let relic = brandblade();
@@ -31,6 +32,7 @@ fn qualifies_at_floor_and_withholds_below() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn boundary_move_changes_gate() {
     let mut relic = brandblade();
@@ -48,6 +50,7 @@ fn boundary_move_changes_gate() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_finite_issue_cap_is_fail_loud() {
     let relic = brandblade();
@@ -57,6 +60,7 @@ fn world_finite_issue_cap_is_fail_loud() {
     assert!(message.contains("world-finite") || message.contains("cap"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_catalog_cannot_be_constructed_from_unit_test_without_frozen_table() {
     // from_frozen empty path is covered by FSV; unit-level sanity on catalog helpers:

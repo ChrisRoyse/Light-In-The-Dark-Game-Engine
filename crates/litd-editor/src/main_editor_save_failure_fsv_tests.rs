@@ -21,6 +21,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1489_forced_save_failure_reverts_ui_to_match_disk_and_surfaces_error() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();

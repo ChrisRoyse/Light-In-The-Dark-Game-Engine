@@ -72,6 +72,7 @@ fn sample_blueprint() -> MatchBlueprint {
     blueprint
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_lower_validate_roundtrip_and_lookup() {
     let graph = lower_trigger_graph(
@@ -96,6 +97,7 @@ fn issue1851_lower_validate_roundtrip_and_lookup() {
     assert_eq!(graph.graph_fingerprint.len(), 16);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_tampered_graph_fails_fingerprint() {
     let mut graph = lower_trigger_graph(
@@ -115,6 +117,7 @@ fn issue1851_tampered_graph_fails_fingerprint() {
     assert_eq!(error.code(), "LITD-REFLECT-FINGERPRINT-MISMATCH");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_duplicate_variable_rejected() {
     let error = lower_trigger_graph(
@@ -128,6 +131,7 @@ fn issue1851_duplicate_variable_rejected() {
     assert_eq!(error.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_set_variable_type_mismatch_rejected() {
     let error = lower_trigger_graph(
@@ -145,6 +149,7 @@ fn issue1851_set_variable_type_mismatch_rejected() {
     assert_eq!(error.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_undeclared_condition_variable_rejected() {
     let mut bad = trigger(
@@ -176,6 +181,7 @@ fn issue1851_undeclared_condition_variable_rejected() {
     assert_eq!(error.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_zero_elapsed_and_empty_nodes_rejected() {
     let error = lower_trigger_graph(
@@ -197,6 +203,7 @@ fn issue1851_zero_elapsed_and_empty_nodes_rejected() {
     assert_eq!(error.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_blueprint_cross_checks_fail_loud() {
     let blueprint = sample_blueprint();

@@ -5,6 +5,7 @@ use crate::game_runtime::{GameRuntimeError, MatchRuntimeSession, SessionOrder};
 
 use super::session_trigger_production_tests::{BARRACKS, SOLDIER, capacity_manifest};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_training_supply_overflow_rejects_before_resource_debits() {
     let manifest = capacity_manifest(u32::MAX, u32::MAX);
@@ -62,6 +63,7 @@ fn issue804_training_supply_overflow_rejects_before_resource_debits() {
     assert_eq!(session.order_log().len(), before_orders);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_same_tick_supply_cap_overflow_rejects_before_build_completion() {
     let manifest = capacity_manifest(u32::MAX, 0);

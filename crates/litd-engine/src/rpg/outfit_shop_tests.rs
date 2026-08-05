@@ -16,6 +16,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1687_outfit_at_level_5_is_anywhere_with_maps() {
     let spec = newbie_outfit_lowbie_spec();
@@ -53,6 +54,7 @@ fn issue1687_outfit_at_level_5_is_anywhere_with_maps() {
     assert_ne!(row.payload["grants_map_or_minimap"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1687_outfit_at_level_15_is_guild_gated_and_shoddy() {
     let spec = newbie_outfit_guild_spec();
@@ -79,6 +81,7 @@ fn issue1687_outfit_at_level_15_is_guild_gated_and_shoddy() {
     assert!(row.payload.get("acquired_map_source").is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1687_full_shop_loop_with_measured_haggle_delta() {
     let shop = galdmere_merchant_spec();
@@ -127,6 +130,7 @@ fn issue1687_full_shop_loop_with_measured_haggle_delta() {
     assert_eq!(row.payload["barter"]["food_per_item"], 8);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1687_outfit_edges_fail_closed() {
     // Lowbie band cannot be breakage-prone (that is the guild gear).
@@ -159,6 +163,7 @@ fn issue1687_outfit_edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1687_shop_edges_fail_closed() {
     // A shop cannot sell to players below base.

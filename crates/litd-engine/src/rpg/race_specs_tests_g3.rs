@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1007_gnome_race_spec_matches_source_facts_and_canon() {
     let spec = gnome_race_spec();
@@ -59,6 +60,7 @@ fn issue1007_gnome_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1007_gnome_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -92,6 +94,7 @@ fn issue1007_gnome_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, GNOME_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1007_gnome_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = gnome_race_spec();
@@ -131,6 +134,7 @@ fn issue1007_gnome_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1007_gnome_race_spec_fail_closed_edges() {
     let mut wrong_schema = gnome_race_spec();
@@ -161,6 +165,7 @@ fn issue1007_gnome_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1008_deep_kin_race_spec_matches_source_facts_and_canon() {
     let spec = deep_kin_race_spec();
@@ -205,6 +210,7 @@ fn issue1008_deep_kin_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1008_deep_kin_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -238,6 +244,7 @@ fn issue1008_deep_kin_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, DEEP_KIN_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1008_deep_kin_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = deep_kin_race_spec();
@@ -277,6 +284,7 @@ fn issue1008_deep_kin_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1008_deep_kin_race_spec_fail_closed_edges() {
     let mut wrong_schema = deep_kin_race_spec();
@@ -307,6 +315,7 @@ fn issue1008_deep_kin_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1009_orc_race_spec_matches_source_facts_and_canon() {
     let spec = orc_race_spec();
@@ -342,6 +351,7 @@ fn issue1009_orc_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1009_orc_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -375,6 +385,7 @@ fn issue1009_orc_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, ORC_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1009_orc_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = orc_race_spec();
@@ -414,6 +425,7 @@ fn issue1009_orc_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1009_orc_race_spec_fail_closed_edges() {
     let mut wrong_schema = orc_race_spec();

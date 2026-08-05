@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1004_wood_elf_race_spec_matches_source_facts_and_canon() {
     let spec = wood_elf_race_spec();
@@ -55,6 +56,7 @@ fn issue1004_wood_elf_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1004_wood_elf_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -88,6 +90,7 @@ fn issue1004_wood_elf_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, WOOD_ELF_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1004_wood_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = wood_elf_race_spec();
@@ -127,6 +130,7 @@ fn issue1004_wood_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1004_wood_elf_race_spec_fail_closed_edges() {
     let mut wrong_schema = wood_elf_race_spec();
@@ -157,6 +161,7 @@ fn issue1004_wood_elf_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1005_dwarf_race_spec_matches_source_facts_and_canon() {
     let spec = dwarf_race_spec();
@@ -197,6 +202,7 @@ fn issue1005_dwarf_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1005_dwarf_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -230,6 +236,7 @@ fn issue1005_dwarf_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, DWARF_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1005_dwarf_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = dwarf_race_spec();
@@ -269,6 +276,7 @@ fn issue1005_dwarf_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1005_dwarf_race_spec_fail_closed_edges() {
     let mut wrong_schema = dwarf_race_spec();
@@ -299,6 +307,7 @@ fn issue1005_dwarf_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1006_onyx_kin_race_spec_matches_source_facts_and_canon() {
     let spec = onyx_kin_race_spec();
@@ -339,6 +348,7 @@ fn issue1006_onyx_kin_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1006_onyx_kin_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -372,6 +382,7 @@ fn issue1006_onyx_kin_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, ONYX_KIN_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1006_onyx_kin_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = onyx_kin_race_spec();
@@ -411,6 +422,7 @@ fn issue1006_onyx_kin_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1006_onyx_kin_race_spec_fail_closed_edges() {
     let mut wrong_schema = onyx_kin_race_spec();

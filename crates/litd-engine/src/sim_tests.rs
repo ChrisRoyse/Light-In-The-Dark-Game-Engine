@@ -8,6 +8,7 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fixed_tick_loop_moves_bodies_with_fixed_point_delta() {
     let mut sim = FixedTickSim::<4>::new(SimConfig::new(64).unwrap(), 7).unwrap();
@@ -26,6 +27,7 @@ fn fixed_tick_loop_moves_bodies_with_fixed_point_delta() {
     assert_eq!(state.velocity, v(64, 0, -128));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn acceleration_and_run_until_are_deterministic() {
     let mut left = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 11).unwrap();
@@ -57,6 +59,7 @@ fn acceleration_and_run_until_are_deterministic() {
     assert_eq!(left.state_hash(), right.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_tick_run_preserves_state() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 5).unwrap();
@@ -74,6 +77,7 @@ fn zero_tick_run_preserves_state() {
     assert_eq!(sim.state_hash(), before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1463_body_slot_index_stays_correct_across_spawn_despawn_respawn() {
     // The O(1) body_slots index must return the right body after slot churn, and
@@ -128,6 +132,7 @@ fn issue1463_body_slot_index_stays_correct_across_spawn_despawn_respawn() {
     assert_eq!(sim.state_hash(), mirror.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_tick_rate_and_capacity_fail_loud() {
     match SimConfig::new(0) {
@@ -146,6 +151,7 @@ fn invalid_tick_rate_and_capacity_fail_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1295_large_capacity_lives_on_heap_and_runs() {
     let stack_bytes = std::mem::size_of::<FixedTickSim<32_768>>();

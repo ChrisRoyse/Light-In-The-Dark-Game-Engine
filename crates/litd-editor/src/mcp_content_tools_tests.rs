@@ -20,6 +20,7 @@ fn field_of(error: &EngineError) -> String {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_content_tool_fails_loud() {
     let error = call_mcp_content_tool("litd.editor.rpg.not_a_tool", json!({})).unwrap_err();
@@ -27,6 +28,7 @@ fn unknown_content_tool_fails_loud() {
     assert_eq!(field, "editor.mcp_content_tools.tool_name");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn malformed_author_race_arguments_fail_loud() {
     // Missing `spec`/`request_id` -> serde decode error surfaced as a structured arguments field,
@@ -36,12 +38,14 @@ fn malformed_author_race_arguments_fail_loud() {
     assert_eq!(field, "editor.mcp_content_tools.arguments");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn author_race_tool_name_is_stable() {
     // The registry, catalog, and dispatch all key off this exact string.
     assert_eq!(AUTHOR_RACE_TOOL, "litd.editor.rpg.author_race");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn readback_is_serializable() {
     // The dispatch surface serializes the readback into the tool-call JSON result.
@@ -70,6 +74,7 @@ fn readback_is_serializable() {
     assert_eq!(value["id"], "race.elf");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn boot_load_is_well_formed_and_never_panics() {
     // Boot must not abort on a not-yet-authored row: the report is always well-formed, always

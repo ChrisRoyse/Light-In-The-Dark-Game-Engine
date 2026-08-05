@@ -184,6 +184,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue906_success_status_turns_commands_into_concise_momentum_feedback() {
         let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -204,6 +205,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue906_success_pulse_is_brief_and_eases_to_rest() {
         assert_eq!(action_feedback_emphasis(-0.01), 0.0);

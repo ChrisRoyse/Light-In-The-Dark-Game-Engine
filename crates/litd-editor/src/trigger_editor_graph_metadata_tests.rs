@@ -2,6 +2,7 @@ use super::{issue733_sample_project, set_trigger_graph_metadata};
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn graph_metadata_edit_and_clear_are_transactional() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -41,6 +42,7 @@ fn graph_metadata_edit_and_clear_are_transactional() {
     assert_eq!(project.graphs[0].folder_path, None);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_graph_metadata_fails_without_mutation() {
     let project = issue733_sample_project().expect("sample project");
@@ -73,6 +75,7 @@ fn invalid_graph_metadata_fails_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn project_validation_rejects_invalid_persisted_folder_paths() {
     let mut project = issue733_sample_project().expect("sample project");

@@ -1,11 +1,13 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quality_mode_720p_maps_to_1080p() {
     let (w, h) = render_dimensions(UpscaleQualityMode::Quality, 1920, 1080).unwrap();
     assert_eq!((w, h), (1280, 720));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quality_mode_scale_factors_match_fsr_table() {
     assert_eq!(UpscaleQualityMode::Native.scale_factor(), 1.0);
@@ -15,6 +17,7 @@ fn quality_mode_scale_factors_match_fsr_table() {
     assert_eq!(UpscaleQualityMode::UltraPerformance.scale_factor(), 3.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn native_plan_is_1x_and_not_upscaled() {
     let settings = UpscaleSettings {
@@ -28,6 +31,7 @@ fn native_plan_is_1x_and_not_upscaled() {
     assert_eq!(plan.render_height, 1080);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ultra_performance_is_max_ratio() {
     let settings = UpscaleSettings {
@@ -39,6 +43,7 @@ fn ultra_performance_is_max_ratio() {
     assert!(plan.pixel_ratio() > 8.9 && plan.pixel_ratio() < 9.1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_settings_are_enabled_and_quality() {
     let settings = UpscaleSettings::default();
@@ -47,6 +52,7 @@ fn default_settings_are_enabled_and_quality() {
     settings.validate().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_sharpness_fails_loud() {
     let settings = UpscaleSettings {
@@ -59,6 +65,7 @@ fn invalid_sharpness_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_output_fails_loud() {
     match render_dimensions(UpscaleQualityMode::Quality, 0, 1080) {
@@ -67,6 +74,7 @@ fn zero_output_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reproject_walks_history_backward() {
     let uv = reproject_uv(Vec2::new(0.5, 0.5), Vec2::new(0.1, -0.2)).unwrap();
@@ -74,6 +82,7 @@ fn reproject_walks_history_backward() {
     assert!((uv.y - 0.7).abs() < 1.0e-6);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn first_frame_and_out_of_bounds_reject_history() {
     assert_eq!(
@@ -86,6 +95,7 @@ fn first_frame_and_out_of_bounds_reject_history() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn static_pixel_keeps_history() {
     let disocc = disocclusion_factor(false, Vec2::new(0.5, 0.5), Vec2::ZERO, 0.1);
@@ -101,6 +111,7 @@ fn static_pixel_keeps_history() {
     assert!(accum.x > 0.6);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn neighborhood_clamp_rejects_ghost() {
     let clamped = neighborhood_clamp(
@@ -111,6 +122,7 @@ fn neighborhood_clamp_rejects_ghost() {
     assert!(clamped.x <= 0.4 && clamped.x >= 0.2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rcas_preserves_flat_region_without_nan() {
     // Flat neighborhood at full sharpness must return the center exactly (the
@@ -121,6 +133,7 @@ fn rcas_preserves_flat_region_without_nan() {
     assert!((out - c).length() < 1.0e-6);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rcas_sharpens_toward_local_contrast_within_bounds() {
     // Center sits below a bright western neighbor; sharpening pushes it away

@@ -236,6 +236,7 @@ fn texture_slot_index(slot: TextureSlot) -> u32 {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn material_validation_rejects_invalid_roughness() {
         let mut material = PbrMaterial::new("bad");
@@ -250,6 +251,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn texture_mask_tracks_required_pbr_slots() {
         let material = PbrMaterial::new("mask")
@@ -259,6 +261,7 @@ mod tests {
         assert_eq!(material.texture_mask(), 0b1000_0101);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn ggx_shading_is_deterministic() {
         let mut material = PbrMaterial::new("ash iron");

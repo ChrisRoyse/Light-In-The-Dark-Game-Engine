@@ -19,6 +19,7 @@ const README_REFS: [&str; 5] = [
     "docs/readme/L04-galdmere.png",
 ];
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1447_ashen_reach_route_validates_and_persists_without_gps() {
     let request = happy_request();
@@ -70,6 +71,7 @@ fn issue1447_ashen_reach_route_validates_and_persists_without_gps() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1447_wayfinding_edges_fail_closed_without_ledger_write() {
     let root = test_root("edges");
@@ -108,6 +110,7 @@ fn issue1447_wayfinding_edges_fail_closed_without_ledger_write() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1447_manual_fsv_report_writes_source_of_truth() {
     let run = begin_issue_run("issue1447_wayfinding_authoring").unwrap();

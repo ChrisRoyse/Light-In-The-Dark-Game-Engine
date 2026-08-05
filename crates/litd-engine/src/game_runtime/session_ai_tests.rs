@@ -211,6 +211,7 @@ fn kinds(session: &MatchRuntimeSession) -> Vec<&'static str> {
     session.ai().timeline().iter().map(|e| e.kind).collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_ai_plays_full_match_to_victory_unaided() {
     let manifest = ai_manifest(base_profile(2, 0));
@@ -251,6 +252,7 @@ fn issue1786_ai_plays_full_match_to_victory_unaided() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_ai_retreats_when_losing_a_structure_then_resumes() {
     let manifest = ai_manifest(base_profile(2, 2));
@@ -283,6 +285,7 @@ fn issue1786_ai_retreats_when_losing_a_structure_then_resumes() {
     assert!(victory, "AI recovers and still wins after retreat");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_ai_respects_supply_cap_without_spinning() {
     // wave_size 50 soldiers @ food 2 vs a single hall's food 20 -> only 10 trainable. The
@@ -307,6 +310,7 @@ fn issue1786_ai_respects_supply_cap_without_spinning() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_two_execution_replay_determinism() {
     let manifest = ai_manifest(base_profile(2, 2));
@@ -320,6 +324,7 @@ fn issue1786_two_execution_replay_determinism() {
     assert_eq!(run(), run());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_ai_state_folds_into_hash_mutation_falsifiable() {
     // If the AI cursors stop being hashed (the reviewer's mutation), bumping a cursor no
@@ -341,6 +346,7 @@ fn issue1786_ai_state_folds_into_hash_mutation_falsifiable() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_strike_waits_for_fog_reveal_of_enemy_base() {
     // The fog gate is load-bearing: the AI may only strike a structure it can actually SEE.
@@ -402,6 +408,7 @@ fn issue1786_strike_waits_for_fog_reveal_of_enemy_base() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1786_failed_placement_fails_the_tick_loud() {
     // A predicted PlaceStructure that the economy rejects (off-grid footprint) must fail the

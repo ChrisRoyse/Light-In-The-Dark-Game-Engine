@@ -6,6 +6,7 @@ use serde_json::json;
 use super::*;
 use crate::history::{EditorDocument, EditorObject};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1467_mcp_edit_undo_reverts_persisted_document() {
     let paths = temp_paths("edit-undo");
@@ -59,6 +60,7 @@ fn issue1467_mcp_edit_undo_reverts_persisted_document() {
     cleanup(paths.root);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1467_mcp_command_execute_models_mode_and_playtest() {
     let paths = temp_paths("commands");
@@ -113,6 +115,7 @@ fn issue1467_mcp_command_execute_models_mode_and_playtest() {
     cleanup(paths.root);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1467_empty_undo_fails_loud_without_state_drift() {
     let paths = temp_paths("empty-undo");
@@ -172,6 +175,7 @@ fn issue1467_empty_undo_fails_loud_without_state_drift() {
     cleanup(paths.root);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_editor_session_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the editor-session family: a poisoned

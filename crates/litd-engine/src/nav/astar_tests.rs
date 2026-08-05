@@ -309,6 +309,7 @@ fn error_report(error: &EngineError) -> Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1320_latest_fsv_manifest_points_at_real_report() {
     issue1320_astar_path_source_truth_fsv();
@@ -321,6 +322,7 @@ fn issue1320_latest_fsv_manifest_points_at_real_report() {
     assert_eq!(sha256_hex(&report_bytes), manifest["report_sha256"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1486_navindex_verifies_once_and_preserves_determinism_fsv() {
     let run = begin_issue_run("issue1486_navindex").unwrap();

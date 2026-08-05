@@ -166,6 +166,7 @@ fn session_with(graph: LoweredTriggerGraph) -> MatchRuntimeSession {
     MatchRuntimeSession::from_manifest(&manifest).expect("session")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_map_initialization_fires_on_first_tick_only() {
     let mut session = session_with(mission_graph());
@@ -191,6 +192,7 @@ fn issue1851_map_initialization_fires_on_first_tick_only() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_elapsed_game_time_fires_at_exact_tick() {
     let graph = lower_trigger_graph(
@@ -222,6 +224,7 @@ fn issue1851_elapsed_game_time_fires_at_exact_tick() {
     assert_eq!(session.triggers().fire_count("trg_elapsed"), Some(1));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_countdown_timer_expiry_kills_unit() {
     let mut session = session_with(mission_graph());
@@ -247,6 +250,7 @@ fn issue1851_countdown_timer_expiry_kills_unit() {
     assert_eq!(session.triggers().fire_count("trg_timer_kill"), Some(1));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_unit_dies_fires_victory_custom_trigger() {
     let mut session = session_with(mission_graph());
@@ -279,6 +283,7 @@ fn issue1851_unit_dies_fires_victory_custom_trigger() {
     assert!(fired.contains(&"unit_dies"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_condition_gate_blocks_firing() {
     // Same timer trigger but the gating flag is NEVER armed (no map-init trigger).
@@ -312,6 +317,7 @@ fn issue1851_condition_gate_blocks_firing() {
     assert_eq!(session.triggers().fire_count("trg_timer_kill"), Some(0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_move_unit_action_moves_field_unit() {
     let graph = lower_trigger_graph(
@@ -346,6 +352,7 @@ fn issue1851_move_unit_action_moves_field_unit() {
     assert_eq!(session.match_state().order_book(11).expect("book").len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_trigger_state_folds_into_combined_hash() {
     // Two sessions from the SAME manifest diverge in hash as soon as trigger state
@@ -369,6 +376,7 @@ fn issue1851_trigger_state_folds_into_combined_hash() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_two_execution_replay_determinism_with_triggers() {
     let manifest = manifest_with(Some(mission_graph()));
@@ -394,6 +402,7 @@ fn issue1851_two_execution_replay_determinism_with_triggers() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_save_load_acid_with_triggers() {
     let manifest = manifest_with(Some(mission_graph()));
@@ -421,6 +430,7 @@ fn issue1851_save_load_acid_with_triggers() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_datasets_fingerprint_binds_trigger_section() {
     // Presence vs absence changes the binding fingerprint.
@@ -452,6 +462,7 @@ fn issue1851_datasets_fingerprint_binds_trigger_section() {
     assert!(MatchRuntimeSession::from_manifest(&tampered).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_dangling_unit_reference_rejected_at_datasets_validation() {
     let graph = lower_trigger_graph(

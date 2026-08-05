@@ -18,6 +18,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1172_feedback_stream_persists_actionable_records_and_edges() {
     let root = test_root("feedback");

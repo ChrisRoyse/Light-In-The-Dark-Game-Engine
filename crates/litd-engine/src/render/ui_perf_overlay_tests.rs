@@ -11,6 +11,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1339_perf_overlay_renders_bmp_and_exports_profile_json() {
     let run = begin_issue_run("issue1339_perf_overlay").unwrap();

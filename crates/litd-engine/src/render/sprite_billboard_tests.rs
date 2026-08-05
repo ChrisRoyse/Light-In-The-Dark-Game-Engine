@@ -24,6 +24,7 @@ fn wide_texture(texture_id: &str, width: u32, fill: u8) -> SpriteTextureRecord {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue868_defaults_are_content_addressed_searchable_billboards() {
     let library = SpriteBillboardLibrarySelection::issue868_defaults().unwrap();
@@ -55,6 +56,7 @@ fn issue868_defaults_are_content_addressed_searchable_billboards() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue868_sprite_billboard_edges_fail_closed() {
     let mut duplicate_content = SpriteBillboardLibrarySelection::issue868_defaults().unwrap();
@@ -106,6 +108,7 @@ fn issue868_sprite_billboard_edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1484_combined_atlas_overflow_fails_closed() {
     // Individually-valid textures whose combined width exceeds the GPU 2D
@@ -137,6 +140,7 @@ fn issue1484_combined_atlas_overflow_fails_closed() {
         .expect("a combined atlas within the dimension bound must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue868_sprite_billboard_library_renders_on_real_gpu() {
     let context = pollster::block_on(GpuContext::new_headless()).unwrap();

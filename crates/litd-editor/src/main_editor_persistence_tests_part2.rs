@@ -11,6 +11,7 @@ use litd_engine::render::ui::UiRect;
 use serde_json::json;
 use std::fs;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1357_editor_state_lives_in_calyx_aster_fsv() {
     let root = fsv_root().join("issue1357_editor_state_calyx");

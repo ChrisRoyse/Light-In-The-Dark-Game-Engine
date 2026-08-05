@@ -10,6 +10,7 @@ use crate::world_creation::{EditorWorldCreationSpec, create_editor_world_record}
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn png16_import_and_raw16_export_round_trip_stably() {
     let root = test_dir("png16_round_trip");
@@ -81,6 +82,7 @@ fn png16_import_and_raw16_export_round_trip_stably() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn raw8_import_reads_real_bytes_and_wrong_size_png_fails_without_mutation() {
     let root = test_dir("raw8_wrong_size");
@@ -132,6 +134,7 @@ fn raw8_import_reads_real_bytes_and_wrong_size_png_fails_without_mutation() {
     assert!(error.contains("editor.terrain_heightmap.dimensions"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flat_png8_yields_flat_terrain_and_export_range_errors_loudly() {
     let root = test_dir("flat_png8");

@@ -12,6 +12,7 @@ use crate::{
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue966_accepts_all_faction_leader_action_kinds() {
     let decisions = [
@@ -68,6 +69,7 @@ fn issue966_accepts_all_faction_leader_action_kinds() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue966_refuses_valid_candidate_outside_organization_dogma() {
     let mut input = base_input(signal(
@@ -91,6 +93,7 @@ fn issue966_refuses_valid_candidate_outside_organization_dogma() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue966_fails_closed_on_invalid_edges() {
     let mut duplicate = base_input(signal(
@@ -155,6 +158,7 @@ fn issue966_fails_closed_on_invalid_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1484_loyalty_report_without_current_rank_fails_closed() {
     // Before #1484-2 a loyalty report with no current_rank resolved a fabricated
@@ -181,6 +185,7 @@ fn issue1484_loyalty_report_without_current_rank_fails_closed() {
     assert_eq!(decision.lowered_effects[0].unlocked_power_ids.len(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue966_issue1455_persists_faction_leader_policy_as_authored_calyx_content() {
     let input = base_input(signal(

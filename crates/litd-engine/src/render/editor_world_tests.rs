@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn viewport_rejects_zero_size() {
     match EditorViewportRect::new(0, 0, 0, 720) {
@@ -11,6 +12,7 @@ fn viewport_rejects_zero_size() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn viewport_rejects_surface_overflow() {
     match EditorViewportRect::from_float_bounds(12.0, 40.0, 820.0, 720.0, 800, 720) {
@@ -22,6 +24,7 @@ fn viewport_rejects_surface_overflow() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn viewport_float_bounds_round_inside_chrome_edges() {
     let viewport =
@@ -34,6 +37,7 @@ fn viewport_float_bounds_round_inside_chrome_edges() {
     assert_eq!(viewport.y + viewport.height, 820);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_allows_level_runtime_pitch_for_first_person_playtest() {
     let camera = EditorWorldCameraState {
@@ -45,6 +49,7 @@ fn camera_allows_level_runtime_pitch_for_first_person_playtest() {
     camera.validate().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_rejects_extreme_pitch() {
     let camera = EditorWorldCameraState {
@@ -62,6 +67,7 @@ fn camera_rejects_extreme_pitch() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_scene_is_real_indexed_geometry() {
     let metrics = reference_editor_world_scene_metrics().unwrap();
@@ -71,6 +77,7 @@ fn reference_scene_is_real_indexed_geometry() {
     assert_eq!(metrics.index_count, metrics.triangle_count * 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blank_scene_allows_zero_authored_geometry() {
     let scene = EditorWorldSceneBuffers::new(EditorWorldSceneBuffersNewArgs {
@@ -98,6 +105,7 @@ fn blank_scene_allows_zero_authored_geometry() {
     assert_eq!(metrics.mesh_primitives, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn partial_blank_scene_buffers_fail_loud() {
     let vertex = EditorWorldVertex::new(
@@ -136,6 +144,7 @@ fn partial_blank_scene_buffers_fail_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn oversized_editor_world_scene_budget_fails_loud_before_gpu_allocation() {
     let vertex_count = editor_world_scene::MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES
@@ -159,6 +168,7 @@ fn oversized_editor_world_scene_budget_fails_loud_before_gpu_allocation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_emissive_fs"));
@@ -188,6 +198,7 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_blank_world_grid"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn instanced_foliage_buffers_require_template_geometry() {
     let instance = EditorWorldFoliageInstance::new(
@@ -214,6 +225,7 @@ fn instanced_foliage_buffers_require_template_geometry() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn instanced_foliage_effective_index_count_tracks_instances() {
     let template = vec![test_vertex(); 4];
@@ -248,6 +260,7 @@ fn instanced_foliage_effective_index_count_tracks_instances() {
     assert_eq!(buffers.effective_triangle_count(), 4);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn instanced_foliage_effective_budget_fails_before_gpu_allocation() {
     let over_budget_instances = editor_world_scene::MAX_EDITOR_WORLD_SCENE_TRIANGLES / 2 + 1;
@@ -271,6 +284,7 @@ fn instanced_foliage_effective_budget_fails_before_gpu_allocation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scene_plus_instanced_foliage_effective_budget_fails_before_gpu_allocation() {
     let base_indices = vec![0; editor_world_scene::MAX_EDITOR_WORLD_SCENE_TRIANGLES * 3 - 2];
@@ -325,6 +339,7 @@ fn scene_plus_instanced_foliage_effective_budget_fails_before_gpu_allocation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
     assert_eq!(std::mem::size_of::<EditorWorldUniform>(), 144);
@@ -338,6 +353,7 @@ fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
     assert!(editor_world_evidence::ATMOSPHERE_PROFILE.contains("fog_max=0.58"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_world_evidence_reports_background_atmosphere_contract() {
     assert_eq!(
@@ -349,6 +365,7 @@ fn editor_world_evidence_reports_background_atmosphere_contract() {
     assert!(editor_world_post::EDITOR_WORLD_POST_WGSL.contains("ed11_cinematic_veil"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scene_layer_validation_rejects_non_triangle_aligned_ranges() {
     let error =
@@ -385,6 +402,7 @@ fn scene_layer_validation_rejects_non_triangle_aligned_ranges() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn foliage_visibility_complements_scene_index_ranges() {
     let layers = vec![

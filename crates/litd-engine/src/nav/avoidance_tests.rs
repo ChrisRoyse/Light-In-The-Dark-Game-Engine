@@ -301,6 +301,7 @@ fn error_report(error: &EngineError) -> Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1321_latest_fsv_manifest_points_at_real_report() {
     issue1321_local_avoidance_source_truth_fsv();

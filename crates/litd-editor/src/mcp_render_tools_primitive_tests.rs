@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue867_primitive_gallery_mcp_tool_writes_and_reads_real_state() {
     let (_fsv_run, root) =
@@ -55,6 +56,7 @@ fn issue867_primitive_gallery_mcp_tool_writes_and_reads_real_state() {
     assert_eq!(record.primitive_gallery_topology_ids.len(), 9);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue867_primitive_gallery_edges_fail_closed_without_writing() {
     let (_fsv_run, root) =

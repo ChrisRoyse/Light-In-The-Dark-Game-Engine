@@ -11,6 +11,7 @@ fn item_object(props: &[(&str, &str)]) -> EditorObject {
     object
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn defaults_apply_when_fields_absent() {
     let fields = build_item_fields(&item_object(&[])).unwrap();
@@ -21,6 +22,7 @@ fn defaults_apply_when_fields_absent() {
     assert_eq!(fields.pickup.drop_on_death, "drop");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn full_field_set_extracts() {
     let fields = build_item_fields(&item_object(&[
@@ -58,12 +60,14 @@ fn full_field_set_extracts() {
     validate_item_fields(&fields).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_class_rejected() {
     let error = build_item_fields(&item_object(&[("item.class", "Legendary")]));
     assert!(error.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_inventory_flag_rejected() {
     let error = build_item_fields(&item_object(&[(
@@ -73,6 +77,7 @@ fn invalid_inventory_flag_rejected() {
     assert!(error.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn charges_initial_exceeding_max_rejected() {
     let error = build_item_fields(&item_object(&[
@@ -82,12 +87,14 @@ fn charges_initial_exceeding_max_rejected() {
     assert!(error.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn out_of_range_bonus_rejected() {
     let error = build_item_fields(&item_object(&[("bonus.armor", "99999")]));
     assert!(error.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_ability_ref_rejected() {
     let error = build_item_fields(&item_object(&[("ability.active", "ability.x,ability.x")]));

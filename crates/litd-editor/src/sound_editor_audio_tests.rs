@@ -2,6 +2,7 @@ use std::{fs, path::PathBuf};
 
 use super::{SoundCategory, import_sound_file};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn malformed_ogg_page_with_fake_vorbis_header_fails_decoder_validation() {
     let (_temp_root, path) = temp_audio_path("fake_ident_only", "ogg");

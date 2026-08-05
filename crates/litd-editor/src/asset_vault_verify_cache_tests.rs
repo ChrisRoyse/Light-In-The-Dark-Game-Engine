@@ -16,6 +16,7 @@ fn fingerprint(relative_path: &str, size: u64, mtime_nanos: u128) -> FileFingerp
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn key_is_stable_for_identical_inputs() {
     let manifest = Path::new("/vault/manifests/download.jsonl");
@@ -28,6 +29,7 @@ fn key_is_stable_for_identical_inputs() {
     println!("edge=stable_key key={first}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn key_changes_when_file_mtime_or_size_or_manifest_changes() {
     let manifest = Path::new("/vault/manifests/download.jsonl");
@@ -52,6 +54,7 @@ fn key_changes_when_file_mtime_or_size_or_manifest_changes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn length_framing_prevents_concatenation_aliasing() {
     let manifest = Path::new("/vault/manifests/download.jsonl");
@@ -72,6 +75,7 @@ fn length_framing_prevents_concatenation_aliasing() {
     println!("edge=no_aliasing left={left} right={right}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_receipt_is_a_miss_then_write_makes_it_a_hit() {
     let vault = TestTempDir::new("verify-cache-hit");
@@ -101,6 +105,7 @@ fn missing_receipt_is_a_miss_then_write_makes_it_a_hit() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn a_moved_mtime_after_a_hit_forces_a_fresh_miss() {
     let vault = TestTempDir::new("verify-cache-invalidate");
@@ -125,6 +130,7 @@ fn a_moved_mtime_after_a_hit_forces_a_fresh_miss() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn a_truncated_receipt_is_not_trusted() {
     let vault = TestTempDir::new("verify-cache-truncated");

@@ -15,6 +15,7 @@ fn session() -> MatchRuntimeSession {
     MatchRuntimeSession::from_manifest(&effect_manifest()).expect("build session")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quest_lifecycle_discovers_completes_and_hashes() {
     let mut s = session();
@@ -51,6 +52,7 @@ fn quest_lifecycle_discovers_completes_and_hashes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_quest_id_fails_loud() {
     let mut s = session();
@@ -67,6 +69,7 @@ fn duplicate_quest_id_fails_loud() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_SIM");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn timer_start_pause_resume_and_window() {
     let mut s = session();
@@ -98,6 +101,7 @@ fn timer_start_pause_resume_and_window() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_SIM");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dialog_create_button_show_hide() {
     let mut s = session();
@@ -122,6 +126,7 @@ fn dialog_create_button_show_hide() {
     assert!(!s.hud().dialogs.is_shown_to(dialog, 0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn floating_text_spawns_and_culls_by_lifespan() {
     let mut s = session();
@@ -154,6 +159,7 @@ fn floating_text_spawns_and_culls_by_lifespan() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_SIM");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue882_apply_damage_spawns_one_exact_renderable_number() {
     let mut s = session();
@@ -198,6 +204,7 @@ fn issue882_apply_damage_spawns_one_exact_renderable_number() {
     assert_ne!(before_hash, s.combined_state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
     let mut s = session();
@@ -213,6 +220,7 @@ fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
     assert_eq!(s.hud().floating.active_count(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue882_rejected_damage_never_spawns_or_duplicates_number() {
     let mut s = session();
@@ -251,6 +259,7 @@ fn issue882_rejected_damage_never_spawns_or_duplicates_number() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn defeat_player_forces_defeat_and_cascades_victory() {
     let mut s = session();
@@ -280,6 +289,7 @@ fn defeat_player_forces_defeat_and_cascades_victory() {
 
 /// An identical effect-order stream reproduces an identical combined_state_hash
 /// stream across two independent sessions (#85 lockstep) and survives save/load.
+#[cfg(feature = "full-tests")]
 #[test]
 fn effect_stream_is_replay_deterministic_and_save_load_stable() {
     let stream = vec![

@@ -3,6 +3,7 @@
 use super::towns_thera_support::all_town_specs;
 use crate::rpg::{area_spec_readback, validate_area_spec};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn towns_thera_readback_matches_authored_facts_and_canon() {
     for (spec, exp) in all_town_specs() {
@@ -65,6 +66,7 @@ fn towns_thera_readback_matches_authored_facts_and_canon() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn towns_thera_batch_has_27_distinct_places_covering_all_four_issues() {
     let specs = all_town_specs();

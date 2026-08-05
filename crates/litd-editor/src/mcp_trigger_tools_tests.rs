@@ -11,6 +11,7 @@ use super::*;
 #[path = "mcp_trigger_tools_tests_part2.rs"]
 mod part2;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue920_trigger_mcp_tools_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -136,6 +137,7 @@ fn seed_trigger_state(root: &Path, state_path: &Path) {
     .unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_trigger_tool_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the trigger family: a poisoned state_path

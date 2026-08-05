@@ -1,6 +1,7 @@
 use super::*;
 use std::path::PathBuf;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn happy_path_generates_applies_reads_back_from_aster_and_supports_edit_undo() {
     let (_temp_root, state_path, aster_dir) = test_paths("happy");
@@ -76,6 +77,7 @@ fn happy_path_generates_applies_reads_back_from_aster_and_supports_edit_undo() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_empty_prompt_is_refused_and_does_not_mutate_aster_document() {
     let (_temp_root, state_path, aster_dir) = test_paths("empty");
@@ -99,6 +101,7 @@ fn edge_empty_prompt_is_refused_and_does_not_mutate_aster_document() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_out_of_domain_prompt_is_refused_by_ward_without_mutation() {
     let (_temp_root, state_path, aster_dir) = test_paths("ood");
@@ -125,6 +128,7 @@ fn edge_out_of_domain_prompt_is_refused_by_ward_without_mutation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_apply_failures_are_transactional_and_leave_aster_state_unchanged() {
     let (_temp_root, state_path, aster_dir) = test_paths("transactional");

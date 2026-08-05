@@ -8,6 +8,7 @@ use crate::{
     render::{FrameBudget, MAX_FRAME_ALLOCATIONS},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quality_scale_defaults_to_ultra_and_is_monotonic() {
     let target = workstation_performance_target();
@@ -25,6 +26,7 @@ fn quality_scale_defaults_to_ultra_and_is_monotonic() {
     assert_eq!(ultra.frame_budget().max_draw_calls, ULTRA_MAX_DRAW_CALLS);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn every_quality_tier_frame_budget_uses_the_real_allocation_ceiling() {
     // #1532 residual: `frame_budget()` hardcoded `max_allocations: 0` for every quality tier.
@@ -52,6 +54,7 @@ fn every_quality_tier_frame_budget_uses_the_real_allocation_ceiling() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn draw_budget_rejects_over_budget_frames_loudly() {
     let settings = GraphicsQualityTier::Low.settings();
@@ -62,6 +65,7 @@ fn draw_budget_rejects_over_budget_frames_loudly() {
     assert_eq!(error.code(), "LITD-RENDER-BATCHING-DRAW-LIMIT");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1148_harness_persists_ultra_quality_perf_readback() {
     let readback = pollster::block_on(run_issue1148_performance_quality_harness()).unwrap();

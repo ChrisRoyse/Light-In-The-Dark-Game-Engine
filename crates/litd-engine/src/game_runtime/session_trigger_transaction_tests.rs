@@ -5,6 +5,7 @@ use crate::game_runtime::{MatchRuntimeSession, SessionOrder};
 
 use super::session_trigger_tests::{manifest_with, on_trigger};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_repeated_trigger_plan_failure_restores_every_committed_boundary() {
     let graph = lower_trigger_graph(

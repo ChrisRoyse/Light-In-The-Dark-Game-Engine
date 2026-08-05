@@ -20,6 +20,7 @@ use crate::{
     sim_order::SimOrderSourceKind,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1045_lowers_full_human_admin_immortal_avatar_session() {
     let policy = ashen_reach_human_immortal_avatar_policy();
@@ -50,6 +51,7 @@ fn issue1045_lowers_full_human_admin_immortal_avatar_session() {
     assert_eq!(order.source.id, 1045);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1045_issue1455_persists_avatar_audit_and_effect_rows_without_map_hud() {
     let policy = ashen_reach_human_immortal_avatar_policy();
@@ -124,6 +126,7 @@ fn issue1045_issue1455_persists_avatar_audit_and_effect_rows_without_map_hud() {
     assert!(!payload_json.contains("\"grants_gps_markers\":true"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1045_rejects_auth_identity_command_and_map_drift() {
     let mut map = ashen_reach_human_immortal_avatar_policy();

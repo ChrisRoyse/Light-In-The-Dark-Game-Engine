@@ -50,6 +50,7 @@ fn asset_brush_request(stamp_id: &str, requested_count: usize) -> PlacementBrush
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn placement_brush_stamps_real_assets_with_variation_and_surface_snap() {
     let mut record =
@@ -112,6 +113,7 @@ fn placement_brush_stamps_real_assets_with_variation_and_surface_snap() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_jitter_is_seed_deterministic_and_density_cap_limits_objects() {
     let mut first =
@@ -136,6 +138,7 @@ fn zero_jitter_is_seed_deterministic_and_density_cap_limits_objects() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn prefab_brush_expands_real_asset_prefab_and_marks_generated_objects() {
     let mut record =
@@ -202,6 +205,7 @@ fn prefab_brush_expands_real_asset_prefab_and_marks_generated_objects() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_brush_config_fails_without_mutating_document() {
     let mut record =

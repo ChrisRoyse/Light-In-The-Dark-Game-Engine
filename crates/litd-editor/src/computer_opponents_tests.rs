@@ -8,6 +8,7 @@ use litd_engine::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn computer_opponent_authors_and_lowers_chase_order() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -66,6 +67,7 @@ fn computer_opponent_authors_and_lowers_chase_order() {
     assert_eq!(read_computer_opponent_ledger(&ledger_path).unwrap(), ledger);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_computer_player_fails_loud_before_write() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -90,6 +92,7 @@ fn duplicate_computer_player_fails_loud_before_write() {
     assert!(!state_path.exists());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1524_batched_ledger_amortizes_flushes_without_data_loss() {
     // FSV for issue #1524 item 4: the promotion-ready batched ledger must (a) reduce

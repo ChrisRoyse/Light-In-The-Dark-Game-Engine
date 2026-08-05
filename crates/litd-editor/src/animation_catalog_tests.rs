@@ -6,6 +6,7 @@ const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/gl
 const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Leela.gltf";
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn search_finds_real_sword_attack_clip_by_description_frames_and_rig() {
     let stan = real_record(STAN_GLTF);
@@ -38,6 +39,7 @@ fn search_finds_real_sword_attack_clip_by_description_frames_and_rig() {
     assert!(hit.matched_terms.contains(&"attack".to_string()));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn no_match_query_returns_empty_without_fallback_clip() {
     let index = build_animation_clip_index_from_records(&[real_record(STAN_GLTF)]).unwrap();
@@ -56,6 +58,7 @@ fn no_match_query_returns_empty_without_fallback_clip() {
     assert!(result.matches.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rig_mismatch_is_excluded_unless_retargeting_is_allowed() {
     let stan_index = build_animation_clip_index_from_records(&[real_record(STAN_GLTF)]).unwrap();
@@ -79,6 +82,7 @@ fn rig_mismatch_is_excluded_unless_retargeting_is_allowed() {
     assert_eq!(result.match_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn retargetable_clip_is_flagged_for_same_biped_family() {
     let stan_index = build_animation_clip_index_from_records(&[real_record(STAN_GLTF)]).unwrap();
@@ -107,6 +111,7 @@ fn retargetable_clip_is_flagged_for_same_biped_family() {
     assert_ne!(hit.clip.rig.rig_id, leela_rig.rig_id);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unskinned_animation_indexes_but_does_not_match_biped_filter() {
     let index = build_animation_clip_index_from_records(&[real_record(GATE_GLB)]).unwrap();
@@ -134,6 +139,7 @@ fn unskinned_animation_indexes_but_does_not_match_biped_filter() {
     assert_eq!(result.match_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_query_and_empty_records_fail_loud() {
     match build_animation_clip_index_from_records(&[]) {

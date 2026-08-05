@@ -19,6 +19,7 @@ use crate::{
     rpg_class_specs_tests_support::{assert_code, content_store},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1029_shaman_class_spec_matches_source_facts_and_persists() {
     let spec = shaman_class_spec();
@@ -53,6 +54,7 @@ fn issue1029_shaman_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &shaman_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1029_shaman_class_spec_fail_closed_edges() {
     let mut wrong_schema = shaman_class_spec();
@@ -79,6 +81,7 @@ fn issue1029_shaman_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1030_healer_class_spec_matches_source_facts_and_persists() {
     let spec = healer_class_spec();
@@ -116,6 +119,7 @@ fn issue1030_healer_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &healer_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1030_healer_class_spec_fail_closed_edges() {
     let mut wrong_schema = healer_class_spec();
@@ -135,6 +139,7 @@ fn issue1030_healer_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1031_druid_class_spec_matches_source_facts_and_persists() {
     let spec = druid_class_spec();
@@ -168,6 +173,7 @@ fn issue1031_druid_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &druid_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1031_druid_class_spec_fail_closed_edges() {
     let mut wrong_schema = druid_class_spec();
@@ -187,6 +193,7 @@ fn issue1031_druid_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1032_invoker_class_spec_matches_source_facts_and_persists() {
     let spec = invoker_class_spec();
@@ -216,6 +223,7 @@ fn issue1032_invoker_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &invoker_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1032_invoker_class_spec_fail_closed_edges() {
     let mut wrong_schema = invoker_class_spec();

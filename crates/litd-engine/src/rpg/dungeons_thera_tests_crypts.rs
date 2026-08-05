@@ -14,6 +14,7 @@ use super::rpg_dungeons_thera_support::{
 };
 use super::rpg_dungeons_thera_test_support::{assert_dungeon_roundtrip, assert_fail_closed_edges};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_graveyard_reuses_galadon_edge_id_and_roundtrips() {
     let spec = graveyard_area_spec();
@@ -37,6 +38,7 @@ fn issue1657_graveyard_reuses_galadon_edge_id_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "graveyard");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_mausoleum_matches_facts_and_roundtrips() {
     let spec = mausoleum_area_spec();
@@ -49,6 +51,7 @@ fn issue1657_mausoleum_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "mausoleum");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_forgotten_crypts_matches_facts_and_roundtrips() {
     let spec = forgotten_crypts_area_spec();
@@ -61,6 +64,7 @@ fn issue1657_forgotten_crypts_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "forgotten-crypts");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_eil_shaeria_matches_facts_and_roundtrips() {
     let spec = eil_shaeria_area_spec();
@@ -73,6 +77,7 @@ fn issue1657_eil_shaeria_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "eil-shaeria");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_ruins_of_maethien_matches_facts_and_roundtrips() {
     let spec = ruins_of_maethien_area_spec();
@@ -85,6 +90,7 @@ fn issue1657_ruins_of_maethien_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "ruins-of-maethien");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_crypts_fail_closed_edges() {
     assert_fail_closed_edges(&graveyard_area_spec());

@@ -3,6 +3,7 @@ use std::{fs, path::PathBuf};
 use super::*;
 use crate::world_creation::write_world_record;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn large_world_performance_report_reads_aster_and_enforces_budget() {
     let root = temp_root("large_world_performance_report");
@@ -42,6 +43,7 @@ fn large_world_performance_report_reads_aster_and_enforces_budget() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn object_budget_violation_is_reported_and_enforced() {
     let root = temp_root("object_budget_violation");
@@ -76,6 +78,7 @@ fn object_budget_violation_is_reported_and_enforced() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_budget_and_missing_aster_fail_loud() {
     let invalid_budget = EditorPerformanceBudget {
@@ -100,6 +103,7 @@ fn invalid_budget_and_missing_aster_fail_loud() {
     assert!(error.to_string().contains("editor.performance.aster.read"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_render_identity_fails_loud_without_synthetic_frame() {
     let root = temp_root("missing_render_identity");

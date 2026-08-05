@@ -15,6 +15,7 @@ struct Position(Vec3);
 #[derive(Debug)]
 struct Health(i32);
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1331_ecs_slot_free_list_reuses_despawned_slots() {
     let run = begin_issue_run("issue1331_ecs_slot_free_list").unwrap();

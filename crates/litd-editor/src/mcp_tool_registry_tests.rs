@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn callable_registry_matches_domain_catalog() {
     let registry = default_mcp_tool_registry().unwrap();
@@ -61,6 +62,7 @@ fn callable_registry_matches_domain_catalog() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dispatch_routes_material_tool_to_material_handler_not_render() {
     let registry = default_mcp_tool_registry().unwrap();
@@ -84,6 +86,7 @@ fn dispatch_routes_material_tool_to_material_handler_not_render() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn renamed_dispatcher_constant_fails_registry_validation() {
     let manifest = default_mcp_domain_toolset_manifest().unwrap();
@@ -105,6 +108,7 @@ fn renamed_dispatcher_constant_fails_registry_validation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_dispatcher_name_fails_registry_validation() {
     let manifest = default_mcp_domain_toolset_manifest().unwrap();

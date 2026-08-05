@@ -2,6 +2,7 @@ use std::{fs, path::PathBuf};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_registry_searches_known_skills_by_intent() {
     let registry = default_agent_skill_registry().unwrap();
@@ -24,6 +25,7 @@ fn default_registry_searches_known_skills_by_intent() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn no_match_and_ambiguous_intent_are_structured() {
     let registry = default_agent_skill_registry().unwrap();
@@ -51,6 +53,7 @@ fn no_match_and_ambiguous_intent_are_structured() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_skill_is_deduped_by_stable_id() {
     let first = skill("skill.agent_binding", "Bind Agents", "bind agent brains");
@@ -71,6 +74,7 @@ fn duplicate_skill_is_deduped_by_stable_id() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn discovery_ledger_persists_to_aster_and_reads_back() {
     let registry = default_agent_skill_registry().unwrap();

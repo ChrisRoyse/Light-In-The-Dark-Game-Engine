@@ -2,6 +2,7 @@ use litd_editor::world_validation::WorldValidationUseCase;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_command_records_clean_world_state_in_evidence() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -32,6 +33,7 @@ fn validate_command_records_clean_world_state_in_evidence() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validation_blocks_playtest_without_mutating_play_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();

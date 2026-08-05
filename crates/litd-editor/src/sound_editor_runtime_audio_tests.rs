@@ -6,6 +6,7 @@ use crate::sound_editor::{
     SoundSpatialMode, TriggerSoundBinding, import_sound_file,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue737_exports_trigger_sound_assignment_as_runtime_audio() {
     let root = test_root("export");
@@ -65,6 +66,7 @@ fn issue737_exports_trigger_sound_assignment_as_runtime_audio() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue737_export_fails_closed_when_audio_is_outside_package_root() {
     let package_root = test_root("package-root");

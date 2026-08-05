@@ -20,6 +20,7 @@ use crate::mcp_project_tools::mcp_project_tools_store::{
 
 const LEDGER_ID: &str = "issue1490-project-tool-ledger";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1490_project_tool_ledger_appends_across_writes_fsv() {
     let (run, root) = artifact_dir("issue1490_project_ledger_append", "stores").unwrap();

@@ -23,6 +23,7 @@ fn path(min_party: i64, min_level: i64) -> WitheringRaidPathRuntime {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn admits_at_floors_and_denies_below() {
     let runtime = path(8, 47);
@@ -40,6 +41,7 @@ fn admits_at_floors_and_denies_below() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn boundary_move_denies_previous_party() {
     let runtime = path(8, 47);

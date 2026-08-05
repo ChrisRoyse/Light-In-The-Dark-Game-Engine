@@ -8,6 +8,7 @@ use crate::{
     sim::{FixedTickSim, SimConfig},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fireball_effect_validates_and_round_trips_from_physical_file() {
     let effect = fireball_effect("issue745.fireball", 4096);
@@ -41,6 +42,7 @@ fn fireball_effect_validates_and_round_trips_from_physical_file() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vfx_validation_does_not_mutate_sim_state_hash() {
     let mut sim = FixedTickSim::<4>::new(SimConfig::new(60).unwrap(), 745).unwrap();
@@ -60,6 +62,7 @@ fn vfx_validation_does_not_mutate_sim_state_hash() {
     println!("issue745 render_only before_hash={before_hash:016X} after_hash={after_hash:016X}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_effect_fails_loud_without_mutating_state() {
     let sim = FixedTickSim::<1>::new(SimConfig::new(30).unwrap(), 1).unwrap();
@@ -81,6 +84,7 @@ fn empty_effect_fails_loud_without_mutating_state() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn max_particle_cap_boundary_is_explicit() {
     let mut boundary = fireball_effect("issue745.boundary", 50_000);
@@ -100,6 +104,7 @@ fn max_particle_cap_boundary_is_explicit() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn malformed_curve_and_missing_lifecycle_modules_fail_loud() {
     let mut bad_curve = fireball_effect("issue745.bad_curve", 1024);
@@ -127,6 +132,7 @@ fn malformed_curve_and_missing_lifecycle_modules_fail_loud() {
     println!("issue745 edge=malformed curve_error={curve_error} lifecycle_error={lifecycle_error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_store_dedups_and_resolves_ability_render_cue_from_aster() {
     let root = unique_target_root("issue747-content-store");
@@ -165,6 +171,7 @@ fn content_store_dedups_and_resolves_ability_render_cue_from_aster() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_store_edges_fail_loud_without_silent_fallbacks() {
     let root = unique_target_root("issue747-edges");
@@ -232,6 +239,7 @@ fn content_store_edges_fail_loud_without_silent_fallbacks() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn version_update_keeps_old_render_cue_refs_valid() {
     let root = unique_target_root("issue747-version");

@@ -13,6 +13,7 @@ use crate::{
     rpg_area_specs_test_fixture::{galadon_area_spec, galadon_known_area_ids},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1636_galadon_area_spec_matches_source_facts_and_canon() {
     let spec = galadon_area_spec();
@@ -37,6 +38,7 @@ fn issue1636_galadon_area_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.area_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1636_galadon_area_spec_persists_as_authored_calyx_content() {
     let spec = galadon_area_spec();
@@ -80,6 +82,7 @@ fn issue1636_galadon_area_spec_persists_as_authored_calyx_content() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1636_galadon_connections_pass_registry_referential_integrity() {
     let spec = galadon_area_spec();
@@ -87,6 +90,7 @@ fn issue1636_galadon_connections_pass_registry_referential_integrity() {
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1636_area_spec_fail_closed_edges() {
     // Edge: wrong schema.
@@ -140,6 +144,7 @@ fn issue1636_area_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1725_variant_link_intra_area_validation() {
     // A base area (no link) is valid and reads back with no variant.
@@ -187,6 +192,7 @@ fn issue1725_variant_link_intra_area_validation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1749_canonical_area_local_id_rule() {
     // The exact #1735 drift case: apostrophe becomes a single underscore, so the

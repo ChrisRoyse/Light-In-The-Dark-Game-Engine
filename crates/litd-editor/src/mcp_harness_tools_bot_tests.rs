@@ -17,6 +17,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1174_virtual_player_bots_record_metrics_trajectory_and_replay() {
     let root = test_root("outcomes");
@@ -169,6 +170,7 @@ fn issue1174_virtual_player_bots_record_metrics_trajectory_and_replay() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1174_bot_driver_invalid_target_fails_without_partial_write() {
     let root = test_root("invalid-target");

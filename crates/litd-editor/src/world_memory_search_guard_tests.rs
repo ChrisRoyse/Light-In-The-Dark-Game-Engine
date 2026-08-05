@@ -15,6 +15,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn admits_grounded_and_refuses_unsafe_and_ood_queries() {
     let index = build_world_memory_index(&[
@@ -73,6 +74,7 @@ fn admits_grounded_and_refuses_unsafe_and_ood_queries() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edges_fail_closed() {
     let index = build_world_memory_index(&[memory_input(
@@ -123,6 +125,7 @@ fn edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ledger_persists_to_aster_and_reads_back() {
     let index = build_world_memory_index(&[memory_input(

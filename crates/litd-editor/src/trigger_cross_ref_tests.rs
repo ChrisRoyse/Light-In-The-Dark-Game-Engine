@@ -65,6 +65,7 @@ fn state(graphs: Vec<EcaGraph>) -> McpTriggerRuntimeState {
     state
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn objects_referenced_by_trigger_are_computed_from_state() {
     let state = state(vec![graph("trg_a", "region_north", "gate_open")]);
@@ -93,6 +94,7 @@ fn objects_referenced_by_trigger_are_computed_from_state() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn triggers_referencing_object_returns_exact_set() {
     let state = state(vec![
@@ -120,6 +122,7 @@ fn triggers_referencing_object_returns_exact_set() {
     assert_eq!(north.trigger_ids, vec!["trg_a"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editing_a_trigger_updates_the_cross_reference() {
     let mut state = state(vec![graph("trg_a", "region_north", "gate_open")]);
@@ -148,6 +151,7 @@ fn editing_a_trigger_updates_the_cross_reference() {
     assert_eq!(after.trigger_ids, vec!["trg_a"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_trigger_id_is_a_typed_error() {
     let state = state(vec![graph("trg_a", "region_north", "gate_open")]);

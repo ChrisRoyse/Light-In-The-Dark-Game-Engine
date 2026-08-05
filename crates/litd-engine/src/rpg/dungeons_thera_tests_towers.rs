@@ -41,6 +41,7 @@ fn check(spec: &crate::rpg::AreaSpec, area_id: &str, min: u8, max: u8) {
     assert_eq!(readback.level_band_max, max);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_tower_of_high_sorcery_matches_facts_and_roundtrips() {
     let spec = tower_of_high_sorcery_area_spec();
@@ -48,6 +49,7 @@ fn issue1659_tower_of_high_sorcery_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "tower-of-high-sorcery");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_tower_of_dragons_matches_facts_and_roundtrips() {
     let spec = tower_of_dragons_area_spec();
@@ -55,6 +57,7 @@ fn issue1659_tower_of_dragons_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "tower-of-dragons");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_octagonal_tower_matches_facts_and_roundtrips() {
     let spec = octagonal_tower_area_spec();
@@ -62,6 +65,7 @@ fn issue1659_octagonal_tower_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "octagonal-tower");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_tower_of_trothon_matches_facts_and_roundtrips() {
     let spec = tower_of_trothon_area_spec();
@@ -69,6 +73,7 @@ fn issue1659_tower_of_trothon_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "tower-of-trothon");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_elemental_temple_matches_facts_and_roundtrips() {
     let spec = elemental_temple_area_spec();
@@ -76,6 +81,7 @@ fn issue1659_elemental_temple_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "elemental-temple");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_mines_of_zakiim_matches_facts_and_roundtrips() {
     let spec = mines_of_zakiim_area_spec();
@@ -83,6 +89,7 @@ fn issue1659_mines_of_zakiim_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "mines-of-zakiim");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_ruins_of_delar_tol_matches_facts_and_roundtrips() {
     let spec = ruins_of_delar_tol_area_spec();
@@ -90,6 +97,7 @@ fn issue1659_ruins_of_delar_tol_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "ruins-of-delar-tol");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1659_towers_fail_closed_edges() {
     assert_fail_closed_edges(&tower_of_high_sorcery_area_spec());
@@ -98,6 +106,7 @@ fn issue1659_towers_fail_closed_edges() {
 /// Batch-wide world-graph integrity (#1632): every one of the 20 authored dungeons
 /// passes cross-area referential integrity against the shared known-area registry,
 /// and every area id is unique.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1657_1659_all_dungeons_pass_registry_integrity() {
     let specs = vec![

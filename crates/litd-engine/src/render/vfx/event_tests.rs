@@ -9,6 +9,7 @@ use crate::{
     sim_replay::SimSnapshot,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn render_event_queue_resolves_without_mutating_sim_hash() {
     let root = unique_target_root("issue751-happy");
@@ -53,6 +54,7 @@ fn render_event_queue_resolves_without_mutating_sim_hash() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn over_cap_vfx_event_drops_are_reported_and_do_not_block_sim() {
     let root = unique_target_root("issue751-over-cap");
@@ -106,6 +108,7 @@ fn over_cap_vfx_event_drops_are_reported_and_do_not_block_sim() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn death_event_payload_survives_after_sim_advances() {
     let root = unique_target_root("issue751-death");
@@ -141,6 +144,7 @@ fn death_event_payload_survives_after_sim_advances() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn malformed_render_events_fail_loud() {
     let root = unique_target_root("issue751-invalid");

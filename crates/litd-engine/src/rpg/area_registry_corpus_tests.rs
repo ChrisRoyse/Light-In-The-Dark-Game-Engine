@@ -27,6 +27,7 @@ pub(crate) fn full_authored_corpus() -> Vec<AreaSpec> {
     specs
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1704_full_corpus_referential_integrity_holds() {
     let corpus = full_authored_corpus();
@@ -112,6 +113,7 @@ fn issue1704_full_corpus_referential_integrity_holds() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1704_empty_corpus_is_vacuously_clean() {
     // Edge: empty input. No specs -> no edges -> trivially clean, zero counts.
@@ -121,6 +123,7 @@ fn issue1704_empty_corpus_is_vacuously_clean() {
     assert_eq!(readback.external_connection_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1704_injected_dangling_reference_fails_loud() {
     // Edge: inject one typo'd cross-area target into an otherwise clean corpus and
@@ -161,6 +164,7 @@ fn issue1704_injected_dangling_reference_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1725_dangling_variant_reference_fails_loud() {
     // Edge (#1725): point a real area's region-variant link at an unauthored base
@@ -200,6 +204,7 @@ fn issue1725_dangling_variant_reference_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1704_duplicate_area_id_fails_loud() {
     // Edge: two specs claiming the same area_id must be rejected (an ambiguous
@@ -213,6 +218,7 @@ fn issue1704_duplicate_area_id_fails_loud() {
     assert!(error.to_string().contains("duplicate area id"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1749_every_authored_area_id_is_canonically_normalized() {
     // #1749: every authored area_id must already be in the ONE canonical id form
@@ -240,6 +246,7 @@ fn issue1749_every_authored_area_id_is_canonically_normalized() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1704_every_spec_is_intra_area_valid() {
     // Independent cross-check: the corpus is also individually well-formed.

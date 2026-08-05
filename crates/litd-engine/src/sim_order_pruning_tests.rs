@@ -75,6 +75,7 @@ fn past_due_details(result: Result<crate::sim_order::SimOrderStepReport, EngineE
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1463_past_due_orders_fail_loud_and_mutate_nothing() {
     let config = SimConfig::new(64).unwrap();

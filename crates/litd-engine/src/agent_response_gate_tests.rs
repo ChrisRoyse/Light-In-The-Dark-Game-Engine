@@ -25,6 +25,7 @@ use crate::{
     test_temp::TestTempDir,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_admits_lowers_and_persists_an_in_contract_response() {
     let (database, _vault) = vault("admit");
@@ -66,6 +67,7 @@ fn agent_response_gate_admits_lowers_and_persists_an_in_contract_response() {
 }
 
 /// The FSV's core claim, in miniature: a refused response leaves NO order on disk.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_refuses_out_of_envelope_and_writes_no_order_row() {
     let (database, _vault) = vault("envelope");
@@ -103,6 +105,7 @@ fn agent_response_gate_refuses_out_of_envelope_and_writes_no_order_row() {
 
 /// A truncated body must be refused BEFORE it is parsed. `schema_errors.is_empty()` is the proof:
 /// if we had parsed it, the fragment would have produced violations.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_refuses_a_truncated_body_before_parsing_it() {
     let (database, _vault) = vault("truncated");
@@ -129,6 +132,7 @@ fn agent_response_gate_refuses_a_truncated_body_before_parsing_it() {
     assert_order_row_absent(&database, "refuse-truncated");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_refuses_a_schema_violation_and_writes_no_order_row() {
     let (database, _vault) = vault("schema");
@@ -154,6 +158,7 @@ fn agent_response_gate_refuses_a_schema_violation_and_writes_no_order_row() {
 }
 
 /// A model may not decide which agent it is or which body it acts on.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_refuses_a_proposal_bound_to_another_body() {
     let (database, _vault) = vault("binding");
@@ -181,6 +186,7 @@ fn agent_response_gate_refuses_a_proposal_bound_to_another_body() {
 
 /// Damage was NEVER envelope-checked before #1548: `calyx_ward_gate_support::movement_units`
 /// returns 0 for an attack, so an attack sailed through the movement envelope untouched.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_refuses_damage_above_the_envelope() {
     let (database, _vault) = vault("damage");
@@ -212,6 +218,7 @@ fn agent_response_gate_refuses_damage_above_the_envelope() {
 }
 
 /// A verb the deployment did not allowlist is refused even when it is schema-valid and in range.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_refuses_a_verb_outside_the_allowlist() {
     let (database, _vault) = vault("verb");
@@ -234,6 +241,7 @@ fn agent_response_gate_refuses_a_verb_outside_the_allowlist() {
 }
 
 /// A row tampered with on disk to flip `lowering_allowed` must not be replayable into an order.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_rejects_a_tampered_readback() {
     let (database, _vault) = vault("tamper");
@@ -261,6 +269,7 @@ fn agent_response_gate_rejects_a_tampered_readback() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_gate_rejects_an_ungrounded_binding() {
     let (database, _vault) = vault("ungrounded");

@@ -17,6 +17,7 @@ fn item_ids(ids: &[&str]) -> BTreeSet<String> {
     ids.iter().map(|id| id.to_string()).collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn recipe_builds_and_cross_validates() {
     let recipe = build_commerce_record(&object(
@@ -33,6 +34,7 @@ fn recipe_builds_and_cross_validates() {
     assert_eq!(resolved, 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn recipe_dangling_ref_fails_loud() {
     let recipe = build_commerce_record(&object(
@@ -49,6 +51,7 @@ fn recipe_dangling_ref_fails_loud() {
     assert!(error.to_string().contains("dangling_item_ref"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn recipe_self_reference_fails_loud() {
     let recipe = build_commerce_record(&object(
@@ -65,6 +68,7 @@ fn recipe_self_reference_fails_loud() {
     assert!(error.to_string().contains("self_reference"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn recipe_cycle_fails_loud() {
     // item.a <- item.b and item.b <- item.a form a cycle.
@@ -80,6 +84,7 @@ fn recipe_cycle_fails_loud() {
     assert!(error.to_string().contains("cycle"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shop_builds_and_validates() {
     let shop = build_commerce_record(&object(
@@ -99,6 +104,7 @@ fn shop_builds_and_validates() {
     validate_commerce_shape(&shop).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn drop_table_parses_weights_and_validates() {
     let table = build_commerce_record(&object(
@@ -117,6 +123,7 @@ fn drop_table_parses_weights_and_validates() {
     validate_commerce_cross_record(&table, &ids, &BTreeMap::new()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn drop_table_zero_sum_rejected() {
     let error = build_commerce_record(&object(
@@ -127,6 +134,7 @@ fn drop_table_zero_sum_rejected() {
     assert!(error.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn drop_table_malformed_entry_rejected() {
     let error = build_commerce_record(&object(

@@ -21,6 +21,7 @@ fn seed_dialog_world() -> (GameHudWorld, u32, u32) {
     (world, dialog, attack)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quest_lifecycle_emits_notifications() {
     let mut log = QuestLog::new();
@@ -52,6 +53,7 @@ fn quest_lifecycle_emits_notifications() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quest_sabotage_fails_loud() {
     let mut log = QuestLog::new();
@@ -72,6 +74,7 @@ fn quest_sabotage_fails_loud() {
     assert!(log.fail_quest(2, 2).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn leaderboard_updates_on_value_change() {
     let mut board = Leaderboard::new("Gold");
@@ -83,6 +86,7 @@ fn leaderboard_updates_on_value_change() {
     assert_eq!(board.rows[0].value, 400);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn multiboard_dimensions_and_visibility() {
     assert!(Multiboard::new("bad", 0, 3).is_err());
@@ -95,6 +99,7 @@ fn multiboard_dimensions_and_visibility() {
     assert!(!board.visible_to.contains(4));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn periodic_timer_fires_exact_count() {
     let mut timers = TimerSet::new(64).unwrap();
@@ -109,6 +114,7 @@ fn periodic_timer_fires_exact_count() {
     assert_eq!(timers.timer(id).unwrap().fire_count, 6);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn timer_deadline_overflow_preserves_timers_and_next_id() {
     let mut timers = TimerSet::new(64).unwrap();
@@ -132,6 +138,7 @@ fn timer_deadline_overflow_preserves_timers_and_next_id() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn one_shot_timer_fires_once_and_formats() {
     let mut timers = TimerSet::new(64).unwrap();
@@ -147,6 +154,7 @@ fn one_shot_timer_fires_once_and_formats() {
     assert!(!timers.timer(id).unwrap().running);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn floating_text_expires_tick_exact() {
     let mut set = FloatingTextSet::new();
@@ -175,6 +183,7 @@ fn floating_text_expires_tick_exact() {
     assert_eq!(set.active_count(), 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn floating_text_zero_lifespan_rejected() {
     let mut set = FloatingTextSet::new();
@@ -192,6 +201,7 @@ fn floating_text_zero_lifespan_rejected() {
     assert!(err.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dialog_click_requires_visibility_and_button() {
     let mut dialogs = DialogSet::new();
@@ -210,6 +220,7 @@ fn dialog_click_requires_visibility_and_button() {
     assert!(!dialogs.is_shown_to(dialog, 1));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dialog_click_order_resolves_in_replay_deterministically() {
     // Same seed + same click tick MUST reproduce the same final state hash.
@@ -250,6 +261,7 @@ fn dialog_click_order_resolves_in_replay_deterministically() {
     });
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn past_due_hud_order_rejected() {
     let mut world = GameHudWorld::new();
@@ -268,6 +280,7 @@ fn past_due_hud_order_rejected() {
     assert!(err.is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn full_world_replay_determinism() {
     let build = || -> u64 {

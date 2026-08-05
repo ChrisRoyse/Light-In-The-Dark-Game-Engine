@@ -1,6 +1,7 @@
 use super::*;
 use std::collections::BTreeSet;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn runtime_evidence_reports_operational_egui_shell() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -191,6 +192,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.status_message, "No Errors");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn status_strip_starts_clean_and_fbx_selection_still_fails_loud() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -239,6 +241,7 @@ fn status_strip_starts_clean_and_fbx_selection_still_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_preview_asset_selection_rejects_real_palette_without_previewable_models() {
     let runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -273,6 +276,7 @@ fn default_preview_asset_selection_rejects_real_palette_without_previewable_mode
     assert!(message.contains("glTF/GLB"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn status_strip_reports_real_missing_previewer_asset_error() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -306,6 +310,7 @@ fn status_strip_reports_real_missing_previewer_asset_error() {
     assert!(evidence.status_message.contains("missing.glb"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
     let default_report = default_scene_report_for_tests().unwrap();
@@ -333,6 +338,7 @@ fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
     assert_eq!(evidence.minimap_viewport_world_rect, expected_viewport);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blank_world_scene_builds_shell_with_zero_authored_primitives() {
     let loaded = litd_editor::asset_scene::load_blank_editor_world_asset_scene().unwrap();
@@ -357,6 +363,7 @@ fn blank_world_scene_builds_shell_with_zero_authored_primitives() {
     assert_eq!(evidence.minimap_ring_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_viewport_world_rect_tracks_camera_distance() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -369,6 +376,7 @@ fn minimap_viewport_world_rect_tracks_camera_distance() {
     assert_eq!(after, "-24.4,-40.0->24.4,-8.0");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_camera_rig_selection_persists_to_shell_state_file() {
     let unique = std::time::SystemTime::now()

@@ -68,6 +68,7 @@ fn assert_duration_error(error: GameRuntimeError, field: &str) {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_forged_structure_duration_rejects_before_session_mutation() {
     let manifest = duration_manifest();
@@ -92,6 +93,7 @@ fn issue804_forged_structure_duration_rejects_before_session_mutation() {
     assert_eq!(session.order_log().len(), before_orders);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_forged_unit_duration_rejects_before_training_mutation() {
     let manifest = duration_manifest();

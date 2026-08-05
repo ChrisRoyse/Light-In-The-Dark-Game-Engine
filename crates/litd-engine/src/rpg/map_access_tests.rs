@@ -8,6 +8,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1445_fresh_rpg_session_has_no_map_surface() {
     let state = RpgMapRuntimeState::fresh("player.ashen.new");
@@ -23,6 +24,7 @@ fn issue1445_fresh_rpg_session_has_no_map_surface() {
     assert!(plan.markers.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue944_owned_maps_do_not_create_always_on_hud_map() {
     let state = state_with_sources(vec![cartographer_map(), found_map()]);
@@ -45,6 +47,7 @@ fn issue944_owned_maps_do_not_create_always_on_hud_map() {
     assert!(plan.markers.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1445_cartographer_purchase_grants_scoped_map_without_gps() {
     let state = state_with_sources(vec![cartographer_map()]);
@@ -74,6 +77,7 @@ fn issue1445_cartographer_purchase_grants_scoped_map_without_gps() {
     assert_eq!(plan.markers.len(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1445_found_map_can_be_incomplete_and_source_scoped() {
     let state = state_with_sources(vec![found_map()]);
@@ -96,6 +100,7 @@ fn issue1445_found_map_can_be_incomplete_and_source_scoped() {
     assert!(plan.readback.gps_indicators_disabled);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1445_lost_source_degrades_to_no_map_access() {
     let mut state = state_with_sources(vec![cartographer_map()]);
@@ -120,6 +125,7 @@ fn issue1445_lost_source_degrades_to_no_map_access() {
     assert!(plan.markers.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1445_map_access_fails_closed_on_invalid_edges() {
     let duplicate = state_with_sources(vec![cartographer_map(), cartographer_map()]);
@@ -160,6 +166,7 @@ fn issue1445_map_access_fails_closed_on_invalid_edges() {
     assert!(features_error.contains("requires authored content"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1445_persisted_player_map_state_round_trips_from_file() {
     let path = temp_state_path();

@@ -7,6 +7,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blockout_defaults_cover_all_requested_primitives() {
     let gallery = PrimitiveGallerySelection::blockout_defaults().unwrap();
@@ -29,6 +30,7 @@ fn blockout_defaults_cover_all_requested_primitives() {
     assert_eq!(readback.meshes[8].line_count, 6);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn primitive_builder_edges_fail_closed() {
     let bad_sphere = spec(
@@ -85,6 +87,7 @@ fn primitive_builder_edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn primitive_gallery_renders_on_real_gpu() {
     let context = pollster::block_on(GpuContext::new_headless()).unwrap();

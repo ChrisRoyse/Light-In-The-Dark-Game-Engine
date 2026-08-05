@@ -10,6 +10,7 @@ use crate::{
     sim::{FixedTickSim, SimConfig},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rapier_world_steps_bodies_joints_raycast_and_scene_queries() {
     let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
@@ -79,6 +80,7 @@ fn rapier_world_steps_bodies_joints_raycast_and_scene_queries() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn kinematic_character_controller_reports_grounding_and_wall_collision() {
     let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
@@ -139,6 +141,7 @@ fn kinematic_character_controller_reports_grounding_and_wall_collision() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_physics_inputs_fail_loud() {
     let bad_world = error_string(PhysicsWorld::new(PhysicsWorldConfig {
@@ -197,6 +200,7 @@ fn invalid_physics_inputs_fail_loud() {
     assert!(bad_character.contains("physics.character.up"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rapier_physics_is_rejected_inside_deterministic_hot_path() {
     reset_for_fsv();
@@ -258,6 +262,7 @@ fn rapier_physics_is_rejected_inside_deterministic_hot_path() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rapier_world_state_is_not_part_of_fixed_tick_sim_hash() {
     reset_for_fsv();

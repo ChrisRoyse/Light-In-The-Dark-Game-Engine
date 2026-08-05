@@ -11,6 +11,7 @@ use crate::{
 use litd_engine::math::{Transform, Vec3};
 use std::fs;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn selection_copy_and_paste_are_stable() {
     let mut document = fixture_document();
@@ -28,6 +29,7 @@ fn selection_copy_and_paste_are_stable() {
     assert_eq!(first, second);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cross_project_paste_imports_dependencies_and_reconciles_ids() {
     // Keep `_root` bound for the whole test so the on-disk fixture model survives validate/paste.
@@ -92,6 +94,7 @@ fn cross_project_paste_imports_dependencies_and_reconciles_ids() {
     destination.validate().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn paste_is_atomic_when_clipboard_references_missing_product() {
     let (_root, product) = fixture_asset_product("missing-product");
@@ -119,6 +122,7 @@ fn paste_is_atomic_when_clipboard_references_missing_product() {
     assert!(!destination.objects.contains_key("unit_knight_copy"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn paste_transforms_cover_mirror_and_counter_rotation_edges() {
     let (_root, product) = fixture_asset_product("paste-transforms");
@@ -177,6 +181,7 @@ fn paste_transforms_cover_mirror_and_counter_rotation_edges() {
     counter.validate().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_clipboard_selection_fails_loud() {
     let document = fixture_document();
@@ -186,6 +191,7 @@ fn empty_clipboard_selection_fails_loud() {
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn undo_and_redo_restore_document_mementos() {
     let before = fixture_document();
@@ -216,6 +222,7 @@ fn undo_and_redo_restore_document_mementos() {
     assert_eq!(document.revision_id, "calyx-rev-2");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn undo_and_redo_restore_document_from_mvcc_snapshots() {
     let root = test_root("mvcc-history");
@@ -268,6 +275,7 @@ fn undo_and_redo_restore_document_from_mvcc_snapshots() {
     let _ = fs::remove_dir_all(root);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn autosave_record_carries_calyx_ids_and_fingerprint() {
     let document = fixture_document();
@@ -280,6 +288,7 @@ fn autosave_record_carries_calyx_ids_and_fingerprint() {
     assert!(record.stable_ron.contains("unit_knight"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn document_play_camera_config_is_validated_and_fingerprinted() {
     let mut document = fixture_document();
@@ -303,6 +312,7 @@ fn document_play_camera_config_is_validated_and_fingerprinted() {
     assert!(error.contains("editor.play.camera.fov"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_history_config_fails_loud() {
     match UndoRedoStack::new(0) {

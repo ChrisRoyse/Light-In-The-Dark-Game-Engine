@@ -14,6 +14,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1177_pev_loop_converges_and_records_hash_chain() {
     let root = test_root("happy");
@@ -98,6 +99,7 @@ fn issue1177_pev_loop_converges_and_records_hash_chain() {
     println!("issue1177 happy after {}", after);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1177_pev_loop_edges_record_halts_and_reverts() {
     let non_converging = run_edge_case(

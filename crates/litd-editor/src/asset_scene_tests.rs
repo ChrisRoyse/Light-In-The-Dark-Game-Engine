@@ -5,6 +5,7 @@ use crate::{
     asset_vault::AssetVaultCatalog,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn loads_real_polyhaven_gltf_as_editor_world_scene() {
     let product = real_product(DEFAULT_EDITOR_WORLD_GLTF);
@@ -73,6 +74,7 @@ fn loads_real_polyhaven_gltf_as_editor_world_scene() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blank_editor_world_scene_has_zero_authored_geometry_and_valid_map() {
     let loaded = load_blank_editor_world_asset_scene().unwrap();
@@ -109,6 +111,7 @@ fn blank_editor_world_scene_has_zero_authored_geometry_and_valid_map() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flat_color_gltf_mesh_uses_material_defaults_on_world_scene_path() {
     let product =
@@ -158,6 +161,7 @@ fn flat_color_gltf_mesh_uses_material_defaults_on_world_scene_path() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fbx_mesh_product_fails_loud_for_world_scene_loader() {
     let product =
@@ -176,6 +180,7 @@ fn fbx_mesh_product_fails_loud_for_world_scene_loader() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn texture_product_fails_loud_for_world_scene_loader() {
     let product = real_product(
@@ -195,6 +200,7 @@ fn texture_product_fails_loud_for_world_scene_loader() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_recorded_dependency_fails_loud_before_import() {
     let mut product = real_product(DEFAULT_EDITOR_WORLD_GLTF);

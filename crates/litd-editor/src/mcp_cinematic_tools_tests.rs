@@ -49,6 +49,7 @@ fn authored_timeline() -> EditorCinematicTimeline {
         })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn author_then_evaluate_timeline_roundtrips_through_calyx() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -98,6 +99,7 @@ fn author_then_evaluate_timeline_roundtrips_through_calyx() {
     assert_eq!(samples[1]["fade"]["alpha"].as_f64().unwrap(), 0.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn evaluate_missing_timeline_fails_loud() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

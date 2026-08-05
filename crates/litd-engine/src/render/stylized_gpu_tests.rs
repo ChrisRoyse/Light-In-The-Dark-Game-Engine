@@ -16,6 +16,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1336_stylized_gpu_dispatches_material_passes() {
     pollster::block_on(issue1336_fsv()).unwrap();

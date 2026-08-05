@@ -7,6 +7,7 @@ use super::{
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 const ORIGINAL_EVENT_ID: &str = "evt_unit_dies";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn multiple_unit_events_match_with_authored_or_semantics() {
     let mut project = project_with_guard();
@@ -32,6 +33,7 @@ fn multiple_unit_events_match_with_authored_or_semantics() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_delete_returns_evidence_and_guards_final_event() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -52,6 +54,7 @@ fn event_delete_returns_evidence_and_guards_final_event() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_event_lifecycle_edits_are_transactional() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -79,6 +82,7 @@ fn invalid_event_lifecycle_edits_are_transactional() {
     assert_eq!(project, invalid_before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn append_requires_a_complete_typed_default_before_mutation() {
     let mut project = issue733_sample_project().expect("sample project");

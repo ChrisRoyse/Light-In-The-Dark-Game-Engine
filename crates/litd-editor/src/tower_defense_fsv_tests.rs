@@ -4,6 +4,7 @@ use crate::tower_defense_fsv::{
     run_issue743_tower_defense_victory,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue743_no_code_tower_defense_reaches_victory_and_loss_edge() {
     let build = build_issue743_tower_defense_project(

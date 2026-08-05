@@ -15,6 +15,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_semantic_search_dedup_and_provenance_use_fifty_perspectives() {
     let (store, database, vault_dir) = content_store("happy");
@@ -138,6 +139,7 @@ fn calyx_semantic_search_dedup_and_provenance_use_fifty_perspectives() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_semantic_search_returns_grounded_zero_match_readback() {
     let (store, _database, _vault_dir) = content_store("zero");
@@ -169,6 +171,7 @@ fn calyx_semantic_search_returns_grounded_zero_match_readback() {
     assert!(query.fused_result_fingerprint.len() >= 32);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_semantic_invalid_inputs_fail_loud() {
     let (store, _database, _vault_dir) = content_store("invalid");

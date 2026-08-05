@@ -10,6 +10,7 @@ use crate::mcp_project_tools::{
     read_multiplayer_session_state,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue805_guest_join_persists_exact_package_runtime_proof() {
     let paths = prepare_hub_fixture("issue805_join_proof");
@@ -40,6 +41,7 @@ fn issue805_guest_join_persists_exact_package_runtime_proof() {
     assert!(join.runtime_lock_verified);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue805_guest_join_rejects_corrupt_or_missing_package_without_state_change() {
     let paths = prepare_hub_fixture("issue805_join_rejections");

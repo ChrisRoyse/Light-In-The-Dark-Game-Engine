@@ -12,6 +12,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue961_universal_catalog_counts_all_ability_kinds() {
     let readback = build_ability_catalog_readback(&happy_catalog()).unwrap();
@@ -37,6 +38,7 @@ fn issue961_universal_catalog_counts_all_ability_kinds() {
     assert_eq!(readback.result_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue961_cost_target_and_effect_readbacks_are_deterministic() {
     let readback = build_ability_catalog_readback(&happy_catalog()).unwrap();
@@ -68,6 +70,7 @@ fn issue961_cost_target_and_effect_readbacks_are_deterministic() {
     assert_eq!(readback.effect_kind_counts["dispel"], 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue961_ability_catalog_fails_closed_on_invalid_edges() {
     assert_code(duplicate_ability(), "LITD-RPG-ABILITY-INVALID-CONFIG");
@@ -83,6 +86,7 @@ fn issue961_ability_catalog_fails_closed_on_invalid_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue961_ability_catalog_persists_as_authored_calyx_content() {
     let records = ability_content_records(&happy_catalog()).unwrap();

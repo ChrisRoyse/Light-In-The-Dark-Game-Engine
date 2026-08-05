@@ -4,6 +4,7 @@ use litd_engine::render::vfx::{count_effects_in_content_store, read_effect_from_
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn text_generation_writes_effect_and_aster_ledger() {
     let root = test_root("happy");
@@ -62,6 +63,7 @@ fn text_generation_writes_effect_and_aster_ledger() {
     assert!(!stored.record.budget.capped);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn text_generation_rejects_ungrounded_prompt_without_writing() {
     let root = test_root("reject");
@@ -100,6 +102,7 @@ fn text_generation_rejects_ungrounded_prompt_without_writing() {
     assert!(error.to_string().contains("taxonomy.element"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn text_generation_records_explicit_particle_cap() {
     let root = test_root("cap");

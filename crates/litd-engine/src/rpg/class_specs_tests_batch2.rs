@@ -21,6 +21,7 @@ use crate::{
     rpg_class_specs_tests_support::{assert_code, content_store},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1025_berserker_class_spec_matches_source_facts_and_persists() {
     let spec = berserker_class_spec();
@@ -61,6 +62,7 @@ fn issue1025_berserker_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &berserker_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1025_berserker_class_spec_fail_closed_edges() {
     let mut wrong_schema = berserker_class_spec();
@@ -88,6 +90,7 @@ fn issue1025_berserker_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1026_raider_class_spec_matches_source_facts_and_persists() {
     let spec = raider_class_spec();
@@ -122,6 +125,7 @@ fn issue1026_raider_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &raider_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1026_raider_class_spec_fail_closed_edges() {
     let mut wrong_schema = raider_class_spec();
@@ -141,6 +145,7 @@ fn issue1026_raider_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1027_paladin_class_spec_matches_source_facts_and_persists() {
     let spec = paladin_class_spec();
@@ -175,6 +180,7 @@ fn issue1027_paladin_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &paladin_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1027_paladin_class_spec_fail_closed_edges() {
     let mut wrong_schema = paladin_class_spec();
@@ -201,6 +207,7 @@ fn issue1027_paladin_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1028_anti_paladin_class_spec_matches_source_facts_and_persists() {
     let spec = anti_paladin_class_spec();
@@ -235,6 +242,7 @@ fn issue1028_anti_paladin_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &anti_paladin_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1028_anti_paladin_class_spec_fail_closed_edges() {
     let mut wrong_schema = anti_paladin_class_spec();

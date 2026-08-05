@@ -14,6 +14,7 @@ use crate::mcp_project_social_test_support::{
     send_friendship,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1163_moderation_safety_admin_fsv() {
     let paths = prepare_moderation_fixture("unit");
@@ -74,6 +75,7 @@ fn issue1163_moderation_safety_admin_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1163_moderation_edges_fail_closed_without_state_drift() {
     let paths = prepare_moderation_fixture("edges");

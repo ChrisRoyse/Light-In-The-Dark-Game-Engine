@@ -5,6 +5,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn create_unit_payload_edit_is_exact_and_executable() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -50,6 +51,7 @@ fn create_unit_payload_edit_is_exact_and_executable() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn create_unit_payload_rejects_invalid_references_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -107,6 +109,7 @@ fn create_unit_payload_rejects_invalid_references_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn create_unit_payload_rejects_wrong_action_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");

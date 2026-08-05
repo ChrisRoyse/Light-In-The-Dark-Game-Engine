@@ -278,6 +278,7 @@ fn error_report(error: &EngineError) -> Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1326_latest_fsv_manifest_points_at_real_report() {
     issue1326_unicode_text_shaping_manual_fsv();

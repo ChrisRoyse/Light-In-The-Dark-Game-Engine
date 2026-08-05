@@ -31,6 +31,7 @@ fn instance(id: u64, screen: ScreenRect, depth: f32) -> RenderInstance {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn pyramid_dims_pack_every_level_back_to_back() {
     let dims = HzbPyramidDims::new(64).unwrap();
@@ -44,6 +45,7 @@ fn pyramid_dims_pack_every_level_back_to_back() {
     assert_eq!(dims.total_texels(), 5461);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn pyramid_dims_reject_non_power_of_two() {
     assert!(HzbPyramidDims::new(0).is_err());
@@ -52,6 +54,7 @@ fn pyramid_dims_reject_non_power_of_two() {
     assert!(HzbPyramidDims::new(32).is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn max_reduce_pyramid_takes_the_farthest_child() {
     let dims = HzbPyramidDims::new(2).unwrap();
@@ -61,6 +64,7 @@ fn max_reduce_pyramid_takes_the_farthest_child() {
     assert_eq!(pyramid[dims.level_offset(1) as usize], 0.4);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn base_depth_seeds_nearest_of_previous_visible() {
     let dims = HzbPyramidDims::new(4).unwrap();
@@ -76,6 +80,7 @@ fn base_depth_seeds_nearest_of_previous_visible() {
     assert!(empty.iter().all(|&d| (d - 1.0).abs() < 1e-6));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn two_phase_culls_instances_behind_a_previously_visible_wall() {
     // A near wall (depth 0.30) was visible last frame; it primes the pyramid over the
@@ -107,6 +112,7 @@ fn two_phase_culls_instances_behind_a_previously_visible_wall() {
     assert_eq!(result.phase2_count, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_all_visible_when_hzb_disabled() {
     let settings = TwoPhaseSettings {
@@ -121,6 +127,7 @@ fn edge_all_visible_when_hzb_disabled() {
     assert_eq!(result.visible_count, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_empty_scene_yields_zero_draws() {
     let result = run_two_phase_cpu(TwoPhaseSettings::default(), &wide_frustum(), &[], &[]).unwrap();
@@ -129,6 +136,7 @@ fn edge_empty_scene_yields_zero_draws() {
     assert!(result.is_consistent());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn select_draw_path_is_explicit_never_silent() {
     // GPU requested + supported -> GPU.
@@ -143,6 +151,7 @@ fn select_draw_path_is_explicit_never_silent() {
     assert!(select_draw_path(DrawPathMode::GpuIndirect, false).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn prev_visible_length_mismatch_fails_loud() {
     let dims = HzbPyramidDims::new(8).unwrap();

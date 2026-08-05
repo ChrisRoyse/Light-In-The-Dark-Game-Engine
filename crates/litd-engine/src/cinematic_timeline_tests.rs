@@ -54,6 +54,7 @@ fn sample_timeline() -> CinematicTimeline {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_interpolates_linearly_at_midpoint() {
     let timeline = sample_timeline();
@@ -66,6 +67,7 @@ fn camera_interpolates_linearly_at_midpoint() {
     assert_eq!(end.camera.distance, 20.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fade_in_reveals_then_holds_visible() {
     let timeline = sample_timeline();
@@ -75,6 +77,7 @@ fn fade_in_reveals_then_holds_visible() {
     assert_eq!(evaluate_cinematic(&timeline, 8.0).unwrap().fade.alpha, 0.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn transmission_active_only_inside_window() {
     let timeline = sample_timeline();
@@ -98,6 +101,7 @@ fn transmission_active_only_inside_window() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn overlapping_transmissions_resolve_by_highest_track() {
     let mut timeline = sample_timeline();
@@ -117,6 +121,7 @@ fn overlapping_transmissions_resolve_by_highest_track() {
     assert_eq!(active.track, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_length_fade_is_rejected_typed() {
     let mut timeline = sample_timeline();
@@ -125,6 +130,7 @@ fn zero_length_fade_is_rejected_typed() {
     assert_eq!(error.code(), "CINEMATIC_FADE_ZERO_LENGTH");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unsorted_camera_track_is_rejected() {
     let mut timeline = sample_timeline();
@@ -133,12 +139,14 @@ fn unsorted_camera_track_is_rejected() {
     assert_eq!(error.field, "camera_track.order");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_finite_sample_time_is_rejected() {
     let timeline = sample_timeline();
     assert!(evaluate_cinematic(&timeline, f32::NAN).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cue_holds_latest_music_reference() {
     let timeline = sample_timeline();

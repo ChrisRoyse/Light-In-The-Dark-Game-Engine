@@ -10,6 +10,7 @@ use super::regions_thera_fixture_underdark::ARIN_GIRD_AREA_ID;
 use super::regions_thera_fixture_underdark_b::SVIRFNEBLIN_ENCLAVE_AREA_ID;
 use super::regions_thera_registry::{all_region_specs, batch_source_issues};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1649_1660_every_spec_validates_and_reads_back_cleanly() {
     let specs = all_region_specs();
@@ -87,6 +88,7 @@ fn issue1649_1660_every_spec_validates_and_reads_back_cleanly() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1649_1660_every_room_id_and_connection_id_is_globally_unique() {
     let specs = all_region_specs();

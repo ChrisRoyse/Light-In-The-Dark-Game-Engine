@@ -5,6 +5,7 @@ use crate::visual_target_acceptance::{
 
 use std::{fs, path::Path};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1147_harness_persists_visual_target_readback() {
     let readback = pollster::block_on(run_issue1147_visual_target_harness()).unwrap();
@@ -66,6 +67,7 @@ fn issue1147_harness_persists_visual_target_readback() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1441_readme_png_assets_have_png_signature() {
     const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];

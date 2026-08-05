@@ -97,6 +97,7 @@ mod tests {
     use super::resolve_log_file_path;
     use std::path::PathBuf;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn defaults_to_localappdata_never_cwd_relative() {
         let path = resolve_log_file_path(
@@ -119,6 +120,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn litd_log_file_override_wins_over_localappdata() {
         let path = resolve_log_file_path(
@@ -130,22 +132,26 @@ mod tests {
         assert_eq!(path, PathBuf::from(r"D:\explicit\my.log"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn fails_loud_when_no_override_and_no_localappdata() {
         let err = resolve_log_file_path("litd-editor", None, None).unwrap_err();
         assert!(format!("{err}").contains("LOCALAPPDATA"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_localappdata_fails_loud() {
         resolve_log_file_path("litd-editor", None, Some("   ".to_string())).unwrap_err();
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_litd_log_file_fails_loud() {
         resolve_log_file_path("litd-editor", Some(String::new()), None).unwrap_err();
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_app_name_fails_loud() {
         resolve_log_file_path("  ", None, Some(r"C:\x".to_string())).unwrap_err();

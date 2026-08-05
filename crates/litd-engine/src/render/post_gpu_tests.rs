@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1334_post_gpu_dispatches_tonemap_bloom_and_grade() {
     pollster::block_on(issue1334_fsv()).unwrap();

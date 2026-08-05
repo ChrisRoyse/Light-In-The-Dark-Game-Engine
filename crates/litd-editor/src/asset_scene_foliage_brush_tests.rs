@@ -9,6 +9,7 @@ fn test_state_path(name: &str) -> PathBuf {
         .join(format!("{name}-{}-aster", std::process::id()))
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn add_and_erase_brush_stamps_mutate_effective_config_from_disk() {
     let path = test_state_path("foliage-brush-add-erase");
@@ -45,6 +46,7 @@ fn add_and_erase_brush_stamps_mutate_effective_config_from_disk() {
     let _ = fs::remove_dir_all(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_brush_state_fails_loud() {
     let path = test_state_path("foliage-brush-invalid");

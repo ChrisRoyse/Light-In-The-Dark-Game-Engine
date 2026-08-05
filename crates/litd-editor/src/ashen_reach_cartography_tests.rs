@@ -16,6 +16,7 @@ const PANTHEON_PATH: &str = "docs/lore/ashen-reach-pantheon-factions.md";
 const PEOPLES_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends.md";
 const MAP_ADR_PATH: &str = "docs/adr/adr-944-diegetic-rpg-maps.md";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1448_cartography_canon_validates_physical_doc_and_asset() {
     let doc_bytes = read_bytes(DOC_PATH);

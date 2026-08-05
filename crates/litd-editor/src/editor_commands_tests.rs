@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_registry_has_searchable_commands_and_unique_bindings() {
     let registry = default_editor_command_registry().unwrap();
@@ -11,6 +12,7 @@ fn default_registry_has_searchable_commands_and_unique_bindings() {
     bindings.validate(&registry).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn conflicting_keybindings_fail_loud() {
     let registry = default_editor_command_registry().unwrap();
@@ -20,6 +22,7 @@ fn conflicting_keybindings_fail_loud() {
         .expect_err("Frame Selected already owns F");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dispatch_order_keeps_specific_shortcuts_before_broad_shortcuts() {
     let registry = default_editor_command_registry().unwrap();
@@ -37,6 +40,7 @@ fn dispatch_order_keeps_specific_shortcuts_before_broad_shortcuts() {
     assert!(save_one < restore_one);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_commands_and_keys_are_rejected() {
     let registry = default_editor_command_registry().unwrap();

@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue921_story_mcp_tools_author_story_and_read_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -76,6 +77,7 @@ fn issue921_story_mcp_tools_author_story_and_read_real_state() {
     assert_eq!(after["cinematic_beat_count"], 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue921_story_mcp_tools_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -174,6 +176,7 @@ fn seed_story_state(root: &Path, state_path: &Path) {
     .unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_story_tool_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the story family (non-ORT tool): a poisoned state_path

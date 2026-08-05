@@ -11,6 +11,7 @@ use crate::{EngineError, fsv_artifacts::begin_issue_run};
 const TEST_TS: u64 = 1_785_599_198;
 const DAY: i64 = 86_400;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn oracle_forecast_persists_prediction_and_reopens_source_truth() {
     let root = test_root("happy");
@@ -58,6 +59,7 @@ fn oracle_forecast_persists_prediction_and_reopens_source_truth() {
     assert_eq!(readback.ledger_rows.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn oracle_forecast_fails_closed_and_persists_insufficient_history() {
     let root = test_root("insufficient");
@@ -94,6 +96,7 @@ fn oracle_forecast_fails_closed_and_persists_insufficient_history() {
     assert_eq!(readback.ledger_rows.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn oracle_forecast_fails_closed_on_non_stationary_cadence() {
     let root = test_root("nonstationary");
@@ -129,6 +132,7 @@ fn oracle_forecast_fails_closed_on_non_stationary_cadence() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn oracle_forecast_keeps_overdue_anomaly_separate_from_prediction() {
     let root = test_root("overdue");

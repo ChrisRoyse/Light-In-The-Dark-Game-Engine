@@ -4,6 +4,7 @@ use litd_engine::EngineError;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1421_covers_all_current_calyx_tools_and_subsystems() {
     let audit = build_structured_capability_coverage_audit(
@@ -54,6 +55,7 @@ fn issue1421_covers_all_current_calyx_tools_and_subsystems() {
     validate_structured_capability_coverage_audit(&audit).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1467_single_surface_capability_without_exemption_fails_validation() {
     let mut audit = build_structured_capability_coverage_audit(
@@ -82,6 +84,7 @@ fn issue1467_single_surface_capability_without_exemption_fails_validation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1467_missing_surface_declaration_fails_validation() {
     let mut audit = build_structured_capability_coverage_audit(
@@ -105,6 +108,7 @@ fn issue1467_missing_surface_declaration_fails_validation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1421_runtime_tool_drift_fails_loud() {
     let tools = current_tools()
@@ -125,6 +129,7 @@ fn issue1421_runtime_tool_drift_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1421_missing_mapping_fails_validation() {
     let mut audit = build_structured_capability_coverage_audit(
@@ -147,6 +152,7 @@ fn issue1421_missing_mapping_fails_validation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1421_idle_subsystem_fails_validation() {
     let mut audit = build_structured_capability_coverage_audit(
@@ -169,6 +175,7 @@ fn issue1421_idle_subsystem_fails_validation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1421_store_round_trips_audit_bytes() {
     let audit = build_structured_capability_coverage_audit(

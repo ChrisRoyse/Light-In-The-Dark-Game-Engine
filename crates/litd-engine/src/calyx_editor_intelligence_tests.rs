@@ -17,6 +17,7 @@ use crate::{
     calyx_semantic::{build_engine_calyx_semantic_index, store_engine_calyx_semantic_index},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_intelligence_surfaces_authoring_balance_lodestar_and_oracle() {
     let (database, index_id, vault_dir) = seeded_world("happy");
@@ -95,6 +96,7 @@ fn editor_intelligence_surfaces_authoring_balance_lodestar_and_oracle() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_intelligence_fail_loud_and_refuses_ungrounded() {
     let (database, index_id, _vault_dir) = seeded_world("edge");

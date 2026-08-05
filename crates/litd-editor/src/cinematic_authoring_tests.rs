@@ -43,6 +43,7 @@ fn authored_timeline() -> EditorCinematicTimeline {
         })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowering_resolves_named_cameras_to_poses() {
     let document = document_with_cameras();
@@ -56,6 +57,7 @@ fn lowering_resolves_named_cameras_to_poses() {
     assert_eq!(evaluated.fade.alpha, 1.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dangling_camera_ref_fails_loud() {
     let document = document_with_cameras();
@@ -65,6 +67,7 @@ fn dangling_camera_ref_fails_loud() {
     assert!(matches!(error, EngineError::UiRenderInvalidConfig { .. }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upsert_rejects_timeline_with_missing_camera() {
     let mut document = document_with_cameras();
@@ -74,6 +77,7 @@ fn upsert_rejects_timeline_with_missing_camera() {
     assert!(document.cinematic_timelines.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upsert_stores_valid_timeline_and_document_revalidates() {
     let mut document = document_with_cameras();

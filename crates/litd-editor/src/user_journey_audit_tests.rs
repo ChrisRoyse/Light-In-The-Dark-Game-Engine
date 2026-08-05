@@ -25,6 +25,7 @@ fn observation(step: UserJourneyStep, index: usize) -> UserJourneyObservation {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ordered_walkthrough_produces_passed_summary() {
     let mut session = UserJourneyAuditSession::start("issue905", HWND, 1_000).unwrap();
@@ -39,6 +40,7 @@ fn ordered_walkthrough_produces_passed_summary() {
     assert!(summary.failures.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn skipped_step_fails_without_mutating_session() {
     let mut session = UserJourneyAuditSession::start("issue905", HWND, 1_000).unwrap();
@@ -50,6 +52,7 @@ fn skipped_step_fails_without_mutating_session() {
     assert!(session.observations.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wrong_hwnd_and_thin_evidence_fail_loud() {
     let mut session = UserJourneyAuditSession::start("issue905", HWND, 1_000).unwrap();
@@ -75,6 +78,7 @@ fn wrong_hwnd_and_thin_evidence_fail_loud() {
     assert!(session.observations.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dead_end_or_weak_quality_produces_failed_summary() {
     let mut session = UserJourneyAuditSession::start("issue905", HWND, 1_000).unwrap();
@@ -90,6 +94,7 @@ fn dead_end_or_weak_quality_produces_failed_summary() {
     assert_eq!(summary.next_step, Some(UserJourneyStep::ChooseTemplate));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn deserialized_structural_drift_cannot_produce_a_verdict() {
     let mut session = UserJourneyAuditSession::start("issue905", HWND, 1_000).unwrap();

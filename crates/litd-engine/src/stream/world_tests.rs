@@ -134,6 +134,7 @@ fn issue1328_world_chunk_streaming_source_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1328_latest_fsv_manifest_points_at_real_report() {
     issue1328_world_chunk_streaming_source_truth_fsv();

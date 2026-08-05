@@ -20,6 +20,7 @@ use super::*;
 const REAL_STATIC_MODEL: &str =
     "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn script_export_writes_reopens_and_parses_known_project() {
     let document = fixture_document("rev-script-export");
@@ -53,6 +54,7 @@ fn script_export_writes_reopens_and_parses_known_project() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shadow_bake_and_save_map_are_reproducible_and_readable() {
     let document = fixture_document("rev-shadow-save");
@@ -111,6 +113,7 @@ fn shadow_bake_and_save_map_are_reproducible_and_readable() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn stale_shadow_bake_fails_when_terrain_changes() {
     let document = fixture_document("rev-stale-shadow");
@@ -131,6 +134,7 @@ fn stale_shadow_bake_fails_when_terrain_changes() {
     println!("stale_shadow before={before} after={after} error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_project_exports_and_bakes_empty_state() {
     let document = EditorDocument::new("calyx://world/empty-map-build", "rev-empty").unwrap();
@@ -159,6 +163,7 @@ fn empty_project_exports_and_bakes_empty_state() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_output_extension_fails_before_creating_artifact() {
     let document = fixture_document("rev-invalid-extension");

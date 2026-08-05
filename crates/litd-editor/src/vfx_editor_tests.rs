@@ -3,6 +3,7 @@ use litd_engine::render::vfx::{
     VFX_EFFECT_SCHEMA_VERSION, VfxEffectDescriptor, read_effect_from_content_store,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1464_invalid_effect_is_reported_loud_not_as_zero_counts() {
     let (_fsv_run, root) =
@@ -38,6 +39,7 @@ fn issue1464_invalid_effect_is_reported_loud_not_as_zero_counts() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vfx_editor_saves_and_renders_real_preview_artifacts() {
     let (_fsv_run, root) = crate::fsv_support::artifact_dir("issue748_vfx_editor", "unit").unwrap();
@@ -85,6 +87,7 @@ fn vfx_editor_saves_and_renders_real_preview_artifacts() {
     assert!(after.last_error.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vfx_editor_edge_cases_mutate_or_reject_real_state() {
     let (_fsv_run, root) =

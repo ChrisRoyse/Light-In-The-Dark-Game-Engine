@@ -6,6 +6,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn time_event_payloads_edit_canonically_and_noop_exact_values() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -40,6 +41,7 @@ fn time_event_payloads_edit_canonically_and_noop_exact_values() {
     assert_eq!(project.graphs[0].events[0].args["period_seconds"], "2.25");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn time_event_payloads_reject_invalid_values_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -71,6 +73,7 @@ fn time_event_payloads_reject_invalid_values_without_mutation() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn integer_comparison_payload_changes_evaluated_result() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -93,6 +96,7 @@ fn integer_comparison_payload_changes_evaluated_result() {
     assert!(!report.fired);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn integer_comparison_rejects_wrong_condition_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");

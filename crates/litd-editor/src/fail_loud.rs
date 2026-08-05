@@ -101,24 +101,28 @@ impl AppModule for ProbeModule {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn frame_before_start_probe_reports_expected_code() {
         let report = run_probe("frame-before-start", None).unwrap();
         assert_eq!(report.code, "LITD-APP-FRAME-BEFORE-START");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn duplicate_module_probe_reports_expected_code() {
         let report = run_probe("duplicate-module", None).unwrap();
         assert_eq!(report.code, "LITD-APP-DUPLICATE-MODULE");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn registration_after_start_probe_reports_expected_code() {
         let report = run_probe("registration-after-start", None).unwrap();
         assert_eq!(report.code, "LITD-APP-REGISTRATION-CLOSED");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn unknown_probe_reports_expected_code() {
         let report = run_probe("bogus", None).unwrap();

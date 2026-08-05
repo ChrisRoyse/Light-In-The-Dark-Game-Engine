@@ -9,6 +9,7 @@ use litd_engine::math::{Transform, Vec3};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1180_instant_play_source_of_truth_fsv() {
     let document = fixture_document(64);
@@ -50,6 +51,7 @@ fn issue1180_instant_play_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1180_edges_large_invalid_and_repeated_stability() {
     let root = test_root("edges");

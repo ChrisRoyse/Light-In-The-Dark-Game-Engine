@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 
 use super::{LocalizedStringTable, TextDirection, measure_text_layout};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1327_localized_shaped_text_reaches_ui_bmp_manual_fsv() {
     let run = begin_issue_run("issue1327_shaped_ui_localization").unwrap();
@@ -223,6 +224,7 @@ fn issue1327_localized_shaped_text_reaches_ui_bmp_manual_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1327_latest_fsv_manifest_points_at_real_report() {
     let root = issue_root("issue1327_shaped_ui_localization");

@@ -6,6 +6,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scalar_variable_defaults_and_ids_are_deterministic() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -58,6 +59,7 @@ fn scalar_variable_defaults_and_ids_are_deterministic() {
     assert_eq!(boolean_two.name, "variable_bool_2");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn referenced_variable_rename_rewrites_graph_integrity() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -97,6 +99,7 @@ fn referenced_variable_rename_rewrites_graph_integrity() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn referenced_delete_and_type_change_fail_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -126,6 +129,7 @@ fn referenced_delete_and_type_change_fail_without_mutation() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unreferenced_update_delete_and_invalid_inputs_are_transactional() {
     let mut project = issue733_sample_project().expect("sample project");

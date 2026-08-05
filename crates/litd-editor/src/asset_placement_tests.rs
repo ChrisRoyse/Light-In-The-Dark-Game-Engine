@@ -21,6 +21,7 @@ fn model_assets(count: usize) -> Vec<ContentBrowserAssetRef> {
         .collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_asset_drop_places_real_model_with_snapped_transform() {
     let mut record =
@@ -56,6 +57,7 @@ fn content_browser_asset_drop_places_real_model_with_snapped_transform() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_surface_rejects_without_mutating_document() {
     let mut record =
@@ -78,6 +80,7 @@ fn invalid_surface_rejects_without_mutating_document() {
     assert_eq!(record.document.objects.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn outside_bounds_are_clamped_and_multi_asset_drop_keeps_each_asset() {
     let mut record =

@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1010_goblin_race_spec_matches_source_facts_and_canon() {
     let spec = goblin_race_spec();
@@ -49,6 +50,7 @@ fn issue1010_goblin_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1010_goblin_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -82,6 +84,7 @@ fn issue1010_goblin_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, GOBLIN_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1010_goblin_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = goblin_race_spec();
@@ -121,6 +124,7 @@ fn issue1010_goblin_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1010_goblin_race_spec_fail_closed_edges() {
     let mut wrong_schema = goblin_race_spec();
@@ -151,6 +155,7 @@ fn issue1010_goblin_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1011_minotaur_race_spec_matches_source_facts_and_canon() {
     let spec = minotaur_race_spec();
@@ -189,6 +194,7 @@ fn issue1011_minotaur_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1011_minotaur_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -222,6 +228,7 @@ fn issue1011_minotaur_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, MINOTAUR_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1011_minotaur_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = minotaur_race_spec();
@@ -261,6 +268,7 @@ fn issue1011_minotaur_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1011_minotaur_race_spec_fail_closed_edges() {
     let mut wrong_schema = minotaur_race_spec();
@@ -291,6 +299,7 @@ fn issue1011_minotaur_race_spec_fail_closed_edges() {
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1012_storm_giant_race_spec_matches_source_facts_and_canon() {
     let spec = storm_giant_race_spec();
@@ -332,6 +341,7 @@ fn issue1012_storm_giant_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1012_storm_giant_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -365,6 +375,7 @@ fn issue1012_storm_giant_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, STORM_GIANT_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1012_storm_giant_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = storm_giant_race_spec();
@@ -404,6 +415,7 @@ fn issue1012_storm_giant_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1012_storm_giant_race_spec_fail_closed_edges() {
     let mut wrong_schema = storm_giant_race_spec();

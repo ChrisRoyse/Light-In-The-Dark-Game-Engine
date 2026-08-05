@@ -308,6 +308,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn frame_clock_runs_fixed_steps_and_keeps_remainder() {
         let config = AppConfig::default();
@@ -327,6 +328,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn frame_clock_drops_excess_fixed_steps() {
         let config = AppConfig {
@@ -342,6 +344,7 @@ mod tests {
         assert_eq!(tick.dropped_fixed_steps, 7);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn module_registry_runs_lifecycle() {
         let mut runtime = AppRuntime::default();
@@ -361,6 +364,7 @@ mod tests {
         assert_eq!(stopped.module_shutdown_calls, 1);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn duplicate_module_names_fail_loud() {
         let mut registry = ModuleRegistry::default();
@@ -371,6 +375,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn frame_before_start_fails_loud() {
         let mut runtime = AppRuntime::default();

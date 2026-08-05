@@ -28,6 +28,7 @@ fn world_4x4() -> EditorDocument {
     create_editor_world_record(spec).unwrap().document
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn height_field_lowering_is_deterministic_and_reflects_cliffs() {
     let mut document = world_4x4();
@@ -67,6 +68,7 @@ fn height_field_lowering_is_deterministic_and_reflects_cliffs() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cliffed_terrain_refines_to_more_tiles_than_flat() {
     let flat = world_4x4();
@@ -98,6 +100,7 @@ fn cliffed_terrain_refines_to_more_tiles_than_flat() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tile_splat_palette_reconstructs_authored_tiles() {
     let mut document = world_4x4();
@@ -127,6 +130,7 @@ fn tile_splat_palette_reconstructs_authored_tiles() {
     assert_eq!(splat.fingerprint, again.fingerprint);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn nav_lowering_bakes_and_astar_routes_around_a_blocker() {
     let mut document = world_4x4();
@@ -175,6 +179,7 @@ fn nav_lowering_bakes_and_astar_routes_around_a_blocker() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn doodad_placement_becomes_a_nav_blocker() {
     let mut document = world_4x4();
@@ -209,6 +214,7 @@ fn doodad_placement_becomes_a_nav_blocker() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_dense_grid_fails_loud() {
     let mut document = world_4x4();

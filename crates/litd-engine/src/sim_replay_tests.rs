@@ -10,6 +10,7 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn snapshot_ron_roundtrip_restores_identical_hash() {
     let mut sim = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 55).unwrap();
@@ -25,6 +26,7 @@ fn snapshot_ron_roundtrip_restores_identical_hash() {
     assert!(text.contains("state_hash"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn replay_record_reproduces_final_hash() {
     let config = SimConfig::new(64).unwrap();
@@ -68,6 +70,7 @@ fn replay_record_reproduces_final_hash() {
     assert_eq!(outcome.orders_applied, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn replay_hash_mismatch_fails_loud() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 7).unwrap();
@@ -95,6 +98,7 @@ fn replay_hash_mismatch_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_schema_and_replay_capacity_fail_loud() {
     let snapshot = SimSnapshot {

@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1049_lore_entries_author_world_bible_and_read_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -45,6 +46,7 @@ fn issue1049_lore_entries_author_world_bible_and_read_real_state() {
     assert_eq!(ledger.ledger.records[0].lore_entry_link_count, 9);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1049_lore_entries_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

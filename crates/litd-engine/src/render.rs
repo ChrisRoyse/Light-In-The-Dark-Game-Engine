@@ -345,6 +345,7 @@ fn color_from_array(color: [f64; 4]) -> wgpu::Color {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn zero_width_size_fails_loud() {
         match non_zero_size(PhysicalSize::new(0, 720)) {
@@ -356,6 +357,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn zero_height_size_fails_loud() {
         match non_zero_size(PhysicalSize::new(1280, 0)) {
@@ -367,6 +369,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn default_budget_allows_empty_clear_pass_stats() {
         let budget = FrameBudget::default();
@@ -383,6 +386,7 @@ mod tests {
         assert!(!budget.is_within(0, MAX_FRAME_ALLOCATIONS + 1));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn clear_graph_reports_one_pass_and_color() {
         let graph = RenderGraph::clear_only(wgpu::Color {

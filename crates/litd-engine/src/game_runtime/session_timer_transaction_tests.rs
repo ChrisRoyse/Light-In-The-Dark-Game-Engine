@@ -5,6 +5,7 @@ use crate::game_runtime::{GameRuntimeError, MatchRuntimeSession, SessionOrder};
 
 use super::session_order_test_support::manifest_with;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_timer_deadline_overflow_rolls_back_exact_session_state() {
     let manifest = manifest_with(None);

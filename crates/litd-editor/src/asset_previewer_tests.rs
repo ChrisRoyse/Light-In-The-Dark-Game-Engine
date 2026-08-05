@@ -7,6 +7,7 @@ use crate::asset_scene::DEFAULT_EDITOR_WORLD_GLTF;
 const ANIMATED_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn loads_real_animated_gltf_preview_on_viewport_render_path() {
     let record = real_record(ANIMATED_GLTF);
@@ -73,6 +74,7 @@ fn loads_real_animated_gltf_preview_on_viewport_render_path() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn static_gltf_preview_has_no_animation_and_keeps_viewport_path() {
     let record = real_record(DEFAULT_EDITOR_WORLD_GLTF);
@@ -105,6 +107,7 @@ fn static_gltf_preview_has_no_animation_and_keeps_viewport_path() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_preview_asset_fails_before_product_load() {
     let mut record = real_record(ANIMATED_GLTF);
@@ -119,6 +122,7 @@ fn missing_preview_asset_fails_before_product_load() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_mesh_record_fails_loud_for_model_previewer() {
     let record = real_record(REAL_AUDIO);
@@ -131,6 +135,7 @@ fn non_mesh_record_fails_loud_for_model_previewer() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_animation_name_fails_without_changing_source_record() {
     let record = real_record(ANIMATED_GLTF);
@@ -149,6 +154,7 @@ fn unknown_animation_name_fails_without_changing_source_record() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn animation_clip_selection_fails_until_pose_application_exists() {
     let record = real_record(ANIMATED_GLTF);

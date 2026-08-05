@@ -9,6 +9,7 @@ use litd_engine::math::{Transform, Vec3};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1187_quick_share_source_of_truth_fsv() {
     let document = fixture_document();
@@ -92,6 +93,7 @@ fn issue1187_quick_share_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1187_edges_fail_closed() {
     let document = fixture_document();

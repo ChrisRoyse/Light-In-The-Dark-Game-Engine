@@ -47,11 +47,13 @@ pub fn request_minimum_inner_size(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn minimum_size_scales_with_dpi() {
         assert_eq!(minimum_physical_size(1.5), PhysicalSize::new(1440, 810));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn undersized_surface_requests_corrected_size() {
         assert_eq!(

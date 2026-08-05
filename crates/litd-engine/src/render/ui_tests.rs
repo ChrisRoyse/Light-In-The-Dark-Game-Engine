@@ -1,6 +1,7 @@
 use super::*;
 use crate::render::font::{FontAtlasBuildRequest, reference_windows_font_path};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn text_layout_emits_one_quad_per_visible_character() {
     let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(
@@ -25,6 +26,7 @@ fn text_layout_emits_one_quad_per_visible_character() {
     assert_eq!(quads[0].codepoint, 'G' as u32);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_projects_world_center_to_rect_center() {
     let config = MinimapConfig {
@@ -50,6 +52,7 @@ fn minimap_projects_world_center_to_rect_center() {
     assert!(plan.viewport_rect_px.is_some());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn runtime_rpg_no_map_access_suppresses_minimap_pass() {
     let world = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(16.0)).unwrap();
@@ -100,6 +103,7 @@ fn runtime_rpg_no_map_access_suppresses_minimap_pass() {
     assert!(plan.minimap.viewport_rect_px.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn acquired_rpg_map_rejects_player_position_marker() {
     let world = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(16.0)).unwrap();
@@ -129,6 +133,7 @@ fn acquired_rpg_map_rejects_player_position_marker() {
     assert!(error.to_string().contains("marker kind/source"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_layout_uses_readme_play_hud_shape() {
     let layout = reference_hud_layout(
@@ -150,6 +155,7 @@ fn reference_layout_uses_readme_play_hud_shape() {
     assert!(layout.reference_image_list().contains("GP03-combat.png"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_reveal_marks_cells_visible_and_preserves_explored() {
     let bounds = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(16.0)).unwrap();
@@ -167,6 +173,7 @@ fn fog_reveal_marks_cells_visible_and_preserves_explored() {
     assert!(summary.hidden < 16);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_viewport_fails_loud() {
     match (UiRenderSettings {
@@ -180,6 +187,7 @@ fn invalid_viewport_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1462_layout_uses_real_advances_not_fixed_width() {
     let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(
@@ -233,6 +241,7 @@ fn issue1462_layout_uses_real_advances_not_fixed_width() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1462_glyph_uv_is_off_hot_path_but_layout_fails_loud() {
     let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(

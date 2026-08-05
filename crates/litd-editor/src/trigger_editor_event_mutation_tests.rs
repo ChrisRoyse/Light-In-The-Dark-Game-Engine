@@ -5,6 +5,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_palette_replaces_event_and_restores_unit_dies_defaults() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -50,6 +51,7 @@ fn event_palette_replaces_event_and_restores_unit_dies_defaults() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn region_event_palette_authors_stable_project_references() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -79,6 +81,7 @@ fn region_event_palette_authors_stable_project_references() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unsupported_or_unknown_event_input_does_not_mutate() {
     let project = issue733_sample_project().expect("sample project");
@@ -102,6 +105,7 @@ fn unsupported_or_unknown_event_input_does_not_mutate() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_dies_without_default_unit_fails_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");

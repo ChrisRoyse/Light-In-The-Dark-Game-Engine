@@ -278,6 +278,7 @@ mod tests {
 
     const TEST_WARM_LIMIT: usize = 24;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn preload_first_loads_bounded_real_asset_thumbnails() {
         let thumbnails = first_unique_real_thumbnails(TEST_WARM_LIMIT);

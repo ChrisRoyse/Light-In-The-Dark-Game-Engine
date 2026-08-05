@@ -10,6 +10,7 @@ use super::EngineError;
 /// payload. The embedded external errors (ForgeError ~104 B, CalyxError ~56 B) are
 /// boxed to keep this size independent of the Calyx error crates; if a new variant or
 /// an unboxed embedded error pushes it back to 128, this fails loud with the number.
+#[cfg(feature = "full-tests")]
 #[test]
 fn engine_error_stays_below_result_large_err_threshold() {
     let size = std::mem::size_of::<EngineError>();

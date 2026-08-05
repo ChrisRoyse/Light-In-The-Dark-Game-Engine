@@ -9,6 +9,7 @@ use super::*;
 const TUESDAY_2024_01_02_14H_UTC: i64 = 1_704_204_000;
 const HOUR: i64 = 3_600;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scores_recency_periodic_and_position_lenses() {
     let items = fixture_items();
@@ -47,6 +48,7 @@ fn scores_recency_periodic_and_position_lenses() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_cases_cover_aperiodic_boundary_recency_and_zero_primary() {
     let happy = score_temporal_content(
@@ -110,6 +112,7 @@ fn edge_cases_cover_aperiodic_boundary_recency_and_zero_primary() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_sequence_total_fails_closed() {
     let mut items = fixture_items();
@@ -124,6 +127,7 @@ fn invalid_sequence_total_fails_closed() {
     println!("issue1204 invalid_sequence_total error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ledger_persists_to_aster_and_reads_back() {
     let happy = score_temporal_content(

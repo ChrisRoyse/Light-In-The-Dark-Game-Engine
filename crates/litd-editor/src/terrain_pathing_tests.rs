@@ -4,6 +4,7 @@ use crate::world_creation::{EditorWorldCreationSpec, create_editor_world_record}
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blocked_paint_prevents_ground_path_through_corridor() {
     let mut record = test_world("blocked-corridor");
@@ -40,6 +41,7 @@ fn blocked_paint_prevents_ground_path_through_corridor() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn erase_restores_default_walkable_pathing() {
     let mut record = test_world("erase");
@@ -94,6 +96,7 @@ fn erase_restores_default_walkable_pathing() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn global_tile_pathing_change_applies_to_every_matching_cell() {
     let mut record = test_world("global");
@@ -130,6 +133,7 @@ fn global_tile_pathing_change_applies_to_every_matching_cell() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn bridge_override_over_blocked_water_is_walkable() {
     let mut record = test_world("bridge");
@@ -172,6 +176,7 @@ fn bridge_override_over_blocked_water_is_walkable() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_pathing_inputs_fail_without_mutating_document() {
     let mut record = test_world("invalid");

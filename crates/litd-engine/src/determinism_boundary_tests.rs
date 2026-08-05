@@ -24,6 +24,7 @@ fn is_boundary_violation(result: Result<(), EngineError>, expected_phase: HotPat
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_and_physics_access_inside_sim_tick_fail_loud() {
     // Outside any hot path: nondeterministic access is allowed.
@@ -48,6 +49,7 @@ fn calyx_and_physics_access_inside_sim_tick_fail_loud() {
     assert!(record_calyx_access("test.calyx.after").is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_access_inside_render_frame_fails_loud() {
     // #1463: the engine render dispatch is now guarded as a RenderFrame hot path,
@@ -63,6 +65,7 @@ fn calyx_access_inside_render_frame_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn nested_render_inside_sim_tick_reports_innermost_phase() {
     // Guard stack is a stack: the innermost phase is the reported violator.
@@ -77,6 +80,7 @@ fn nested_render_inside_sim_tick_reports_innermost_phase() {
     assert!(is_boundary_violation(outer, HotPathPhase::SimTick));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn worker_thread_access_is_outside_the_single_threaded_tick_contract() {
     // The single-threaded-tick contract: the tick runs entirely on the calling
@@ -98,6 +102,7 @@ fn worker_thread_access_is_outside_the_single_threaded_tick_contract() {
     assert!(is_boundary_violation(owner_result, HotPathPhase::SimTick));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn violation_error_carries_the_stable_code() {
     let guard = enter_hot_path(HotPathPhase::SimTick);

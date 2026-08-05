@@ -25,6 +25,7 @@ fn box_args(dir: &std::path::Path) -> serde_json::Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn generate_mesh_tool_stores_and_reads_back_a_box() {
     let dir = temp_dir("box");
@@ -49,6 +50,7 @@ fn generate_mesh_tool_stores_and_reads_back_a_box() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn generate_mesh_tool_is_deterministic() {
     let dir_a = temp_dir("det_a");
@@ -61,6 +63,7 @@ fn generate_mesh_tool_is_deterministic() {
     let _ = std::fs::remove_dir_all(&dir_b);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn generate_mesh_tool_appends_ledger_across_calls() {
     let dir = temp_dir("ledger");
@@ -84,6 +87,7 @@ fn generate_mesh_tool_appends_ledger_across_calls() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn generate_mesh_tool_rejects_zero_size_loudly() {
     let dir = temp_dir("bad");
@@ -96,12 +100,14 @@ fn generate_mesh_tool_rejects_zero_size_loudly() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_tool_is_rejected() {
     let error = call_mcp_procgen_tool("litd.engine.render.bogus", json!({})).unwrap_err();
     assert!(error.to_string().contains("not a registered"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ledger_row_is_a_calyx_aster_vault_not_a_json_side_store() {
     // Independent readback: after the tool runs, the ledger digest it reported
@@ -128,6 +134,7 @@ fn ledger_row_is_a_calyx_aster_vault_not_a_json_side_store() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ledger_physical_wal_bytes_match_the_tool_reported_digest() {
     // Deepest source-of-truth proof: replay the ledger straight out of the
@@ -146,6 +153,7 @@ fn ledger_physical_wal_bytes_match_the_tool_reported_digest() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reading_a_missing_ledger_wal_fails_loud() {
     // Edge: no tool call has run, so the vault holds no procgen ledger row.
@@ -161,6 +169,7 @@ fn reading_a_missing_ledger_wal_fails_loud() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reading_a_missing_ledger_row_fails_loud() {
     // Edge: no tool call has run, so the vault holds no procgen ledger row.

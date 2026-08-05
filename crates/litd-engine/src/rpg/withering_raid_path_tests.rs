@@ -16,6 +16,7 @@ use crate::{
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1064_defaults_unlock_withering_through_elite_secret_raid() {
     let mortality = ashen_reach_mortality_policy();
@@ -44,6 +45,7 @@ fn issue1064_defaults_unlock_withering_through_elite_secret_raid() {
     assert_eq!(result.discovery_ref_count, 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1064_issue1455_persists_raid_path_as_authored_calyx_content() {
     let undeath = ashen_reach_undeath_policy();
@@ -126,6 +128,7 @@ fn issue1064_issue1455_persists_raid_path_as_authored_calyx_content() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1064_rejects_map_ui_shortcuts_and_bypasses() {
     let (undeath, attrition, zones, bosses, path) = deps();
@@ -159,6 +162,7 @@ fn issue1064_rejects_map_ui_shortcuts_and_bypasses() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1064_rejects_weak_raid_and_secret_drift() {
     let (undeath, attrition, zones, bosses, path) = deps();
@@ -192,6 +196,7 @@ fn issue1064_rejects_weak_raid_and_secret_drift() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1064_rejects_wrong_zone_guard_or_phase_order() {
     let (undeath, attrition, zones, bosses, path) = deps();

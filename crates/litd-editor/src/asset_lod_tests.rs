@@ -12,6 +12,7 @@ use crate::{
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const DUNGEON_TEXTURE: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn real_gltf_generates_lod_index_products_and_manifest_readback() {
     let product = product_from_vault_record(&real_record(MOUNTAINSIDE_GLTF)).unwrap();
@@ -48,6 +49,7 @@ fn real_gltf_generates_lod_index_products_and_manifest_readback() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn texture_product_is_rejected_without_writing_lod_files() {
     let product = product_from_vault_record(&real_record(DUNGEON_TEXTURE)).unwrap();
@@ -67,6 +69,7 @@ fn texture_product_is_rejected_without_writing_lod_files() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_ratio_settings_fail_before_writing() {
     let product = product_from_vault_record(&real_record(MOUNTAINSIDE_GLTF)).unwrap();
@@ -89,6 +92,7 @@ fn invalid_ratio_settings_fail_before_writing() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corrupted_index_buffer_fails_manifest_validation() {
     let product = product_from_vault_record(&real_record(MOUNTAINSIDE_GLTF)).unwrap();

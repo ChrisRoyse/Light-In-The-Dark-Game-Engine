@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_panel_lowers_to_a_valid_material() {
     let panel = MaterialInspectorPanel::default();
@@ -9,6 +10,7 @@ fn default_panel_lowers_to_a_valid_material() {
     assert!(request.maps.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn to_request_keeps_only_filled_maps_and_trims() {
     let mut panel = MaterialInspectorPanel {
@@ -25,6 +27,7 @@ fn to_request_keeps_only_filled_maps_and_trims() {
     assert_eq!(request.maps[1].slot, MaterialMapSlot::Normal);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editing_a_factor_changes_the_lowered_fingerprint() {
     let baseline = MaterialInspectorPanel::default()

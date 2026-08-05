@@ -33,6 +33,7 @@ fn cancel_graph(instance_id: u32) -> LoweredTriggerGraph {
     .expect("lower cancel graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_trigger_cancel_refunds_and_preserves_monotonic_instance_ids() {
     let mut manifest = production_manifest_without_triggers(1_000, 1_000);
@@ -75,6 +76,7 @@ fn issue804_trigger_cancel_refunds_and_preserves_monotonic_instance_ids() {
     assert_eq!(run(), run(), "cancel lifecycle must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_and_completed_cancel_rejections_retain_state() {
     let manifest = production_manifest_without_triggers(1_000, 1_000);
@@ -116,6 +118,7 @@ fn issue804_missing_and_completed_cancel_rejections_retain_state() {
     assert_eq!(session.order_log().len(), log_len);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_refund_overflow_rejection_is_atomic() {
     let manifest = production_manifest_without_triggers(1_000, u64::MAX);

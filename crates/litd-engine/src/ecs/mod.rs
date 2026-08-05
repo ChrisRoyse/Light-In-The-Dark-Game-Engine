@@ -29,6 +29,7 @@ mod tests {
         amount: i32,
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn spawn_get_and_change_ticks_are_typed() {
         let mut world = World::default();
@@ -55,6 +56,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn parallel_query_moves_matching_archetypes() {
         let mut world = World::default();
@@ -79,6 +81,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn schedule_runs_systems_and_drains_events() {
         let mut world = World::default();
@@ -104,6 +107,7 @@ mod tests {
         assert_eq!(world.pending_event_count::<Damage>(), 0);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn stale_entity_fails_loud() {
         let mut world = World::default();

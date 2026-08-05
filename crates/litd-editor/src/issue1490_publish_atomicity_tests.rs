@@ -37,6 +37,7 @@ const PNG_1X1_RGBA: &[u8] = &[
     253, 167, 197, 129, 218, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ];
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1490_publish_commits_catalog_last_cross_store_atomicity_fsv() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

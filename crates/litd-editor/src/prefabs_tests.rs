@@ -3,6 +3,7 @@ use super::*;
 use crate::history::{EditorDocument, EditorObject, stable_fingerprint};
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn prefab_instances_propagate_source_edits_and_keep_overrides() {
     let mut document = fixture_document();
@@ -75,6 +76,7 @@ fn prefab_instances_propagate_source_edits_and_keep_overrides() {
     document.validate().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn nested_prefab_keeps_its_own_source_link_and_parentage() {
     let mut document = fixture_document();
@@ -104,6 +106,7 @@ fn nested_prefab_keeps_its_own_source_link_and_parentage() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_source_stale_new_instance_and_instance_bound_fail_atomically() {
     let mut document = fixture_document();

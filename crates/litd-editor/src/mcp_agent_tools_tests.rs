@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue860_author_agent_no_code_tool_wires_prompt_model_object_visual_and_ward() {
     let (_fsv_run, root) =
@@ -60,6 +61,7 @@ fn issue860_author_agent_no_code_tool_wires_prompt_model_object_visual_and_ward(
     assert_eq!(after["ledger_exists"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue860_author_agent_edges_fail_closed_without_state_mutation() {
     let (_fsv_run, root) =
@@ -108,6 +110,7 @@ fn issue860_author_agent_edges_fail_closed_without_state_mutation() {
     assert!(duplicate.to_string().contains("already authored"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue924_agent_mcp_tools_bind_prompt_ward_and_read_real_state() {
     let (_fsv_run, root) =
@@ -174,6 +177,7 @@ fn issue924_agent_mcp_tools_bind_prompt_ward_and_read_real_state() {
     assert_eq!(after["ward_envelope_count"], 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue924_agent_mcp_tools_edges_fail_closed_without_writing() {
     let (_fsv_run, root) =

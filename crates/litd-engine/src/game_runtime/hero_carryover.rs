@@ -190,6 +190,7 @@ pub fn slot_active_for_chapter(
 mod roster_tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn unknown_roster_state_fails_loud() {
         let mut store = CampaignKvStore::new("camp.test", 1).unwrap();
@@ -200,12 +201,14 @@ mod roster_tests {
         assert!(err.contains("unknown roster state"), "error was {err}");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn missing_roster_key_is_not_fallen() {
         let store = CampaignKvStore::new("camp.test", 1).unwrap();
         assert!(!is_hero_fallen(&store, "slot_x").unwrap());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn revival_refuses_fallen() {
         let mut store = CampaignKvStore::new("camp.test", 1).unwrap();

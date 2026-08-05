@@ -274,6 +274,7 @@ fn invalid<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> 
 mod issue1514_tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn validate_sha256_rejects_uppercase_accepts_canonical_lowercase() {
         // A real canonical digest (lowercase, as sha256_hex always emits).

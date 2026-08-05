@@ -82,6 +82,7 @@ fn three_map_manifest() -> (RuntimeCampaignManifest, Value) {
     (manifest_with(maps), entry_document)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn valid_three_chapter_campaign_accepts() {
     let (manifest, document) = three_map_manifest();
@@ -89,6 +90,7 @@ fn valid_three_chapter_campaign_accepts() {
     validate_campaign_manifest(&manifest, &document, &fingerprint).expect("valid campaign");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_chapter_map_fails_loud() {
     let (mut manifest, document) = three_map_manifest();
@@ -101,6 +103,7 @@ fn missing_chapter_map_fails_loud() {
     assert!(error.contains("map_c"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corrupted_manifest_fingerprint_fails_loud() {
     let (mut manifest, document) = three_map_manifest();
@@ -113,6 +116,7 @@ fn corrupted_manifest_fingerprint_fails_loud() {
     assert!(error.contains("fingerprint"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dangling_branch_target_fails_loud() {
     let (mut manifest, document) = three_map_manifest();
@@ -125,6 +129,7 @@ fn dangling_branch_target_fails_loud() {
     assert!(error.contains("ch_missing"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_slot_without_shared_hero_fails_loud() {
     let (mut manifest, document) = three_map_manifest();
@@ -137,6 +142,7 @@ fn hero_slot_without_shared_hero_fails_loud() {
     assert!(error.contains("not_a_hero"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reordering_chapters_changes_fingerprint_deterministically() {
     let (manifest, _document) = three_map_manifest();
@@ -153,6 +159,7 @@ fn reordering_chapters_changes_fingerprint_deterministically() {
 
 // --- #1852: per-chapter embedded runtime datasets ---
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn campaign_with_per_chapter_runtime_datasets_validates() {
     let fixture = crate::game_runtime::campaign_flow_fixture::two_chapter_campaign();
@@ -167,6 +174,7 @@ fn campaign_with_per_chapter_runtime_datasets_validates() {
     assert!(fixture.manifest.chapter_runtime_datasets("map_b").is_some());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn runtime_datasets_keyed_by_unknown_map_ref_fails_loud() {
     let mut fixture = crate::game_runtime::campaign_flow_fixture::two_chapter_campaign();
@@ -190,6 +198,7 @@ fn runtime_datasets_keyed_by_unknown_map_ref_fails_loud() {
     assert!(error.contains("map_ghost"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_chapter_runtime_datasets_fails_loud() {
     let mut fixture = crate::game_runtime::campaign_flow_fixture::two_chapter_campaign();

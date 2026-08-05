@@ -9,6 +9,7 @@ use litd_engine::math::{FixedVec3, Transform, Vec3};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1181_live_hot_reload_source_of_truth_fsv() {
     let document = fixture_document();
@@ -60,6 +61,7 @@ fn issue1181_live_hot_reload_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1181_edges_defer_structural_and_keep_rapid_reloads_stable() {
     let document = fixture_document();

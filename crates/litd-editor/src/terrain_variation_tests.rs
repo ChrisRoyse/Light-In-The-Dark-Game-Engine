@@ -7,6 +7,7 @@ use super::{
     tile_variation_summary, validate_random_groups, validate_tile_variations,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reset_texture_variations_is_seeded_and_reproducible() {
     let mut tiles = fixture_tiles();
@@ -46,6 +47,7 @@ fn reset_texture_variations_is_seeded_and_reproducible() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn random_groups_select_weighted_members_and_single_member_groups_are_fixed() {
     let group = fixture_group();
@@ -78,6 +80,7 @@ fn random_groups_select_weighted_members_and_single_member_groups_are_fixed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn auto_cycle_preview_changes_preview_without_mutating_saved_group() {
     let group = fixture_group();
@@ -106,6 +109,7 @@ fn auto_cycle_preview_changes_preview_without_mutating_saved_group() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_variation_and_group_state_fails_before_mutation() {
     let mut duplicate_tiles = fixture_tiles();
@@ -140,6 +144,7 @@ fn invalid_variation_and_group_state_fails_before_mutation() {
     println!("invalid_tiles_error={tile_error} invalid_group_error={group_error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_variation_reset_has_explicit_empty_state() {
     let mut tiles = BTreeMap::new();

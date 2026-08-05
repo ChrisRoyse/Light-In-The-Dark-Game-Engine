@@ -7,6 +7,7 @@ use super::{
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 const ORIGINAL_CONDITION_ID: &str = "cond_reinforcements_enabled";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_move_changes_reported_authored_evaluation_order() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -43,6 +44,7 @@ fn condition_move_changes_reported_authored_evaluation_order() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_move_boundary_is_an_exact_noop() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -61,6 +63,7 @@ fn condition_move_boundary_is_an_exact_noop() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_condition_moves_fail_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -93,6 +96,7 @@ fn invalid_condition_moves_fail_without_mutation() {
     assert_eq!(project, invalid_before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_delete_returns_node_and_changes_execution() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -114,6 +118,7 @@ fn condition_delete_returns_node_and_changes_execution() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn deleting_final_condition_is_valid_and_unknown_delete_is_transactional() {
     let mut project = issue733_sample_project().expect("sample project");

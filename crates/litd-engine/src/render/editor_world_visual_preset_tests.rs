@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_visual_preset_reads_real_readme_reference_images() {
     let preset = default_editor_world_visual_preset();
@@ -30,6 +31,7 @@ fn default_visual_preset_reads_real_readme_reference_images() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_visual_preset_validates_real_reference_scene_material_contract() {
     let preset = default_editor_world_visual_preset();
@@ -53,6 +55,7 @@ fn default_visual_preset_validates_real_reference_scene_material_contract() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn visual_preset_without_reference_images_fails_loud() {
     let before = default_editor_world_visual_preset();
@@ -75,6 +78,7 @@ fn visual_preset_without_reference_images_fails_loud() {
     println!("issue1164 empty_references after_error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn visual_preset_missing_reference_file_fails_loud() {
     let preset = default_editor_world_visual_preset();
@@ -102,6 +106,7 @@ fn visual_preset_missing_reference_file_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn visual_preset_rejects_nonblank_scene_without_pbr_texture_readback() {
     let preset = default_editor_world_visual_preset();

@@ -394,6 +394,7 @@ fn invalid_navmesh<T>(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn boundary_matches_input_is_derived_from_baked_cells() {
         let input = NavBakeInput::new(

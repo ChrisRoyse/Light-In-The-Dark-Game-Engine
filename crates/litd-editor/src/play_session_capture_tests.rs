@@ -14,6 +14,7 @@ use litd_engine::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1186_session_capture_source_of_truth_fsv() {
     let variants = fixture_variants();
@@ -68,6 +69,7 @@ fn issue1186_session_capture_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1186_edges_fail_closed_and_preserve_state() {
     let variants = fixture_variants();

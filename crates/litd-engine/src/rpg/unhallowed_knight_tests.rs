@@ -13,6 +13,7 @@ use crate::{
     rpg_unhallowed_knight_test_fixture::ashen_reach_unhallowed_knight_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1062_defaults_define_evil_strength_soul_weapon_class() {
     let policy = ashen_reach_unhallowed_knight_policy();
@@ -31,6 +32,7 @@ fn issue1062_defaults_define_evil_strength_soul_weapon_class() {
     assert!(!readback.grants_gps_markers);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1062_every_witnessed_kill_permanently_grows_bound_weapon() {
     let policy = ashen_reach_unhallowed_knight_policy();
@@ -47,6 +49,7 @@ fn issue1062_every_witnessed_kill_permanently_grows_bound_weapon() {
     assert!(!second.built_in_map_required);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1062_accumulated_power_transfers_to_another_weapon() {
     let policy = ashen_reach_unhallowed_knight_policy();
@@ -69,6 +72,7 @@ fn issue1062_accumulated_power_transfers_to_another_weapon() {
     assert_eq!(transfer.after_state.transfer_history.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1062_destroying_bound_weapon_wounds_master() {
     let policy = ashen_reach_unhallowed_knight_policy();
@@ -83,6 +87,7 @@ fn issue1062_destroying_bound_weapon_wounds_master() {
     assert_eq!(destroyed.master_wound_after_milli, 300);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1062_persists_class_weapon_and_abilities_as_calyx_content() {
     let policy = ashen_reach_unhallowed_knight_policy();
@@ -143,6 +148,7 @@ fn issue1062_persists_class_weapon_and_abilities_as_calyx_content() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1062_fails_closed_on_alignment_strength_duplicate_and_map_drift() {
     let policy = ashen_reach_unhallowed_knight_policy();

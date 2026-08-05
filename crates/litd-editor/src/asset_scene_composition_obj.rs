@@ -411,6 +411,7 @@ mod tests {
     const DIRTY_OBJ: &str = "sources/quaternius/game-kit/ultimatemodularruins/OBJ/Arch_Gothic.obj";
     const DIRTY_MTL: &str = "sources/quaternius/game-kit/ultimatemodularruins/OBJ/Arch_Gothic.mtl";
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn real_degenerate_obj_fails_loud_without_partial_build_mutation() {
         let catalog = AssetVaultCatalog::load_default_cached().unwrap();

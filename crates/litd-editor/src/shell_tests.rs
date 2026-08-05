@@ -7,6 +7,7 @@ fn settings(width: u32, height: u32) -> UiRenderSettings {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_view_shell_matches_readme_docked_regions() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -29,6 +30,7 @@ fn world_view_shell_matches_readme_docked_regions() {
     assert_eq!(plan.gizmo.anchor_px, Vec2::new(979.0, 447.0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shell_scales_down_from_reference_layout() {
     let plan = build_editor_shell_plan(settings(1280, 720)).unwrap();
@@ -43,6 +45,7 @@ fn shell_scales_down_from_reference_layout() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wide_shell_keeps_chrome_at_reference_size_and_expands_center() {
     let plan = build_editor_shell_plan(settings(4096, 1669)).unwrap();
@@ -73,6 +76,7 @@ fn wide_shell_keeps_chrome_at_reference_size_and_expands_center() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn restored_docked_panels_use_current_window_size_not_stale_rects() {
     let original = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -104,6 +108,7 @@ fn restored_docked_panels_use_current_window_size_not_stale_rects() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn floating_panel_restore_is_clamped_inside_smaller_window() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -123,6 +128,7 @@ fn floating_panel_restore_is_clamped_inside_smaller_window() {
     assert!(floating.max.y <= 540.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dock_panels_expose_egui_rects() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -138,6 +144,7 @@ fn dock_panels_expose_egui_rects() {
     assert_eq!(viewport.max, egui::pos2(1548.0, 820.0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn mode_switch_loads_tool_inspector_and_preserves_camera() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -151,6 +158,7 @@ fn mode_switch_loads_tool_inspector_and_preserves_camera() {
     assert_eq!(switched.viewport.rect_px, plan.viewport.rect_px);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tool_panel_popout_and_reattach_preserve_fixed_world_view_chrome() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -170,6 +178,7 @@ fn tool_panel_popout_and_reattach_preserve_fixed_world_view_chrome() {
     assert_eq!(inspector.floating_rect_px, None);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dock_persistence_restores_mode_camera_and_floating_panel() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -187,6 +196,7 @@ fn dock_persistence_restores_mode_camera_and_floating_panel() {
     assert_eq!(inspector.floating_rect_px, Some(floating));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn small_screen_reflow_keeps_all_regions_visible() {
     let plan = build_editor_shell_plan(settings(960, 540)).unwrap();
@@ -216,6 +226,7 @@ fn small_screen_reflow_keeps_all_regions_visible() {
     assert!(plan.viewport.rect_px.size().y >= 300.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fixed_chrome_popout_fails_loud() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -230,6 +241,7 @@ fn fixed_chrome_popout_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn snapping_rounds_gizmo_deltas() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
@@ -243,6 +255,7 @@ fn snapping_rounds_gizmo_deltas() {
     assert!((plan.gizmo.snap.snap_scale_factor(1.16) - 1.2).abs() < 0.001);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_viewport_fails_loud() {
     match build_editor_shell_plan(settings(0, 720)) {

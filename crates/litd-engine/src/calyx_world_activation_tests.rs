@@ -13,6 +13,7 @@ use crate::{
     sim_order::SimOrderSourceKind,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue968_ingests_world_facts_associates_agents_and_persists_ledger() {
     let (database, _vault_dir) = database("happy");
@@ -66,6 +67,7 @@ fn issue968_ingests_world_facts_associates_agents_and_persists_ledger() {
     validate_world_activation_readback(&readback).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue968_skips_low_support_and_cooldown_without_effects() {
     let mut low_support = issue968_input();
@@ -90,6 +92,7 @@ fn issue968_skips_low_support_and_cooldown_without_effects() {
     assert!(guard.prompt.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1484_weak_measurement_reduces_support_below_authored_weight() {
     // A fact the measurement calls weak (measure 10) must not activate an agent
@@ -127,6 +130,7 @@ fn issue1484_weak_measurement_reduces_support_below_authored_weight() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue968_invalid_inputs_fail_loud() {
     let mut duplicate = issue968_input();

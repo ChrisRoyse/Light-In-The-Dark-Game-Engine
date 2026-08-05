@@ -44,6 +44,7 @@ fn damage(id: &str, text: &str, world: Vec3) -> DamageNumber {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn atlas_cache_builds_once_and_reuses() {
     let mut cache = FontAtlasCache::new();
@@ -58,6 +59,7 @@ fn atlas_cache_builds_once_and_reuses() {
     assert!(std::sync::Arc::ptr_eq(&first, &second));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn plan_covers_all_edge_cases_and_verifies() {
     let mut cache = FontAtlasCache::new();
@@ -126,6 +128,7 @@ fn plan_covers_all_edge_cases_and_verifies() {
     assert!(cache.hits() >= 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn damage_number_fades_alpha_over_lifetime() {
     let mut cache = FontAtlasCache::new();
@@ -145,6 +148,7 @@ fn damage_number_fades_alpha_over_lifetime() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_plan_fails_verification() {
     let mut cache = FontAtlasCache::new();
@@ -160,6 +164,7 @@ fn tampered_plan_fails_verification() {
     assert!(verify_runtime_text_plan_integrity(&plan).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_glyph_fails_loud() {
     let mut cache = FontAtlasCache::new();

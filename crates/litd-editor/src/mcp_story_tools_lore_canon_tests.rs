@@ -7,6 +7,7 @@ use crate::mcp_story_tools::{
     call_mcp_story_tool, read_lore_canon_query_ledger, read_mcp_story_state,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1052_lore_canon_search_checks_and_answers_from_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -80,6 +81,7 @@ fn issue1052_lore_canon_search_checks_and_answers_from_real_state() {
     assert_eq!(read.result["state_readback"]["lore_surface_count"], 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1052_lore_canon_edges_fail_closed_without_query_ledger() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

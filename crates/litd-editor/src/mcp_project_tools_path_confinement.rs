@@ -282,6 +282,7 @@ mod confinement_tests {
         (guard, canonical)
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1487_in_root_existing_path_accepted() {
         let (_temp_root, root) = temp_root("in-root-existing");
@@ -296,6 +297,7 @@ mod confinement_tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1487_in_root_not_yet_existing_descendant_accepted() {
         let (_temp_root, root) = temp_root("in-root-new");
@@ -309,6 +311,7 @@ mod confinement_tests {
         assert!(confined.starts_with(&root));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1487_parent_dir_traversal_rejected() {
         let (_temp_root, root) = temp_root("traversal");
@@ -327,6 +330,7 @@ mod confinement_tests {
         assert!(!root.join("escape.json").exists());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1487_absolute_path_outside_root_rejected() {
         let (_temp_root, root) = temp_root("abs-escape");

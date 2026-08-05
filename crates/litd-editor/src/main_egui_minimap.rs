@@ -53,6 +53,7 @@ fn normalize_minimap_profile(value: &str) -> String {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn minimap_profile_normalization_accepts_cli_friendly_spellings() {
         assert_eq!(

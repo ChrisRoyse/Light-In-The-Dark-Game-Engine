@@ -27,6 +27,7 @@ fn check(spec: &crate::rpg::AreaSpec, area_id: &str, min: u8, max: u8) {
     assert_eq!(readback.level_band_max, max);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_keep_of_fhalaugash_matches_facts_and_roundtrips() {
     let spec = keep_of_fhalaugash_area_spec();
@@ -34,6 +35,7 @@ fn issue1658_keep_of_fhalaugash_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "keep-of-fhalaugash");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_keep_of_the_righteous_matches_facts_and_roundtrips() {
     let spec = keep_of_the_righteous_area_spec();
@@ -41,6 +43,7 @@ fn issue1658_keep_of_the_righteous_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "keep-of-the-righteous");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_ruined_keep_matches_facts_and_roundtrips() {
     let spec = ruined_keep_area_spec();
@@ -48,6 +51,7 @@ fn issue1658_ruined_keep_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "ruined-keep");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_lord_tabershaw_keep_matches_facts_and_roundtrips() {
     let spec = lord_tabershaw_keep_area_spec();
@@ -55,6 +59,7 @@ fn issue1658_lord_tabershaw_keep_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "lord-tabershaw-keep");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_keep_of_ceawlin_matches_facts_and_roundtrips() {
     let spec = keep_of_ceawlin_area_spec();
@@ -62,6 +67,7 @@ fn issue1658_keep_of_ceawlin_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "keep-of-ceawlin");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_moudrilar_monastery_matches_facts_and_roundtrips() {
     let spec = moudrilar_monastery_area_spec();
@@ -69,6 +75,7 @@ fn issue1658_moudrilar_monastery_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "moudrilar-monastery");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_imperial_lands_sewers_matches_facts_and_roundtrips() {
     let spec = imperial_lands_sewers_area_spec();
@@ -82,6 +89,7 @@ fn issue1658_imperial_lands_sewers_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "imperial-lands-sewers");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_high_lords_keep_matches_facts_and_roundtrips() {
     let spec = high_lords_keep_area_spec();
@@ -89,6 +97,7 @@ fn issue1658_high_lords_keep_matches_facts_and_roundtrips() {
     assert_dungeon_roundtrip(&spec, "high-lords-keep");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1658_keeps_fail_closed_edges() {
     assert_fail_closed_edges(&high_lords_keep_area_spec());

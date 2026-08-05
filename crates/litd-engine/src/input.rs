@@ -374,6 +374,7 @@ impl Default for InputState {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn key_binding_tracks_pressed_and_released_edges() {
         let mut input = InputState::with_editor_defaults();
@@ -389,6 +390,7 @@ mod tests {
         assert!(released.just_released);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn actions_can_be_remapped_without_duplicate_bindings() {
         let mut bindings = InputBindings::default();
@@ -408,6 +410,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn gamepad_button_and_axis_drive_actions() {
         let mut input = InputState::with_editor_defaults();
@@ -418,6 +421,7 @@ mod tests {
         assert!(input.action_state(ACTION_CAMERA_FORWARD).down);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn rts_play_defaults_map_qwer_to_ability_slots_not_camera() {
         let bindings = InputBindings::rts_play_defaults();

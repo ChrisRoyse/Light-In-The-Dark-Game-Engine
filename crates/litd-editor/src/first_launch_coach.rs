@@ -325,6 +325,7 @@ impl FirstLaunchCoachSession {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn melee_coach_advances_and_completes_within_budget() {
         let t0 = 1_000_000u64;
@@ -346,12 +347,14 @@ mod tests {
         assert!(snap.status_line.contains("complete"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_tips_fail_loud() {
         let err = FirstLaunchCoachSession::start("x", vec![], 0).unwrap_err();
         assert!(err.to_string().contains("first-launch coach"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn budget_expires() {
         let t0 = 0u64;

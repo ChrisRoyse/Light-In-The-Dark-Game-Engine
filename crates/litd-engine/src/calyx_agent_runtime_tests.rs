@@ -14,6 +14,7 @@ use crate::{
     sim_order::SimOrderSourceKind,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_agent_runtime_activates_agents_and_lowers_orders_from_signals() {
     let (store, database, vault_dir) = content_store("happy");
@@ -105,6 +106,7 @@ fn calyx_agent_runtime_activates_agents_and_lowers_orders_from_signals() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_agent_runtime_returns_zero_activations_for_unmatched_signals() {
     let (store, _database, _vault_dir) = content_store("zero");
@@ -140,6 +142,7 @@ fn calyx_agent_runtime_returns_zero_activations_for_unmatched_signals() {
     assert!(!runtime.runtime_fingerprint.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_agent_runtime_invalid_inputs_fail_loud() {
     let (store, _database, _vault_dir) = content_store("invalid");

@@ -9,6 +9,7 @@ use litd_engine::math::{Transform, Vec3};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1179_latency_budget_source_of_truth_fsv() {
     let document = fixture_document(96);
@@ -52,6 +53,7 @@ fn issue1179_latency_budget_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1179_edges_breach_cold_warm_and_invalid_state() {
     let document = fixture_document(48);

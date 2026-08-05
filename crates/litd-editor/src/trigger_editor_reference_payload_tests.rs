@@ -10,6 +10,7 @@ const EVENT_ID: &str = "evt_unit_dies";
 const CONDITION_ID: &str = "cond_reinforcements_enabled";
 const ALTERNATE_REGION_ID: &str = "staging_area";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_dies_target_edit_is_exact_and_executable() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -41,6 +42,7 @@ fn unit_dies_target_edit_is_exact_and_executable() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_dies_target_rejects_invalid_references_without_mutation() {
     let project = issue733_sample_project().expect("sample project");
@@ -67,6 +69,7 @@ fn unit_dies_target_rejects_invalid_references_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn game_flag_edit_updates_argument_and_variable_refs() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -101,6 +104,7 @@ fn game_flag_edit_updates_argument_and_variable_refs() {
     assert!(!report.fired);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn game_flag_edit_rejects_non_scalar_boolean_targets_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -138,6 +142,7 @@ fn game_flag_edit_rejects_non_scalar_boolean_targets_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_enters_region_edit_updates_both_references_transactionally() {
     let mut project = project_with_alternate_region();
@@ -179,6 +184,7 @@ fn unit_enters_region_edit_updates_both_references_transactionally() {
     project.validate().expect("edited region event validates");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_in_region_edit_changes_evaluated_condition() {
     let mut project = project_with_alternate_region();
@@ -204,6 +210,7 @@ fn unit_in_region_edit_changes_evaluated_condition() {
     assert!(!report.fired);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_region_edits_reject_unknown_references_without_mutation() {
     let mut event_project = project_with_alternate_region();

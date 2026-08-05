@@ -69,6 +69,7 @@ fn economy_manifest(
     manifest
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_places_structure_with_exact_cost_and_hash() {
     let manifest = economy_manifest(structure_graph("watch_tower", 2, 3), 1_000, 1_000);
@@ -93,6 +94,7 @@ fn issue804_map_init_places_structure_with_exact_cost_and_hash() {
     assert_eq!(run(), run(), "identical placement must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_structure_rejected_before_play() {
     let manifest = economy_manifest(structure_graph("missing_tower", 2, 3), 1_000, 1_000);
@@ -106,6 +108,7 @@ fn issue804_unknown_structure_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_off_grid_placement_fails_without_economy_mutation() {
     let manifest = economy_manifest(structure_graph("watch_tower", 15, 15), 1_000, 1_000);
@@ -123,6 +126,7 @@ fn issue804_off_grid_placement_fails_without_economy_mutation() {
     assert_eq!(session.economy().accounts().balance("lumber"), 1_000);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_insufficient_gold_fails_without_economy_mutation() {
     let manifest = economy_manifest(structure_graph("watch_tower", 2, 3), 100, 1_000);
@@ -142,6 +146,7 @@ fn issue804_insufficient_gold_fails_without_economy_mutation() {
     assert_eq!(session.economy().accounts().balance("lumber"), 1_000);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_insufficient_lumber_rejects_without_any_session_mutation() {
     let manifest = economy_manifest(structure_graph("watch_tower", 2, 3), 1_000, 25);

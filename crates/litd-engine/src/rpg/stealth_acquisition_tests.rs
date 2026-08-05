@@ -10,6 +10,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1623_matrix_counts_and_referential_integrity() {
     let readback = build_stealth_acquisition_readback().unwrap();
@@ -33,6 +34,7 @@ fn issue1623_matrix_counts_and_referential_integrity() {
     assert_eq!(readback.matrix_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1623_known_levels_are_cf_factual() {
     let matrix = stealth_acquisition_matrix();
@@ -79,6 +81,7 @@ fn issue1623_known_levels_are_cf_factual() {
     assert_eq!(gentle.point_cost, Some(3));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1732_catalog_and_matrix_levels_are_consistent() {
     // Single-source cross-check: every catalog ability agrees with the matrix on
@@ -92,6 +95,7 @@ fn issue1732_catalog_and_matrix_levels_are_consistent() {
     assert_eq!(readback.consistency_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1732_level_drift_fails_loud_with_ability_class_and_both_levels() {
     // Inject the exact drift #1732 fixed (catalog hide at L4 vs matrix L1) and
@@ -113,6 +117,7 @@ fn issue1732_level_drift_fails_loud_with_ability_class_and_both_levels() {
     assert!(message.contains("level=1"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1623_validation_fails_loud_on_dangling_ability_id() {
     let mut matrix = stealth_acquisition_matrix();
@@ -123,6 +128,7 @@ fn issue1623_validation_fails_loud_on_dangling_ability_id() {
     assert!(error.to_string().contains("#1604"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1623_validation_fails_loud_on_dangling_grantor_id() {
     let mut matrix = stealth_acquisition_matrix();
@@ -132,6 +138,7 @@ fn issue1623_validation_fails_loud_on_dangling_grantor_id() {
     assert!(error.to_string().contains("class.ghost_class"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1623_provisional_grantor_skips_roster_check() {
     let mut matrix = stealth_acquisition_matrix();
@@ -156,6 +163,7 @@ fn issue1623_provisional_grantor_skips_roster_check() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1623_persists_and_reads_back_from_calyx() {
     let matrix = stealth_acquisition_matrix();

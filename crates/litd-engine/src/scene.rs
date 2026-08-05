@@ -292,6 +292,7 @@ mod tests {
         world.spawn(()).unwrap()
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn hierarchy_propagates_global_transforms() {
         let mut world = World::default();
@@ -324,6 +325,7 @@ mod tests {
         assert_eq!(graph.dirty_count(), 0);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn local_change_marks_only_the_subtree_dirty() {
         let mut world = World::default();
@@ -350,6 +352,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn cycle_parenting_fails_loud() {
         let mut world = World::default();
@@ -369,6 +372,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn removing_node_removes_descendants_and_detaches_parent() {
         let mut world = World::default();
@@ -392,6 +396,7 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn deep_chain_subtree_ops_do_not_overflow_the_stack() {
         // Run on a deliberately small (512 KiB) stack so a chain this deep would

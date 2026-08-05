@@ -13,6 +13,7 @@ use crate::{
     rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1065_permanent_death_creates_public_hall_memorial() {
     let policy = ashen_reach_hall_of_remembered_policy();
@@ -42,6 +43,7 @@ fn issue1065_permanent_death_creates_public_hall_memorial() {
     assert!(!readback.grants_gps_markers);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
     let policy = ashen_reach_hall_of_remembered_policy();
@@ -122,6 +124,7 @@ fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1065_rejects_non_permanent_or_mismatched_mortality() {
     let policy = ashen_reach_hall_of_remembered_policy();
@@ -147,6 +150,7 @@ fn issue1065_rejects_non_permanent_or_mismatched_mortality() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1065_rejects_map_drift_and_missing_browse_contracts() {
     let mut map = ashen_reach_hall_of_remembered_policy();
@@ -171,6 +175,7 @@ fn issue1065_rejects_map_drift_and_missing_browse_contracts() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1065_rejects_bad_deeds_and_non_opt_in_tributes() {
     let policy = ashen_reach_hall_of_remembered_policy();

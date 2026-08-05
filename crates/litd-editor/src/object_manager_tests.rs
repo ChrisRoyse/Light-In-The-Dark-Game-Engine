@@ -23,6 +23,7 @@ fn large_project(object_count: usize) -> ObjectManagerProject {
     project
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cache_rebuilds_only_when_generation_advances() {
     // #1461 FSV: the memoized index must NOT rebuild while the generation is unchanged (a
@@ -70,6 +71,7 @@ fn cache_rebuilds_only_when_generation_advances() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cached_index_matches_a_fresh_build() {
     // The memoized index must be byte-for-byte the index a direct rebuild produces — caching
@@ -84,6 +86,7 @@ fn cached_index_matches_a_fresh_build() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cache_reuse_is_cheaper_than_rebuilding_every_frame() {
     // #1461 accept-gate evidence: emulate 300 immediate-mode frames on a synthetic large

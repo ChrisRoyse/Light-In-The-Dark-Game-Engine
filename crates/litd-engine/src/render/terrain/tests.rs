@@ -35,6 +35,7 @@ fn config(leaf: u32) -> TerrainConfig {
     TerrainConfig::new(leaf, 9, 6.0, 0.66, 0.05).expect("valid config")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn morph_factor_spans_zero_to_one_monotonically() {
     let p = MorphParams::new(4.0, 6.0);
@@ -51,6 +52,7 @@ fn morph_factor_spans_zero_to_one_monotonically() {
     assert!(a < b && a > 0.0 && b < 1.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn geomorph_collapses_odd_vertices_onto_coarser_grid_no_popping() {
     // The no-popping guarantee: at morph == 1 every odd grid vertex lands exactly
@@ -80,6 +82,7 @@ fn geomorph_collapses_odd_vertices_onto_coarser_grid_no_popping() {
     assert!((morph_height(2.0, 7.0, 0.5) - 4.5).abs() < 1e-6);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quadtree_bounds_aggregate_bottom_up() {
     let field = hilly(8, 4);
@@ -104,6 +107,7 @@ fn quadtree_bounds_aggregate_bottom_up() {
     assert_eq!(tree.total_nodes(), 85);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn selection_spans_at_least_three_lod_rings() {
     // A 16x16-leaf world (half-extent 32) is wide enough that the camera-to-edge
@@ -126,6 +130,7 @@ fn selection_spans_at_least_three_lod_rings() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vertex_budget_stays_bounded_as_world_area_grows() {
     // Same camera, same LOD ranges; only the world grows. CDLOD adds coarse rings
@@ -157,6 +162,7 @@ fn vertex_budget_stays_bounded_as_world_area_grows() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flat_ground_draws_coarse_via_vertical_error_early_out() {
     // A perfectly flat world has zero vertical error everywhere, so the selector
@@ -171,6 +177,7 @@ fn flat_ground_draws_coarse_via_vertical_error_early_out() {
     assert_eq!(frame.tiles[0].lod, runtime.tree().lod_count() - 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn streaming_coarse_fallback_keeps_coverage_when_atlas_is_full() {
     // Bounded atlas: only the root is resident. Every finer selected tile must
@@ -213,6 +220,7 @@ fn streaming_coarse_fallback_keeps_coverage_when_atlas_is_full() {
     assert_eq!(resolved.residency, TileResidency::Resident);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn config_rejects_non_power_of_two_leaf_count() {
     assert!(TerrainConfig::new(6, 9, 6.0, 0.66, 0.05).is_err());

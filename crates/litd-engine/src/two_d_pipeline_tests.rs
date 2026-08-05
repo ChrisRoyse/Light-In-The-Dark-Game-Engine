@@ -1,5 +1,6 @@
 use crate::two_d_pipeline::{ISSUE1154_2D_PIPELINE_SCHEMA, run_issue1154_2d_pipeline_harness};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1154_harness_persists_2d_pipeline_readback() {
     let readback = run_issue1154_2d_pipeline_harness().unwrap();

@@ -25,6 +25,7 @@ use crate::{
 
 const PANEL_LENSES: usize = 12;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unavailable_lenses_persist_pending_measurement() {
     let (store, _dir) = store_with(unavailable_panel(PANEL_LENSES), "pending");
@@ -57,6 +58,7 @@ fn unavailable_lenses_persist_pending_measurement() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn pending_row_lowers_without_learned_lenses() {
     let (store, _dir) = store_with(unavailable_panel(PANEL_LENSES), "pending-lower");
@@ -67,6 +69,7 @@ fn pending_row_lowers_without_learned_lenses() {
     assert!(lowered.field_count >= 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn backfill_completes_pending_row_with_two_phase_provenance() {
     let dir = TestTempDir::new("issue1791-backfill");
@@ -140,6 +143,7 @@ fn backfill_completes_pending_row_with_two_phase_provenance() {
     assert_eq!(after.database.seq, complete.database.seq);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn partial_learned_availability_fails_closed() {
     let (store, _dir) = store_with(mixed_panel(8, 4), "partial");
@@ -152,6 +156,7 @@ fn partial_learned_availability_fails_closed() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn under_declared_panel_still_fails_closed() {
     // A panel that DECLARES < 10 learned lenses fails the gate even when they are

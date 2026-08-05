@@ -40,6 +40,7 @@ fn water_fixture() -> WaterEnvironmentAuthoring {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn water_payload_is_lowerable_and_ordered() {
     let payload = water_fixture().to_payload().expect("valid water payload");
@@ -50,6 +51,7 @@ fn water_payload_is_lowerable_and_ordered() {
     assert_eq!(payload.body["water_deep_depth_mm"], 4000);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn water_rejects_deep_shallower_than_shallow() {
     let mut water = water_fixture();
@@ -58,6 +60,7 @@ fn water_rejects_deep_shallower_than_shallow() {
     assert_eq!(err.code(), "LITD_ENV_WATER");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn water_rejects_deep_more_transparent_than_shallow() {
     let mut water = water_fixture();
@@ -65,6 +68,7 @@ fn water_rejects_deep_more_transparent_than_shallow() {
     assert!(water.validate().is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn boundary_rejects_inset_consuming_map() {
     let mut water = water_fixture();
@@ -72,6 +76,7 @@ fn boundary_rejects_inset_consuming_map() {
     assert!(water.validate().is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn float_field_is_rejected_before_lowering() {
     let err = EnvironmentPayload::new("x", "id", serde_json::json!({ "density": 0.5 }))
@@ -79,6 +84,7 @@ fn float_field_is_rejected_before_lowering() {
     assert_eq!(err.code(), "LITD_ENV_PAYLOAD");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lighting_requires_increasing_keyframes() {
     let mut lighting = lighting_fixture();
@@ -119,6 +125,7 @@ fn lighting_fixture() -> LightingEnvironmentAuthoring {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lighting_payload_records_baked_states() {
     let payload = lighting_fixture().to_payload().expect("valid lighting");
@@ -126,6 +133,7 @@ fn lighting_payload_records_baked_states() {
     assert_eq!(payload.body["baked_gi_states"][0]["state_label"], "day");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lighting_rejects_short_probe_fingerprint() {
     let mut lighting = lighting_fixture();
@@ -151,6 +159,7 @@ fn weather_fixture() -> WeatherEnvironmentAuthoring {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn weather_rejects_clear_with_intensity() {
     let mut weather = weather_fixture();
@@ -158,6 +167,7 @@ fn weather_rejects_clear_with_intensity() {
     assert!(weather.validate().is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn weather_rejects_start_past_visibility() {
     let mut weather = weather_fixture();
@@ -165,6 +175,7 @@ fn weather_rejects_start_past_visibility() {
     assert!(weather.validate().is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_generation_is_deterministic_and_box_averages() {
     // 2x2 source: top row red/green, bottom row blue/white -> 1x1 minimap averages.
@@ -183,6 +194,7 @@ fn minimap_generation_is_deterministic_and_box_averages() {
     assert_eq!(r, 127);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_rejects_bad_source_length() {
     let source = vec![Rgba8::new(0, 0, 0, 255)];
@@ -209,6 +221,7 @@ fn minimap_fixture() -> MinimapAuthoring {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_payload_marks_no_rpg_hud() {
     let payload = minimap_fixture().to_payload().expect("valid minimap");
@@ -216,6 +229,7 @@ fn minimap_payload_marks_no_rpg_hud() {
     assert_eq!(payload.body["rts_shipped_as_data"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_factor_matches_expected_curve() {
     let uniform = EnvironmentUniform {
@@ -231,6 +245,7 @@ fn fog_factor_matches_expected_curve() {
     assert!(cpu_fog_factor(&uniform, 40.0) < cpu_fog_factor(&uniform, 60.0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn water_tint_blends_shallow_to_deep() {
     let uniform = EnvironmentUniform {

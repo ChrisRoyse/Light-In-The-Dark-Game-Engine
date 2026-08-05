@@ -8,6 +8,7 @@ fn approx3(a: [f32; 3], b: [f32; 3]) -> bool {
     (0..3).all(|axis| approx(a[axis], b[axis]))
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn box_2x2x2_has_known_topology_and_positions() {
     let spec = PrimitiveSpec::Box {
@@ -32,6 +33,7 @@ fn box_2x2x2_has_known_topology_and_positions() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn frozen_box_is_byte_identical_across_regeneration() {
     let spec = PrimitiveSpec::Box {
@@ -50,6 +52,7 @@ fn frozen_box_is_byte_identical_across_regeneration() {
     first.verify().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn different_mesh_id_yields_different_content_address() {
     let spec = PrimitiveSpec::Box {
@@ -62,6 +65,7 @@ fn different_mesh_id_yields_different_content_address() {
     assert_ne!(a.content_hash, b.content_hash);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tangents_are_orthonormal_with_unit_handedness() {
     let spec = PrimitiveSpec::Box {
@@ -88,6 +92,7 @@ fn tangents_are_orthonormal_with_unit_handedness() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn all_primitive_kinds_finalize_and_freeze() {
     let specs = [
@@ -129,6 +134,7 @@ fn all_primitive_kinds_finalize_and_freeze() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_size_primitive_is_rejected_loudly() {
     let spec = PrimitiveSpec::Box {
@@ -139,6 +145,7 @@ fn zero_size_primitive_is_rejected_loudly() {
     assert!(error.to_string().contains("zero-size"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_subdivision_count_is_rejected_loudly() {
     let too_few = PrimitiveSpec::Cylinder {
@@ -165,6 +172,7 @@ fn ramp_heights(width: u32, depth: u32) -> Vec<f32> {
         .collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn heightfield_1x1_is_refused_loudly() {
     let spec = HeightfieldSpec {
@@ -181,6 +189,7 @@ fn heightfield_1x1_is_refused_loudly() {
     assert!(error.to_string().contains("at least 2x2"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn heightfield_3x3_builds_expected_grid() {
     let spec = HeightfieldSpec {
@@ -204,6 +213,7 @@ fn heightfield_3x3_builds_expected_grid() {
     product.mesh.freeze().unwrap().verify().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn heightfield_lod_decimates_and_shares_boundaries() {
     let heights = ramp_heights(5, 5);
@@ -239,6 +249,7 @@ fn heightfield_lod_decimates_and_shares_boundaries() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn heightfield_odd_lod_stride_is_refused() {
     // (width-1)=3 is not divisible by stride 2.
@@ -256,6 +267,7 @@ fn heightfield_odd_lod_stride_is_refused() {
     assert!(error.to_string().contains("must divide"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn heightfield_skirt_adds_perimeter_geometry() {
     let base = HeightfieldSpec {
@@ -280,6 +292,7 @@ fn heightfield_skirt_adds_perimeter_geometry() {
     with_skirt.mesh.freeze().unwrap().verify().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn heightfield_splat_weights_normalize_and_track_height() {
     let spec = HeightfieldSpec {
@@ -339,6 +352,7 @@ fn scatter_spec(seed: u64, count: u32) -> ScatterSpec {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scatter_is_deterministic_for_a_seed() {
     let a = generate_scatter(&scatter_spec(42, 64)).unwrap();
@@ -349,6 +363,7 @@ fn scatter_is_deterministic_for_a_seed() {
     assert_ne!(a.content_hash, c.content_hash);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scatter_respects_bounds_scale_and_prototypes() {
     let product = generate_scatter(&scatter_spec(7, 500)).unwrap();
@@ -372,6 +387,7 @@ fn scatter_respects_bounds_scale_and_prototypes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scatter_rejects_degenerate_input() {
     let mut spec = scatter_spec(1, 0);
@@ -386,6 +402,7 @@ fn scatter_rejects_degenerate_input() {
     assert!(generate_scatter(&spec).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn store_roundtrips_frozen_mesh_by_content_hash() {
     // #1535: TestTempDir auto-cleans on Drop (no raw env::temp_dir() leak).

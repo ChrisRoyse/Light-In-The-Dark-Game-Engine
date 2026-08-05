@@ -10,6 +10,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn towns_thera_specs_persist_and_read_back_stored_equals_authored() {
     for (spec, exp) in all_town_specs() {

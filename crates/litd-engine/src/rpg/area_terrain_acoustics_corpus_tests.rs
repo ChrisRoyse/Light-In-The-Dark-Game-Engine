@@ -28,6 +28,7 @@ fn registry_ids() -> BTreeSet<String> {
         .collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1667_dump_untagged_natural_areas() {
     // Diagnostic (printed under --nocapture): every corpus area, its kind, and its
@@ -51,6 +52,7 @@ fn issue1667_dump_untagged_natural_areas() {
     eprintln!("issue1667 untagged natural areas: {untagged}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1667_every_authored_area_has_terrain_and_acoustics() {
     let corpus = full_authored_corpus();
@@ -109,6 +111,7 @@ fn issue1667_every_authored_area_has_terrain_and_acoustics() {
     assert_eq!(readback.table_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1667_missing_coverage_fails_loud_by_name() {
     // Edge: drop one area's tag and prove the coverage lint fails loud naming the
@@ -130,6 +133,7 @@ fn issue1667_missing_coverage_fails_loud_by_name() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1667_bogus_terrain_tag_fails_loud_by_name() {
     // Edge: a forest paved in sand is an inconsistent acoustic tag and must fail
@@ -158,6 +162,7 @@ fn issue1667_bogus_terrain_tag_fails_loud_by_name() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1667_persists_and_reads_back_from_calyx() {
     let corpus = full_authored_corpus();

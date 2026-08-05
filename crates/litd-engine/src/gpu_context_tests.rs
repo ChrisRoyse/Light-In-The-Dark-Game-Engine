@@ -21,6 +21,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1337_shared_gpu_context_renders_reference_and_vfx() {
     pollster::block_on(issue1337_fsv()).unwrap();

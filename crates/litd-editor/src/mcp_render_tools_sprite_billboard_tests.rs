@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue868_sprite_billboard_mcp_tool_writes_and_reads_real_state() {
     let (_fsv_run, root) =
@@ -57,6 +58,7 @@ fn issue868_sprite_billboard_mcp_tool_writes_and_reads_real_state() {
     assert_eq!(record.state_update_count, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue868_sprite_billboard_mcp_edges_fail_closed_without_writing() {
     let (_fsv_run, root) =

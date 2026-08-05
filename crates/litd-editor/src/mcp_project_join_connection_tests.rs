@@ -14,6 +14,7 @@ use crate::mcp_project_social_test_support::{
     prepare_multiplayer_fixture_for_issue, send_friendship, send_invite,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1039_dead_simple_join_connections_fsv() {
     let paths = prepare_join_fixture("unit");
@@ -133,6 +134,7 @@ fn issue1039_dead_simple_join_connections_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1039_join_connection_edges_fail_closed_without_state_drift() {
     let wildcard_paths = prepare_join_fixture("edge_wildcard_lan");

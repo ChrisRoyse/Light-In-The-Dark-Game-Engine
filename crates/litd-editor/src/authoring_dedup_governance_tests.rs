@@ -13,6 +13,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flags_near_duplicate_abilities_and_leaves_distinct_content_unflagged() {
     let first = lowered_ability("req-a", 424242, "wa1-ashen-reach");
@@ -42,6 +43,7 @@ fn flags_near_duplicate_abilities_and_leaves_distinct_content_unflagged() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn exact_duplicate_is_separate_from_semantic_near_duplicate() {
     let ability = lowered_ability("req-exact", 424242, "wa1-ashen-reach");
@@ -69,6 +71,7 @@ fn exact_duplicate_is_separate_from_semantic_near_duplicate() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn threshold_boundary_is_inclusive_for_every_required_slot() {
     let left = boundary_item("item.boundary.left", "alpha beta gamma");
@@ -92,6 +95,7 @@ fn threshold_boundary_is_inclusive_for_every_required_slot() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cross_world_duplicate_is_flagged_but_not_auto_merged() {
     let first = lowered_ability("req-cross-a", 424242, "wa1-ashen-reach");
@@ -122,6 +126,7 @@ fn cross_world_duplicate_is_flagged_but_not_auto_merged() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn units_items_and_worlds_use_real_editor_records() {
     let unit_a = unit_record("unit_knight_a", "Ashen Knight", "tank guard");
@@ -161,6 +166,7 @@ fn units_items_and_worlds_use_real_editor_records() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_inputs_fail_loud_without_partial_report() {
     let error = build_catalog_dedup_report(&[], &DedupPolicy::default()).unwrap_err();

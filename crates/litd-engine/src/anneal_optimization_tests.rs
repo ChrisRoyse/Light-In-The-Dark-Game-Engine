@@ -11,6 +11,7 @@ use crate::{EngineError, fsv_artifacts::begin_issue_run};
 
 const TEST_TS: u64 = 1_785_599_001;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn anneal_tuning_promotes_candidate_and_reopens_source_truth() {
     let root = test_root("promote");
@@ -37,6 +38,7 @@ fn anneal_tuning_promotes_candidate_and_reopens_source_truth() {
     assert_eq!(state.rollback_rows.len(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn anneal_tuning_rolls_back_tripwire_breach() {
     let root = test_root("tripwire");
@@ -62,6 +64,7 @@ fn anneal_tuning_rolls_back_tripwire_breach() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn anneal_tuning_rolls_back_when_gain_hysteresis_is_not_met() {
     let root = test_root("gain");
@@ -80,6 +83,7 @@ fn anneal_tuning_rolls_back_when_gain_hysteresis_is_not_met() {
     assert_eq!(report.source_truth.live_config, Some(incumbent));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn anneal_tuning_fails_closed_when_live_pointer_is_missing() {
     let root = test_root("missing-live");

@@ -15,6 +15,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1317_content_trust_dispatch_persists_real_aster_rows() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -226,6 +227,7 @@ impl Paths {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_content_trust_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the mcp_project_tools sub-tools (content_trust

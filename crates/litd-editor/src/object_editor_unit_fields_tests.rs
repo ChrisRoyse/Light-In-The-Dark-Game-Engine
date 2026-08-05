@@ -47,6 +47,7 @@ fn full_valid_unit() -> EditorObject {
     ])
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_wc3_fields_happy_path_extracts_full_set() {
     let fields = build_wc3_fields(&full_valid_unit()).expect("valid unit must build");
@@ -80,6 +81,7 @@ fn build_wc3_fields_happy_path_extracts_full_set() {
     validate_wc3_fields(&fields).expect("happy-path fields must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_wc3_fields_uses_wc3_defaults_when_absent() {
     let fields = build_wc3_fields(&unit(&[])).expect("empty unit must build from defaults");
@@ -94,6 +96,7 @@ fn build_wc3_fields_uses_wc3_defaults_when_absent() {
     validate_wc3_fields(&fields).expect("default fields must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_wc3_fields_rejects_each_invalid_enum_and_flag_class() {
     let cases: &[(&str, &str)] = &[
@@ -112,12 +115,14 @@ fn build_wc3_fields_rejects_each_invalid_enum_and_flag_class() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_wc3_fields_rejects_out_of_range_numeric() {
     let object = unit(&[("stats.armor", "99999")]);
     assert!(build_wc3_fields(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_wc3_fields_rejects_bad_attack_type() {
     let mut fields = build_wc3_fields(&full_valid_unit()).unwrap();
@@ -125,6 +130,7 @@ fn validate_wc3_fields_rejects_bad_attack_type() {
     assert!(validate_wc3_fields(&fields).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_wc3_fields_rejects_bad_armor_type() {
     let mut fields = build_wc3_fields(&full_valid_unit()).unwrap();
@@ -132,6 +138,7 @@ fn validate_wc3_fields_rejects_bad_armor_type() {
     assert!(validate_wc3_fields(&fields).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_wc3_fields_rejects_bad_move_type() {
     let mut fields = build_wc3_fields(&full_valid_unit()).unwrap();
@@ -139,6 +146,7 @@ fn validate_wc3_fields_rejects_bad_move_type() {
     assert!(validate_wc3_fields(&fields).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_wc3_fields_rejects_bad_target_flag() {
     let mut fields = build_wc3_fields(&full_valid_unit()).unwrap();
@@ -146,6 +154,7 @@ fn validate_wc3_fields_rejects_bad_target_flag() {
     assert!(validate_wc3_fields(&fields).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_wc3_fields_rejects_duplicate_target_flag() {
     let mut fields = build_wc3_fields(&full_valid_unit()).unwrap();
@@ -153,6 +162,7 @@ fn validate_wc3_fields_rejects_duplicate_target_flag() {
     assert!(validate_wc3_fields(&fields).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validate_wc3_fields_rejects_out_of_range_numeric() {
     let mut fields = build_wc3_fields(&full_valid_unit()).unwrap();
@@ -160,6 +170,7 @@ fn validate_wc3_fields_rejects_out_of_range_numeric() {
     assert!(validate_wc3_fields(&fields).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn check_enum_accepts_canonical_and_rejects_unknown() {
     assert!(check_enum("combat.attack_type", "Magic", WC3_ATTACK_TYPES).is_ok());
@@ -171,6 +182,7 @@ fn check_enum_accepts_canonical_and_rejects_unknown() {
     assert!(err.contains("is not one of"), "unexpected error: {err}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn check_flags_accepts_known_and_rejects_unknown_or_duplicate() {
     assert!(

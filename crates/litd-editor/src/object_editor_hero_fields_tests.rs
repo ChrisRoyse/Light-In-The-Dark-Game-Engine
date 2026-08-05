@@ -11,6 +11,7 @@ fn hero_object(props: &[(&str, &str)]) -> EditorObject {
     object
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_defaults_when_absent() {
     let fields = build_hero_fields(&hero_object(&[])).expect("defaults must build");
@@ -20,6 +21,7 @@ fn build_defaults_when_absent() {
     validate_hero_fields(&fields).expect("defaults must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_full_override_set() {
     let object = hero_object(&[
@@ -43,6 +45,7 @@ fn build_full_override_set() {
     validate_hero_fields(&fields).expect("full set must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn malformed_learnable_slot_rejected() {
     let object = hero_object(&[("hero.learnable", "ability.fireball")]);
@@ -50,6 +53,7 @@ fn malformed_learnable_slot_rejected() {
     assert!(error.to_string().contains("ability_id"), "{error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_learnable_rejected() {
     let object = hero_object(&[("hero.learnable", "ability.fireball@1,ability.fireball@4")]);
@@ -57,6 +61,7 @@ fn duplicate_learnable_rejected() {
     assert!(error.to_string().contains("duplicate"), "{error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_primary_attribute_rejected() {
     let object = hero_object(&[("hero.primary_attribute", "LUCK")]);

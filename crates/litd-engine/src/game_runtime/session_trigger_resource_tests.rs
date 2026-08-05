@@ -40,6 +40,7 @@ fn spend_graph(key: &str, amount: u64) -> LoweredTriggerGraph {
     .expect("lower spend graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_reward_grants_exact_resource_deterministically() {
     let manifest = manifest_with(Some(reward_graph("gold", 250)));
@@ -54,6 +55,7 @@ fn issue804_map_init_reward_grants_exact_resource_deterministically() {
     assert_eq!(run(), run(), "identical authored rewards must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_reward_resource_fails_before_play() {
     let manifest = manifest_with(Some(reward_graph("goold", 250)));
@@ -67,6 +69,7 @@ fn issue804_unknown_reward_resource_fails_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_zero_reward_fails_before_play() {
     let manifest = manifest_with(Some(reward_graph("gold", 0)));
@@ -80,6 +83,7 @@ fn issue804_zero_reward_fails_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_reward_overflow_fails_without_mutating_balance() {
     let manifest = manifest_with(Some(reward_graph("gold", u64::MAX)));
@@ -99,6 +103,7 @@ fn issue804_reward_overflow_fails_without_mutating_balance() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_authored_spend_is_exact_and_deterministic() {
     let manifest = manifest_with(Some(spend_graph("gold", 250)));
@@ -112,6 +117,7 @@ fn issue804_authored_spend_is_exact_and_deterministic() {
     assert_eq!(run(), run());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_rejected_spend_is_atomic_and_not_recorded() {
     let manifest = manifest_with(None);
@@ -140,6 +146,7 @@ fn issue804_rejected_spend_is_atomic_and_not_recorded() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_invalid_authored_spend_fails_before_play() {
     for (key, amount, expected) in [

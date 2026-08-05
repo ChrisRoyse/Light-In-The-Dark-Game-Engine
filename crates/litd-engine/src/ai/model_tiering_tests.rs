@@ -7,6 +7,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue969_selects_right_sized_models_by_agent_role() {
     let registry = default_agent_model_registry();
@@ -65,6 +66,7 @@ fn issue969_selects_right_sized_models_by_agent_role() {
     validate_agent_model_selection_readback(&dialogue).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue969_edges_fail_closed_for_bad_registry_and_requests() {
     let registry = default_agent_model_registry();

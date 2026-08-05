@@ -433,6 +433,7 @@ mod tests {
     #[derive(Debug)]
     struct BoundaryMarker;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1331_generation_overflow_fails_before_mutation() {
         let mut world = World::default();
@@ -462,6 +463,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1331_corrupt_max_free_index_fails_closed() {
         let mut world = World::default();

@@ -9,6 +9,7 @@ use crate::test_temp::TestTempDir;
 /// The regression itself: resolving from INSIDE this crate's source dir must land on the vault
 /// beside the PRIMARY checkout. In a linked worktree the old `env!("CARGO_MANIFEST_DIR")` path
 /// arithmetic pointed at a directory that does not exist; this must not.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_resolves_real_vault_from_the_current_checkout() {
     let root = resolve_local_asset_vault_root().unwrap();
@@ -36,6 +37,7 @@ fn issue1543_resolves_real_vault_from_the_current_checkout() {
 
 /// A linked git worktree has NO `local-asset-vault` of its own. Starting the resolver there must
 /// still reach the primary checkout's vault, because step 2 asks git for the COMMON dir.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_worktree_start_dir_still_reaches_the_primary_vault() {
     let from_crate =
@@ -61,6 +63,7 @@ fn issue1543_worktree_start_dir_still_reaches_the_primary_vault() {
 }
 
 /// Edge case (a): an explicit, valid override wins over everything else.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_explicit_override_wins() {
     let temp = TestTempDir::new("issue1543-explicit-override");
@@ -82,6 +85,7 @@ fn issue1543_explicit_override_wins() {
 
 /// Edge case (b): an override that does not exist FAILS LOUD. It must NOT fall through to the
 /// git-resolved vault — a silent fallback would make a typo'd override look green.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_nonexistent_override_fails_loud_and_never_falls_back() {
     let missing = Path::new(r"C:\definitely\not\a\real\vault\issue1543");
@@ -102,6 +106,7 @@ fn issue1543_nonexistent_override_fails_loud_and_never_falls_back() {
 }
 
 /// Edge case (b'): an override pointing at a FILE, not a directory, is also a loud failure.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_override_pointing_at_a_file_fails_loud() {
     let temp = TestTempDir::new("issue1543-override-file");
@@ -118,6 +123,7 @@ fn issue1543_override_pointing_at_a_file_fails_loud() {
 }
 
 /// Edge case (b''): an override that is set but EMPTY is a loud failure, not "unset".
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_empty_override_fails_loud() {
     let error =
@@ -130,6 +136,7 @@ fn issue1543_empty_override_fails_loud() {
 
 /// Edge case (c): the vault is genuinely unreachable. ONE explained failure that names every path
 /// searched — not twelve `os error 3` import failures.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_unreachable_vault_reports_every_searched_path_once() {
     // A temp dir outside any git repo and outside the workspace: no git common dir, no vault in
@@ -171,6 +178,7 @@ fn issue1543_unreachable_vault_reports_every_searched_path_once() {
 }
 
 /// The resolver must never hand back a path it has not confirmed on disk.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_resolved_root_is_always_a_real_directory() {
     let root = local_asset_vault_root().unwrap();
@@ -186,6 +194,7 @@ fn issue1543_resolved_root_is_always_a_real_directory() {
 
 /// #1569 edge case (a): a resolved vault that IS materialized (holds an expected fixture root)
 /// produces NO empty-vault warning — the materialization check passes through cleanly.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1569_materialized_override_has_no_empty_warning() {
     let temp = TestTempDir::new("issue1569-materialized");
@@ -209,6 +218,7 @@ fn issue1569_materialized_override_has_no_empty_warning() {
 /// #1569 edge case (b): a vault that RESOLVES and EXISTS but is EMPTY (0 asset files, none of the
 /// expected roots) is a DISTINCT loud failure — `ASSET_VAULT_EMPTY`, "present but not
 /// materialized" — not the opaque per-file `os error 3` cascade and not a false green.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1569_empty_but_present_vault_reports_materialize_diagnostic() {
     let temp = TestTempDir::new("issue1569-empty-present");
@@ -233,6 +243,7 @@ fn issue1569_empty_but_present_vault_reports_materialize_diagnostic() {
 
 /// #1559: the worktree-aware repo-root resolver reaches the PRIMARY checkout (a real directory
 /// with the workspace `Cargo.toml`), just like the vault resolver — no hardcoded machine path.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1559_repo_root_resolves_primary_checkout() {
     let root = resolve_repo_root_from(None, Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
@@ -247,6 +258,7 @@ fn issue1559_repo_root_resolves_primary_checkout() {
 
 /// #1559: an explicit `LITD_REPO_ROOT` override wins, and a bad one FAILS LOUD (never a silent
 /// fallback to a wrong guess).
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1559_repo_root_override_wins_and_bad_override_fails_loud() {
     let temp = TestTempDir::new("issue1559-repo-root-override");
@@ -263,6 +275,7 @@ fn issue1559_repo_root_override_wins_and_bad_override_fails_loud() {
 
 /// `git rev-parse --git-common-dir` must agree with the vault we resolved: the vault sits inside
 /// the PRIMARY working tree, whose root is the parent of the common git dir.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1543_primary_checkout_root_matches_git_common_dir_parent() {
     let start = Path::new(env!("CARGO_MANIFEST_DIR"));

@@ -47,11 +47,13 @@ fn valid_campaign() -> Campaign {
     campaign
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn valid_campaign_validates() {
     valid_campaign().validate().expect("valid campaign");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn entry_chapter_with_predecessor_fails() {
     let mut campaign = valid_campaign();
@@ -60,6 +62,7 @@ fn entry_chapter_with_predecessor_fails() {
     assert!(error.contains("predecessor"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_chapter_order_fails() {
     let mut campaign = valid_campaign();
@@ -68,6 +71,7 @@ fn duplicate_chapter_order_fails() {
     assert!(error.contains("order"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_slot_referencing_non_hero_fails() {
     let mut campaign = valid_campaign();
@@ -76,6 +80,7 @@ fn hero_slot_referencing_non_hero_fails() {
     assert!(error.contains("hero_missing"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn precedence_map_local_override_wins() {
     let campaign = valid_campaign();

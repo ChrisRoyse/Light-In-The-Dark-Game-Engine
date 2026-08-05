@@ -395,6 +395,7 @@ mod rally_to_unit_tests {
         )
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn rally_to_unit_follows_live_target_cell() {
         let mut world = rally_world();

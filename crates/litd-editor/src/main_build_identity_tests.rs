@@ -58,6 +58,7 @@ fn init_repo_with_commit(dir: &Path) -> String {
     git_rev_parse_head(dir)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sha256_file_reads_physical_file_bytes() {
     // #1535: TestTempDir auto-cleans on Drop.
@@ -73,6 +74,7 @@ fn sha256_file_reads_physical_file_bytes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn repo_head_reader_resolves_loose_ref() {
     // #1535: TestTempDir auto-cleans on Drop.
@@ -93,6 +95,7 @@ fn repo_head_reader_resolves_loose_ref() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn repo_head_reader_resolves_packed_ref() {
     // #1535: TestTempDir auto-cleans on Drop.
@@ -115,6 +118,7 @@ fn repo_head_reader_resolves_packed_ref() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn resolve_common_dir_handles_absent_relative_and_absolute() {
     // #1770: git only ever writes a relative `../..` commondir, but the reader must also
@@ -145,6 +149,7 @@ fn resolve_common_dir_handles_absent_relative_and_absolute() {
     assert_eq!(resolve_common_dir(&wt_abs), shared_canon);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reader_matches_git_cli_in_main_and_linked_worktree() {
     // #1770: a REAL repo + REAL linked worktree. The worktree's branch ref lives only in
@@ -183,6 +188,7 @@ fn reader_matches_git_cli_in_main_and_linked_worktree() {
     assert_eq!(read_repo_head_commit(&wt).unwrap(), wt_truth);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reader_matches_git_cli_when_worktree_refs_are_packed() {
     // #1770 edge: `git pack-refs --all` moves the worktree branch head out of a loose
@@ -214,6 +220,7 @@ fn reader_matches_git_cli_when_worktree_refs_are_packed() {
     assert_eq!(read_repo_head_commit(&wt).unwrap(), wt_truth);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reader_matches_git_cli_for_detached_head_worktree() {
     // #1770 edge: a detached-HEAD worktree stores the raw 40-hex commit in per-worktree

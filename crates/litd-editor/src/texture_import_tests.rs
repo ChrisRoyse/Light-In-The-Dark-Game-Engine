@@ -9,6 +9,7 @@ const REAL_JPG: &str = "sources/quaternius/game-kit/junkfood/Blender/Textures/Cu
 const REAL_NORMAL_PNG: &str = "extracted/quaternius/manual-game-kit/universalbasecharacters/Universal_Base_Characters_Standard/Universal_Base_Characters_Standard/Base_Characters/Textures/T_Eye_Normal.png";
 const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn imports_real_png_and_jpg_to_basis_and_bc7() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -95,6 +96,7 @@ fn imports_real_png_and_jpg_to_basis_and_bc7() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn atlas_and_artifacts_are_written_and_read_back_from_disk() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -161,6 +163,7 @@ fn atlas_and_artifacts_are_written_and_read_back_from_disk() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn encodes_real_png_to_parseable_ktx2_bytes() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -199,6 +202,7 @@ fn encodes_real_png_to_parseable_ktx2_bytes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_texture_inputs_fail_loud_without_source_mutation() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();

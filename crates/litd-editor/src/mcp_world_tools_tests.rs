@@ -13,6 +13,7 @@ use crate::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue918_world_mcp_tools_build_edit_and_read_real_document() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -115,6 +116,7 @@ fn issue918_world_mcp_tools_build_edit_and_read_real_document() {
     assert_eq!(after["ledger_exists"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue918_world_mcp_tools_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

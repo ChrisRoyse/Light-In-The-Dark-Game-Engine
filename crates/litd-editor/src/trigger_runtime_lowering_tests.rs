@@ -83,6 +83,7 @@ fn code(error: litd_engine::EngineError) -> String {
     error.code().to_string()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_first_cut_graph_lowers_to_typed_nodes() {
     let authored = state(
@@ -181,6 +182,7 @@ fn issue1851_first_cut_graph_lowers_to_typed_nodes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_region_constructs_rejected_naming_1856() {
     let authored = state(
@@ -236,6 +238,7 @@ fn issue1851_region_constructs_rejected_naming_1856() {
     assert!(error.to_string().contains("1856"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_out_of_scope_constructs_rejected_loud() {
     // Out-of-scope event.
@@ -328,6 +331,7 @@ fn issue1851_out_of_scope_constructs_rejected_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_dangling_references_rejected() {
     // Unknown unit object id.
@@ -404,6 +408,7 @@ fn issue1851_dangling_references_rejected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1851_wasm_escape_rejected() {
     let mut wasm_graph = graph(

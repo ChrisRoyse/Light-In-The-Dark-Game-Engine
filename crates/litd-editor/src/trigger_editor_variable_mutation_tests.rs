@@ -6,6 +6,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn variable_type_defaults_for_old_serialized_records() {
     let project = issue733_sample_project().expect("sample project");
@@ -23,6 +24,7 @@ fn variable_type_defaults_for_old_serialized_records() {
     old.validate().expect("old project remains valid");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn set_variable_palette_action_edits_and_executes() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -61,6 +63,7 @@ fn set_variable_palette_action_edits_and_executes() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_variable_edits_fail_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -99,6 +102,7 @@ fn invalid_variable_edits_fail_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn integer_variable_rejects_boolean_payload() {
     let mut project = issue733_sample_project().expect("sample project");

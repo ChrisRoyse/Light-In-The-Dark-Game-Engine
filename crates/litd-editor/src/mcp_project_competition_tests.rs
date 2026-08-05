@@ -16,6 +16,7 @@ use crate::mcp_project_social_test_support::{
     send_friendship,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1161_leaderboards_ratings_reviews_fsv() {
     let paths = prepare_competition_fixture("unit");
@@ -99,6 +100,7 @@ fn issue1161_leaderboards_ratings_reviews_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1161_rankings_edges_fail_closed_without_state_drift() {
     let paths = prepare_competition_fixture("edges");

@@ -19,6 +19,7 @@ use crate::{
     calyx_content_tests::unique_vault_dir,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn multi_anchor_builder_admits_exact_real_ensemble_cards() {
     let names = fixture_roster_names();
@@ -60,6 +61,7 @@ fn multi_anchor_builder_admits_exact_real_ensemble_cards() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn assay_rejects_each_flipped_identity_dimension() {
     let names = fixture_roster_names();
@@ -125,6 +127,7 @@ fn assert_flip_rejected(
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn a37_admission_writer_refuses_diagnostic_report() {
     let vault_dir = unique_vault_dir("a37-writer-refuses-diagnostic");

@@ -14,6 +14,7 @@ use crate::mcp_harness_tools::{
     read_mcp_harness_aster_ledger, read_mcp_harness_state,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1175_headless_reference_scene_diff_reads_real_pixels_and_aster_rows() {
     let root = test_root("headless_reference");
@@ -70,6 +71,7 @@ fn issue1175_headless_reference_scene_diff_reads_real_pixels_and_aster_rows() {
     print_state_summary("issue1175 headless after", &state_path, &aster_dir);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1175_visual_diff_edges_flag_failures_and_preserve_state() {
     let root = test_root("edges");

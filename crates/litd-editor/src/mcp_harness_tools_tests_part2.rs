@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1178_agent_harness_tools_full_cycle_and_read_real_state() {
     let root = test_root("unit");

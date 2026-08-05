@@ -197,6 +197,7 @@ fn short_hash(hash: &str) -> &str {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue900_help_surface_keeps_one_answer_and_real_selection_readback() {
         let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -212,6 +213,7 @@ mod tests {
         assert!(runtime.contextual_help_error.is_empty());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue900_help_surface_exposes_fail_loud_query_errors() {
         let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -227,6 +229,7 @@ mod tests {
         assert!(runtime.last_command_error_message().is_some());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue900_help_action_records_command_and_selection_source_of_truth() {
         let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();

@@ -310,6 +310,7 @@ mod tests {
     // parallel test runner cannot cross their env-var lifetimes.
     static FSV_STATS_ENV_LOCK: Mutex<()> = Mutex::new(());
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn close_requested_records_source_of_truth_fields() {
         let mut lifecycle = EditorLifecycleState::default();
@@ -330,6 +331,7 @@ mod tests {
         assert_eq!(evidence.process_exit_code, "success");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn process_return_does_not_overwrite_causal_exit_reason() {
         let mut lifecycle = EditorLifecycleState::default();
@@ -341,6 +343,7 @@ mod tests {
         assert_eq!(evidence.process_exit_code, "success");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn exit_requested_tracks_non_running_lifecycle_state() {
         let mut lifecycle = EditorLifecycleState::default();
@@ -350,6 +353,7 @@ mod tests {
         assert!(lifecycle.exit_requested());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn panic_fsv_stats_write_source_of_truth_without_frame_snapshot() {
         let _guard = FSV_STATS_ENV_LOCK
@@ -397,6 +401,7 @@ mod tests {
         let _ = std::fs::remove_dir(dir);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn panic_fsv_stats_write_failure_surfaces_on_stderr_and_creates_no_file() {
         let _guard = FSV_STATS_ENV_LOCK

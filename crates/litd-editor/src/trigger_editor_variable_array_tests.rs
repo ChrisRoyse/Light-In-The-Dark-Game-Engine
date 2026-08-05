@@ -7,6 +7,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn array_defaults_sizes_and_ids_are_deterministic() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -40,6 +41,7 @@ fn array_defaults_sizes_and_ids_are_deterministic() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn indexed_set_variable_edits_and_executes_typed_array_element() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -75,6 +77,7 @@ fn indexed_set_variable_edits_and_executes_typed_array_element() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_array_indices_and_values_fail_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -109,6 +112,7 @@ fn invalid_array_indices_and_values_fail_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn referenced_array_resize_delete_and_type_changes_preserve_integrity() {
     let mut project = issue733_sample_project().expect("sample project");

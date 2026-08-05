@@ -416,6 +416,7 @@ fn error_report(error: &EngineError) -> Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1322_latest_fsv_manifest_points_at_real_report() {
     issue1322_behavior_tree_source_truth_fsv();

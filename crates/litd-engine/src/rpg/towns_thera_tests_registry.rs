@@ -9,6 +9,7 @@ use crate::rpg::{
 
 const CONFIG_ERR: &str = "LITD-RPG-STATS-INVALID-CONFIG";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn towns_thera_connections_pass_registry_referential_integrity() {
     let known = known_area_ids();
@@ -19,6 +20,7 @@ fn towns_thera_connections_pass_registry_referential_integrity() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn towns_thera_specs_fail_closed_on_malformed_input() {
     let known = known_area_ids();

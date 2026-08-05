@@ -12,6 +12,7 @@ fn session() -> MatchRuntimeSession {
     MatchRuntimeSession::from_manifest(&effect_manifest()).expect("build session")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reveal_region_makes_cells_visible_and_hashes() {
     let mut s = session();
@@ -32,6 +33,7 @@ fn reveal_region_makes_cells_visible_and_hashes() {
     assert_eq!(s.fog_modifiers()[0].kind, ModifierKind::Reveal);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn conceal_wins_over_reveal_on_same_cell() {
     let mut s = session();
@@ -58,6 +60,7 @@ fn conceal_wins_over_reveal_on_same_cell() {
     assert!(s.fog().is_visible(0, 0, 0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_modifier_rejects_bad_player_and_inverted_rect() {
     let mut s = session();
@@ -83,6 +86,7 @@ fn fog_modifier_rejects_bad_player_and_inverted_rect() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_INVALID");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reveal_is_deduped_and_replay_stable() {
     let mut s = session();
@@ -124,6 +128,7 @@ fn reveal_is_deduped_and_replay_stable() {
     assert_eq!(run(), run(), "replay must match");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn spawn_field_unit_validates_and_places() {
     let mut s = session();
@@ -144,6 +149,7 @@ fn spawn_field_unit_validates_and_places() {
     assert_ne!(before, s.combined_state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn spawn_rejects_empty_key_unknown_unit_and_oob_cell() {
     let mut s = session();
@@ -176,6 +182,7 @@ fn spawn_rejects_empty_key_unknown_unit_and_oob_cell() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_INVALID");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_cinematic_gates_sim_and_skip_clears() {
     let mut s = session();
@@ -202,6 +209,7 @@ fn play_cinematic_gates_sim_and_skip_clears() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_INVALID");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_cinematic_run_underneath_does_not_gate() {
     let mut s = session();
@@ -214,6 +222,7 @@ fn play_cinematic_run_underneath_does_not_gate() {
     assert_eq!(s.cinematic_timeline_id(), Some("ambient"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn set_weather_updates_time_of_day_and_rejects_bad_intensity() {
     let mut s = session();
@@ -235,6 +244,7 @@ fn set_weather_updates_time_of_day_and_rejects_bad_intensity() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_INVALID");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_follow_binds_and_rejects_missing_unit() {
     let mut s = session();

@@ -358,6 +358,7 @@ const fn fog_pbr() -> [f32; 4] {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn atmospheric_light_layers_add_bounded_renderable_primitives() {
         let mut build = CompositionBuild::default();

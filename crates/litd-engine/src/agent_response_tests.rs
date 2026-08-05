@@ -9,6 +9,7 @@ use crate::agent_response::{
     validate_proposal_body,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_schema_compiles_and_is_stable() {
     // A bad DTO change must fail the gate, not the game.
@@ -25,6 +26,7 @@ fn agent_response_schema_compiles_and_is_stable() {
     assert_eq!(proposal_schema_sha256().len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_admits_an_in_contract_proposal() {
     let proposal = validate_proposal_body(
@@ -49,6 +51,7 @@ const _: () = assert!(OUT_OF_RANGE_AXIS_MILLI > PROPOSAL_MAX_AXIS_MILLI);
 ///
 /// `250000` fits an `i32` perfectly happily, so serde alone would accept this body and hand the
 /// engine a proposal 31x outside the type's ceiling. Only the JSON Schema `maximum` catches it.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_out_of_range_number_that_serde_alone_would_accept() {
     let body = r#"{"agent_id":"guard","target_body":2,
@@ -73,6 +76,7 @@ fn agent_response_rejects_out_of_range_number_that_serde_alone_would_accept() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_an_unknown_verb_and_names_the_closed_vocabulary() {
     let errors = validate_proposal_body(
@@ -90,6 +94,7 @@ fn agent_response_rejects_an_unknown_verb_and_names_the_closed_vocabulary() {
     assert!(errors[0].message.contains("closed vocabulary"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_an_unknown_top_level_field() {
     let errors = validate_proposal_body(
@@ -103,6 +108,7 @@ fn agent_response_rejects_an_unknown_top_level_field() {
 }
 
 /// The classic injection shape: prose where a closed enum belongs.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_free_text_where_an_enum_was_required() {
     let errors = validate_proposal_body(
@@ -114,6 +120,7 @@ fn agent_response_rejects_free_text_where_an_enum_was_required() {
     assert!(!errors.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_an_overlong_rationale() {
     let body = format!(
@@ -128,6 +135,7 @@ fn agent_response_rejects_an_overlong_rationale() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_a_body_that_is_not_json_at_all() {
     let errors = validate_proposal_body("I'm sorry, I can't help with that.")
@@ -136,6 +144,7 @@ fn agent_response_rejects_a_body_that_is_not_json_at_all() {
     assert!(errors[0].message.contains("not valid JSON"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_rejects_an_out_of_range_body_index() {
     let errors = validate_proposal_body(
@@ -152,6 +161,7 @@ fn agent_response_rejects_an_out_of_range_body_index() {
 
 /// Movement is measured with CEILING rounding on the response path. Truncation (what the authored
 /// path uses) would hand a model asking for 1.999 units a free sub-unit above the envelope.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_movement_units_round_up_not_down() {
     let proposal = validate_proposal_body(
@@ -167,6 +177,7 @@ fn agent_response_movement_units_round_up_not_down() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_hold_is_a_first_class_answer() {
     let proposal = validate_proposal_body(
@@ -177,6 +188,7 @@ fn agent_response_hold_is_a_first_class_answer() {
     assert_eq!(proposal.verb.movement_units_ceil(), 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_validator_reports_every_violation_not_just_the_first() {
     // Two independent violations: an out-of-range axis AND an overlong-by-type body index.
@@ -195,6 +207,7 @@ fn agent_response_validator_reports_every_violation_not_just_the_first() {
 
 /// Adding a verb must not silently break the diagnostic path: the vocabulary reported to a
 /// caller is read out of the schema, so it can never go stale relative to the Rust enum.
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_response_error_vocabulary_is_derived_from_the_schema_not_hardcoded() {
     let errors = validate_proposal_body(

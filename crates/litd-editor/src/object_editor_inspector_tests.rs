@@ -4,6 +4,7 @@ use crate::object_editor::issue732_base_document;
 // #1485 finding 6: prove the inspector cache reuses the built view while the generation is
 // unchanged and rebuilds (reflecting the mutation) the moment the generation advances.
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn builds_view_for_initial_generation() {
     let document = issue732_base_document();
@@ -18,6 +19,7 @@ fn builds_view_for_initial_generation() {
     assert_eq!(cache.cached_generation(), Some(0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reuses_cached_view_when_generation_unchanged() {
     let mut document = issue732_base_document();
@@ -40,6 +42,7 @@ fn reuses_cached_view_when_generation_unchanged() {
     assert_eq!(cache.cached_generation(), Some(0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rebuilds_when_generation_advances() {
     let mut document = issue732_base_document();
@@ -62,6 +65,7 @@ fn rebuilds_when_generation_advances() {
     assert_eq!(cache.cached_generation(), Some(1));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_selection_yields_no_validation() {
     let document = issue732_base_document();

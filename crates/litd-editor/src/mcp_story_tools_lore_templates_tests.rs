@@ -7,6 +7,7 @@ use crate::mcp_story_tools::{
     read_lore_template_ledger, read_mcp_story_state,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1054_lore_templates_generate_original_starting_points() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -75,6 +76,7 @@ fn issue1054_lore_templates_generate_original_starting_points() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1054_lore_templates_edges_fail_closed_without_mutation() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

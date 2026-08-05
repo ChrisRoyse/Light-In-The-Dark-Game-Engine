@@ -12,6 +12,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue869_places_no_code_spatial_audio_emitter_with_readback() {
     let mut document = test_document("place");
@@ -50,6 +51,7 @@ fn issue869_places_no_code_spatial_audio_emitter_with_readback() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue869_rejects_invalid_audio_emitter_without_mutating_document() {
     let mut document = test_document("reject");

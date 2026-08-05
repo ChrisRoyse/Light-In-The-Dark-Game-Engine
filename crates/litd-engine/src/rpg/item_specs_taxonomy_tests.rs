@@ -21,6 +21,7 @@ use crate::{
 
 // -- #1683 wear-slot model ----------------------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_racial_pilot_occupies_claws_slot() {
     let spec = felisar_warclaws_spec();
@@ -31,6 +32,7 @@ fn issue1683_racial_pilot_occupies_claws_slot() {
     assert_eq!(spec.wear.gating_race_ids, vec!["race.felisar".to_string()]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_every_wear_slot_maps_to_an_attachment_point() {
     // #782 render contract: every worn slot has a model attachment point; only
@@ -50,6 +52,7 @@ fn issue1683_every_wear_slot_maps_to_an_attachment_point() {
     assert_eq!(WearSlot::Wings.attachment_point(), Some("attach.wings"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_slot_id_round_trips_and_rejects_bogus() {
     for slot in WearSlot::ALL {
@@ -60,6 +63,7 @@ fn issue1683_slot_id_round_trips_and_rejects_bogus() {
     assert_eq!(WearSlot::from_id(""), None);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_only_racial_slots_are_gated() {
     let racial = [
@@ -77,6 +81,7 @@ fn issue1683_only_racial_slots_are_gated() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_wear_gating_form_edges_fail_closed() {
     // A racial slot MUST name at least one gating race id.
@@ -110,6 +115,7 @@ fn issue1683_wear_gating_form_edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_racial_gating_referential_integrity_against_race_corpus() {
     // The registry is DERIVED from the authored RaceSpec corpus (single source of
@@ -133,6 +139,7 @@ fn issue1683_racial_gating_referential_integrity_against_race_corpus() {
     assert!(error.to_string().contains("race.does_not_exist"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1683_registry_rejects_duplicate_race_id() {
     let mut races = all_batch_race_specs();
@@ -146,6 +153,7 @@ fn issue1683_registry_rejects_duplicate_race_id() {
 
 // -- #1684 type taxonomy + consumables ----------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1684_consumable_pilots_carry_their_kind() {
     let cases = [
@@ -163,6 +171,7 @@ fn issue1684_consumable_pilots_carry_their_kind() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1684_staff_charge_economy_is_sound() {
     let spec = oak_lightning_staff_spec();
@@ -176,6 +185,7 @@ fn issue1684_staff_charge_economy_is_sound() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1684_potion_persists_and_reads_back_kind() {
     let spec = healing_draught_spec();
@@ -190,6 +200,7 @@ fn issue1684_potion_persists_and_reads_back_kind() {
     assert_eq!(row.payload["kind_payload"]["payload"]["spell_level"], 18);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1684_payload_validation_fails_loud_on_bad_payloads() {
     // Potion with a zero spell level (never casts).
@@ -241,6 +252,7 @@ fn issue1684_payload_validation_fails_loud_on_bad_payloads() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1684_kind_payload_mismatch_fails_at_spec_level() {
     // FSV edge: kind/payload mismatch -- a non-combat kind carrying weapon dice.

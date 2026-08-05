@@ -22,6 +22,7 @@ use crate::mcp_object_tools::mcp_object_tools_store::{
     McpObjectToolRecord, read_mcp_object_tool_ledger, write_mcp_object_tool_ledger,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1521_agent_ledger_appends_across_writes_fsv() {
     let (run, root) = artifact_dir("issue1521_agent_ledger_append", "stores").unwrap();
@@ -107,6 +108,7 @@ fn issue1521_agent_ledger_appends_across_writes_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1521_object_ledger_appends_across_writes_fsv() {
     let (run, root) = artifact_dir("issue1521_object_ledger_append", "stores").unwrap();

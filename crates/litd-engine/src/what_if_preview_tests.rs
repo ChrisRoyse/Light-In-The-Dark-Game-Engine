@@ -26,6 +26,7 @@ use crate::{EngineError, fsv_artifacts::begin_issue_run};
 const DOMAIN: &str = "issue1197";
 const TEST_TS: u64 = 1_785_599_197;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn preview_persists_known_consequence_tree_and_reopens_source_truth() {
     let root = test_root("happy");
@@ -89,6 +90,7 @@ fn preview_persists_known_consequence_tree_and_reopens_source_truth() {
     assert!(!readback.assay_rows.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn insufficient_bits_fail_closed_and_persist_rejection() {
     let root = test_root("insufficient");
@@ -127,6 +129,7 @@ fn insufficient_bits_fail_closed_and_persist_rejection() {
     assert_eq!(readback.preview_ledger_rows.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cycle_edge_is_guarded_without_revisiting_root() {
     let root = test_root("cycle");
@@ -157,6 +160,7 @@ fn cycle_edge_is_guarded_without_revisiting_root() {
     assert!(result.diagnostics.cycle_guard_satisfied);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn low_confidence_prediction_prunes_downstream_tree() {
     let root = test_root("low-confidence");

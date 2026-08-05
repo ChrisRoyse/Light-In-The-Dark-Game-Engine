@@ -16,6 +16,7 @@ use crate::hud_ui_builder::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue872_hud_ui_builder_mcp_writes_and_reads_real_state() {
     let (_fsv_run, root) =
@@ -75,6 +76,7 @@ fn issue872_hud_ui_builder_mcp_writes_and_reads_real_state() {
     assert!(ledger_path.exists());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue872_hud_ui_builder_edges_fail_closed_without_writing() {
     let (_fsv_run, root) =

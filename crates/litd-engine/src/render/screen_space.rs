@@ -362,6 +362,7 @@ fn invalid_screen<T>(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn plan_includes_ssao_motion_taa_fxaa_and_optional_ssr() {
         let settings = ScreenSpaceSettings {
@@ -382,6 +383,7 @@ mod tests {
         assert_eq!(plan.pass_count(ScreenSpacePassKind::TaaResolve), 1);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn jitter_sequence_is_deterministic() {
         let jitter = frame_jitter(AntiAliasingSettings::default(), 0, 1920, 1080).unwrap();
@@ -390,6 +392,7 @@ mod tests {
         assert!((jitter.pixel_offset.y + 0.16666666).abs() < 0.0001);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn ssao_and_taa_references_are_bounded() {
         let ao = ssao_reference(
@@ -411,6 +414,7 @@ mod tests {
         assert!(taa.min_element() >= 0.0 && taa.max_element() <= 1.0);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn invalid_msaa_fails_loud() {
         let mut settings = ScreenSpaceSettings::default();

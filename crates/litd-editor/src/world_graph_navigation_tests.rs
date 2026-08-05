@@ -2,6 +2,7 @@ use std::fs;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn traverses_fewest_hops_and_highest_score_differently() {
     let graph = fixture_graph();
@@ -51,6 +52,7 @@ fn traverses_fewest_hops_and_highest_score_differently() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unreachable_and_hop_cap_are_explicit_reports() {
     let graph = fixture_graph();
@@ -89,6 +91,7 @@ fn unreachable_and_hop_cap_are_explicit_reports() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_zero_weight_graph_fails_closed() {
     let mut graph = fixture_graph();
@@ -111,6 +114,7 @@ fn invalid_zero_weight_graph_fails_closed() {
     println!("issue1205 edge=invalid_zero_weight error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ledger_persists_to_aster_and_reads_back() {
     let graph = fixture_graph();

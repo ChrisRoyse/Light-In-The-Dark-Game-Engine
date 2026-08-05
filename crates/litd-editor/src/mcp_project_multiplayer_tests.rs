@@ -22,6 +22,7 @@ const PNG_1X1_RGBA: &[u8] = &[
     253, 167, 197, 129, 218, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ];
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1159_multiplayer_host_join_party_matchmake_fsv() {
     let paths = prepare_hub_fixture("unit");
@@ -93,6 +94,7 @@ fn issue1159_multiplayer_host_join_party_matchmake_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1159_multiplayer_edges_fail_closed_without_state_drift() {
     let paths = prepare_hub_fixture("edges");

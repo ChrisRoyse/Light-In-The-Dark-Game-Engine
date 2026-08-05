@@ -20,6 +20,7 @@ fn selection_graph(actions: Vec<TriggerAction>) -> LoweredTriggerGraph {
     .expect("lower selection graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_selection_is_sorted_deduped_and_deterministic() {
     let manifest = manifest_with(Some(selection_graph(vec![TriggerAction::SelectUnits {
@@ -59,6 +60,7 @@ fn issue804_map_init_selection_is_sorted_deduped_and_deterministic() {
     assert_eq!(run(), run(), "identical selections must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_empty_selection_replaces_existing_selection() {
     let manifest = manifest_with(Some(selection_graph(vec![
@@ -86,6 +88,7 @@ fn issue804_empty_selection_replaces_existing_selection() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_selection_player_rejected_before_play() {
     let manifest = manifest_with(Some(selection_graph(vec![TriggerAction::SelectUnits {
@@ -102,6 +105,7 @@ fn issue804_missing_selection_player_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_selection_unit_rejected_before_play() {
     let manifest = manifest_with(Some(selection_graph(vec![TriggerAction::SelectUnits {

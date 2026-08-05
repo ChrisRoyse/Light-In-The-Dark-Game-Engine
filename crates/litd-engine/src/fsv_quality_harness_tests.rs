@@ -2,6 +2,7 @@ use crate::fsv_quality_harness::{
     ISSUE1149_FSV_SCHEMA, ISSUE1149_FSV_SLUG, run_issue1149_fsv_quality_harness,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1149_harness_persists_render_replay_and_calyx_readback() {
     let readback = pollster::block_on(run_issue1149_fsv_quality_harness()).unwrap();

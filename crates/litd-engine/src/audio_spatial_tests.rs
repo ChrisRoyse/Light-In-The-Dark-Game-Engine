@@ -9,6 +9,7 @@ use crate::{
     fsv_artifacts::begin_issue_run,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1127_spatial_audio_state_and_snapshot_readback() {
     let run = begin_issue_run("issue1127_spatial_audio_3d").unwrap();

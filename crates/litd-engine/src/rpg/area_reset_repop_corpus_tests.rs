@@ -35,6 +35,7 @@ fn registry_ids() -> BTreeSet<String> {
         .collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_dump_reset_profiles() {
     // Diagnostic (printed under --nocapture): every corpus area, its kind, and its
@@ -56,6 +57,7 @@ fn issue1668_dump_reset_profiles() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_every_authored_area_has_reset_repop() {
     let corpus = full_authored_corpus();
@@ -141,6 +143,7 @@ fn issue1668_every_authored_area_has_reset_repop() {
     assert_eq!(readback.table_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_policy_matches_kind_for_representatives() {
     // Prove the by-kind derivation is faithful for one representative of each kind
@@ -177,6 +180,7 @@ fn issue1668_policy_matches_kind_for_representatives() {
     assert_eq!(repop_policy_for_kind(AreaKind::Lair), RepopPolicy::BossLair);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_missing_coverage_fails_loud_by_name() {
     // Edge: drop one area's profile and prove the coverage lint fails loud naming
@@ -198,6 +202,7 @@ fn issue1668_missing_coverage_fails_loud_by_name() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_bogus_cadence_fails_loud_by_name() {
     // Edge: an occupied-reset FASTER than the empty-reset inverts the CF helpfile 98
@@ -215,6 +220,7 @@ fn issue1668_bogus_cadence_fails_loud_by_name() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_bogus_scarcity_flag_fails_loud() {
     // Edge: a profile claiming capped items respawn while held violates the scarcity
@@ -229,6 +235,7 @@ fn issue1668_bogus_scarcity_flag_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_bogus_policy_flag_fails_loud() {
     // Edge: a road that claims a boss timer disagrees with its RoadPatrol
@@ -258,6 +265,7 @@ fn issue1668_bogus_policy_flag_fails_loud() {
     assert!(validate_area_reset_repop(&bogus).is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1668_persists_and_reads_back_from_calyx() {
     let corpus = full_authored_corpus();

@@ -9,6 +9,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue913_exports_mood_beats_to_music_and_ambience_runtime_cues() {
     let root = test_root("export");
@@ -60,6 +61,7 @@ fn issue913_exports_mood_beats_to_music_and_ambience_runtime_cues() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue913_missing_mood_binding_fails_without_exporting_cues() {
     let root = test_root("missing");

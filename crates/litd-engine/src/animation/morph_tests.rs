@@ -12,6 +12,7 @@ use crate::{
 
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn samples_real_gltf_morph_weight_animation_and_uploads_weights() {
     let (path, relative) = write_minimal_morph_gltf("happy");
@@ -46,6 +47,7 @@ fn samples_real_gltf_morph_weight_animation_and_uploads_weights() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn morphing_shader_contract_validates_weight_and_delta_bindings() {
     let plan = build_morphing_shader_plan(ShaderSystemSettings::default()).unwrap();
@@ -63,6 +65,7 @@ fn morphing_shader_contract_validates_weight_and_delta_bindings() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn no_morph_targets_fail_loud() {
     match load_gltf_morph_target_animation_asset(workspace_path(GATE_GLB), GATE_GLB) {
@@ -73,6 +76,7 @@ fn no_morph_targets_fail_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_morph_clip_and_time_bounds_fail_loud() {
     let (path, relative) = write_minimal_morph_gltf("edges");

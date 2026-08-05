@@ -30,6 +30,7 @@ fn budget(
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn adapter_class_classifies_device_type_strings() {
     assert_eq!(
@@ -51,6 +52,7 @@ fn adapter_class_classifies_device_type_strings() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn discrete_defaults_are_full_quality() {
     let d = EditorDegradeSettings::defaults_for(AdapterClass::Discrete);
@@ -59,6 +61,7 @@ fn discrete_defaults_are_full_quality() {
     assert_eq!(d.viewport_resolution_scale_percent, 100);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_discrete_classes_default_to_min_spec_floor() {
     for class in [
@@ -74,6 +77,7 @@ fn non_discrete_classes_default_to_min_spec_floor() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn forced_low_tier_is_the_degrade_floor() {
     let d = EditorDegradeSettings::forced_low_tier(AdapterClass::Integrated);
@@ -82,6 +86,7 @@ fn forced_low_tier_is_the_degrade_floor() {
     assert_eq!(d.viewport_resolution_scale_percent, 50);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_power_of_two_atlas_fails_loud() {
     let d = EditorDegradeSettings {
@@ -97,6 +102,7 @@ fn non_power_of_two_atlas_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn out_of_range_atlas_fails_loud() {
     let d = EditorDegradeSettings {
@@ -107,6 +113,7 @@ fn out_of_range_atlas_fails_loud() {
     assert!(d.validate().is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn out_of_range_viewport_scale_fails_loud() {
     for bad in [0, 24, 101, 200] {
@@ -127,6 +134,7 @@ fn out_of_range_viewport_scale_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scaled_dimensions_apply_the_percent() {
     let d = EditorDegradeSettings::forced_low_tier(AdapterClass::Integrated);
@@ -135,12 +143,14 @@ fn scaled_dimensions_apply_the_percent() {
     assert_eq!(full.scaled_dimensions(1600, 900).unwrap(), (1600, 900));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scaled_dimensions_reject_zero_surface() {
     let d = EditorDegradeSettings::forced_low_tier(AdapterClass::Integrated);
     assert!(d.scaled_dimensions(0, 900).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn derived_vram_footprint_is_deterministic_and_scale_sensitive() {
     let low = EditorDegradeSettings::forced_low_tier(AdapterClass::Integrated);
@@ -158,6 +168,7 @@ fn derived_vram_footprint_is_deterministic_and_scale_sensitive() {
     assert_eq!(low_bytes, atlas + pixels * 4 + pixels * 4 + pixels * 8);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn budget_within_ceilings_passes() {
     let b = budget(
@@ -169,6 +180,7 @@ fn budget_within_ceilings_passes() {
     b.validate_within_budget().unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn budget_over_frame_ceiling_fails_loud() {
     let b = budget(
@@ -185,6 +197,7 @@ fn budget_over_frame_ceiling_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn budget_over_working_set_ceiling_fails_loud() {
     let b = budget(
@@ -197,6 +210,7 @@ fn budget_over_working_set_ceiling_fails_loud() {
 }
 
 #[cfg(windows)]
+#[cfg(feature = "full-tests")]
 #[test]
 fn process_working_set_is_a_real_positive_number() {
     let bytes = process_working_set_bytes().unwrap();

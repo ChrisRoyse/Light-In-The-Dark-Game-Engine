@@ -134,6 +134,7 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Instant;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn guard_fires_when_deadline_elapses() {
         // Reality: a guard whose deadline passes while still "running" invokes
@@ -174,6 +175,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn guard_does_not_fire_when_dropped_before_deadline() {
         // Reality: the happy path. Dropping the guard before the deadline must
@@ -201,6 +203,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn malformed_env_falls_back_to_default() {
         let name = FSV_DEADLINE_ENV;

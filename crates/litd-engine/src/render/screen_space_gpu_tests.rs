@@ -13,6 +13,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1335_screen_space_gpu_dispatches_planned_passes() {
     pollster::block_on(issue1335_fsv()).unwrap();

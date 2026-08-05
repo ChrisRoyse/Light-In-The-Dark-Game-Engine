@@ -24,6 +24,7 @@ fn spec(agent: &str, role: &str, tier: i64, min_milli: i64) -> InfernalBossRunti
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn engages_party_meeting_threshold() {
     let boss = spec("agent.test.warden", "circle_lord", 7, 650);
@@ -31,6 +32,7 @@ fn engages_party_meeting_threshold() {
     assert_eq!(boss_engages(&boss, 900), BossEngagement::Engages);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn withholds_party_below_threshold_with_frozen_value() {
     let boss = spec("agent.test.warden", "circle_lord", 7, 650);
@@ -43,6 +45,7 @@ fn withholds_party_below_threshold_with_frozen_value() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn raising_the_frozen_minimum_moves_the_engagement_boundary() {
     // The same 700-strength party that a min-700 boss engages is withheld once the authored minimum
@@ -60,6 +63,7 @@ fn raising_the_frozen_minimum_moves_the_engagement_boundary() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn apex_selects_the_authored_apex_tyrant() {
     let roster = InfernalBossRuntimeRoster {
@@ -81,6 +85,7 @@ fn apex_selects_the_authored_apex_tyrant() {
     assert!(roster.boss("agent.absent").is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn apex_is_none_when_roster_has_only_circle_lords() {
     let roster = InfernalBossRuntimeRoster {
@@ -89,6 +94,7 @@ fn apex_is_none_when_roster_has_only_circle_lords() {
     assert!(roster.apex().is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn from_frozen_errors_loud_when_no_boss_rows() {
     // An empty frozen table has no boss rows: building the roster must fail loudly with the

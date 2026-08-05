@@ -416,6 +416,7 @@ mod tests {
         EditorMode::AiCoAuthor,
     ];
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn top_bar_keeps_full_labels_at_wide_fsv_size() {
         let layout = TopBarLayout::new(1252.0, 33.0, &MODES, false);
@@ -428,6 +429,7 @@ mod tests {
         assert!(layout.mode_width(EditorMode::AiCoAuthor) >= 126.0);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn top_bar_keeps_primary_controls_inside_enforced_minimum() {
         let layout = TopBarLayout::new(950.0, 27.0, &MODES, false);

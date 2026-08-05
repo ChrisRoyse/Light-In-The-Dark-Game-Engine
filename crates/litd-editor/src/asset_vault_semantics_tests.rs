@@ -2,6 +2,7 @@ use crate::asset_vault::AssetVaultCatalog;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn real_catalog_exposes_issue1242_semantic_coverage() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -35,6 +36,7 @@ fn real_catalog_exposes_issue1242_semantic_coverage() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn audio_only_real_subset_fails_ed11_semantic_coverage() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -67,6 +69,7 @@ fn audio_only_real_subset_fails_ed11_semantic_coverage() {
     assert!(error.contains("architecture=0<500"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn pbr_surface_only_real_subset_fails_character_and_audio_coverage() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -105,6 +108,7 @@ fn pbr_surface_only_real_subset_fails_character_and_audio_coverage() {
     assert!(error.contains("audio=0<100"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_real_subset_fails_before_status_is_reported() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();

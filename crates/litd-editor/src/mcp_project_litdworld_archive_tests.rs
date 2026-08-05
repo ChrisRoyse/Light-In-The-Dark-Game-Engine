@@ -13,6 +13,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1316_litdworld_paths_are_verified_archives() {
     let (run, root) =

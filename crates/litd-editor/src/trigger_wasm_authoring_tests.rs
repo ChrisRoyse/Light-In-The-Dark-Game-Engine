@@ -32,6 +32,7 @@ fn gui_program() -> WasmGuiProgram {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gui_program_round_trips_through_wat_and_physical_metadata() {
     let program = gui_program();
@@ -49,6 +50,7 @@ fn gui_program_round_trips_through_wat_and_physical_metadata() {
     assert_eq!(raise_gui_program(&escape).unwrap(), program);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_prepared_escape_mutates_real_fixed_state() {
     let escape = lower_gui_program(&gui_program()).unwrap();
@@ -60,6 +62,7 @@ fn editor_prepared_escape_mutates_real_fixed_state() {
     assert_eq!(stats.fixed_state_hash, runtime.state().state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn arbitrary_wat_is_valid_text_only_and_fails_gui_raise_loud() {
     let mut escape = WasmEscape {
@@ -77,6 +80,7 @@ fn arbitrary_wat_is_valid_text_only_and_fails_gui_raise_loud() {
     assert!(error.contains("no reversible GUI metadata"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn authored_source_and_artifact_tamper_fail_closed() {
     let mut escape = lower_gui_program(&gui_program()).unwrap();
@@ -95,6 +99,7 @@ fn authored_source_and_artifact_tamper_fail_closed() {
     assert!(error.contains("persisted artifact does not match authored source"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gui_slot_and_fuel_limits_are_enforced() {
     let mut program = gui_program();
@@ -116,6 +121,7 @@ fn gui_slot_and_fuel_limits_are_enforced() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn stale_lua_graph_schema_is_rejected_instead_of_ignored() {
     let json = serde_json::json!({
@@ -134,6 +140,7 @@ fn stale_lua_graph_schema_is_rejected_instead_of_ignored() {
     assert!(error.contains("unknown field `lua_escape`"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn supplied_artifact_must_equal_deterministic_lowering() {
     let mut escape = WasmEscape {
@@ -158,6 +165,7 @@ fn supplied_artifact_must_equal_deterministic_lowering() {
     assert!(error.contains("does not match deterministic lowering output"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gui_metadata_must_regenerate_the_authored_wat() {
     let mut escape = lower_gui_program(&gui_program()).unwrap();
@@ -174,6 +182,7 @@ fn gui_metadata_must_regenerate_the_authored_wat() {
     assert!(error.contains("does not regenerate the authored WAT"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn persisted_trigger_state_revalidates_embedded_wasm_integrity() {
     let mut escape = lower_gui_program(&gui_program()).unwrap();

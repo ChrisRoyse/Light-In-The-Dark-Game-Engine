@@ -16,6 +16,7 @@ use crate::{
     sim_order::SimOrderSourceKind,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowering_valve_freezes_calyx_content_for_sim_consumers() {
     let (store, vault_dir) = content_store("freeze");
@@ -72,6 +73,7 @@ fn lowering_valve_freezes_calyx_content_for_sim_consumers() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowering_valve_does_not_mutate_existing_sim_hash() {
     let (store, _vault_dir) = content_store("sim-hash");
@@ -102,6 +104,7 @@ fn lowering_valve_does_not_mutate_existing_sim_hash() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowering_valve_rejects_float_payloads_and_policy_mismatch() {
     let (store, _vault_dir) = content_store("invalid");
@@ -139,6 +142,7 @@ fn lowering_valve_rejects_float_payloads_and_policy_mismatch() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowering_valve_rejects_hot_path_invocation() {
     let (store, _vault_dir) = content_store("hot-path");

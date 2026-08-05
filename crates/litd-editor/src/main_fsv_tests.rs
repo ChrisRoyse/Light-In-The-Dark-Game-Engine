@@ -7,6 +7,7 @@ use crate::{
     main_lifecycle::EditorLifecycleEvidence, main_test_support::editor_exe_for_tests,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lifecycle_stats_without_snapshot_write_failure_source_of_truth() {
     // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).

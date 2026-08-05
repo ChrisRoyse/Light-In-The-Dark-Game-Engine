@@ -11,6 +11,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn game_entities_are_typed_no_flatten_constellations() {
     let index = build_world_memory_index(&[entity_input("issue1209-typed")]).unwrap();
@@ -61,6 +62,7 @@ fn game_entities_are_typed_no_flatten_constellations() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn authored_code_slot_is_separate_from_text_and_structured_slots() {
     let mut input = entity_input("issue1209-code");
@@ -92,6 +94,7 @@ fn authored_code_slot_is_separate_from_text_and_structured_slots() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn slot_shape_mismatch_fails_closed() {
     let mut index = build_world_memory_index(&[entity_input("issue1209-shape")]).unwrap();
@@ -120,6 +123,7 @@ fn slot_shape_mismatch_fails_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn index_and_constellation_rows_persist_to_aster_and_read_back() {
     let index = build_world_memory_index(&[entity_input("issue1209-store")]).unwrap();

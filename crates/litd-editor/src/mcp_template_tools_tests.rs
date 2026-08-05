@@ -17,12 +17,14 @@ fn reset_root(root: &Path) {
     fs::create_dir_all(root).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn list_templates_tool_returns_gallery() {
     let output = call_mcp_template_tool(LIST_TEMPLATES_TOOL, json!({})).unwrap();
     assert_eq!(output.result["template_count"].as_u64().unwrap(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clone_deep_copies_and_leaves_template_untouched() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -73,6 +75,7 @@ fn clone_deep_copies_and_leaves_template_untouched() {
     assert!(!template_doc.regions.contains_key("region.mutation"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clone_into_existing_project_is_a_typed_collision() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

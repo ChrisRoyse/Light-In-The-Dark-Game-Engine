@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn grounded_request_lowers_to_valid_fingerprinted_toml() {
     let outcome =
@@ -17,6 +18,7 @@ fn grounded_request_lowers_to_valid_fingerprinted_toml() {
     assert_eq!(document.provenance.source_refs.len(), 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_request_is_refused_without_lowering() {
     let mut request = happy_request();
@@ -30,6 +32,7 @@ fn empty_request_is_refused_without_lowering() {
     assert!(outcome.lowered.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn out_of_domain_request_is_refused_without_lowering() {
     let mut request = happy_request();
@@ -46,6 +49,7 @@ fn out_of_domain_request_is_refused_without_lowering() {
     assert!(outcome.lowered.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn thin_grounding_returns_provisional_without_lowering() {
     let mut request = happy_request();
@@ -62,6 +66,7 @@ fn thin_grounding_returns_provisional_without_lowering() {
     assert!(outcome.lowered.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fingerprint_mismatch_is_rejected() {
     let outcome =
@@ -76,6 +81,7 @@ fn fingerprint_mismatch_is_rejected() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn same_seed_regenerates_same_lowered_artifact() {
     let first = generate_grounded_ability(&happy_request(), &corpus(), &assay(), &ward()).unwrap();
@@ -91,6 +97,7 @@ fn same_seed_regenerates_same_lowered_artifact() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_lowered_balance_is_rejected() {
     let outcome =

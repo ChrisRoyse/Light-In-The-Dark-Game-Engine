@@ -28,6 +28,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_object_binding_lowers_from_persisted_state_and_ledgers() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -69,6 +70,7 @@ fn agent_object_binding_lowers_from_persisted_state_and_ledgers() {
     assert_eq!(sim.attack_event_count(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn agent_object_binding_edges_fail_loud() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

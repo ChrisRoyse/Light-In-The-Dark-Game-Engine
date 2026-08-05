@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_editor_world_uses_real_stylized_nature_composition() {
     let loaded = crate::asset_vault_fixture::expect_asset_vault(

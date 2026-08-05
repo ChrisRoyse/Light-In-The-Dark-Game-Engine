@@ -27,6 +27,7 @@ fn obj(kind: &str, props: &[(&str, &str)]) -> EditorObject {
 
 // ---- #823 buffs ----
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn buff_record_extracts_full_status_and_aura() {
     let object = obj(
@@ -50,6 +51,7 @@ fn buff_record_extracts_full_status_and_aura() {
     validate_buff_record(&record).expect("built record must validate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn buff_rejects_bad_polarity_and_timed_zero_duration() {
     let bad_polarity = obj("Buff", &[("buff.polarity", "chaotic")]);
@@ -67,6 +69,7 @@ fn buff_rejects_bad_polarity_and_timed_zero_duration() {
 
 // ---- #824 upgrades ----
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upgrade_record_requires_one_value_per_level() {
     let object = obj(
@@ -88,6 +91,7 @@ fn upgrade_record_requires_one_value_per_level() {
     assert_eq!(record.applies_to.len(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upgrade_rejects_mismatched_level_vectors() {
     let object = obj(
@@ -103,6 +107,7 @@ fn upgrade_rejects_mismatched_level_vectors() {
     assert!(build_upgrade_record(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upgrade_validate_flags_bad_effect_kind() {
     let mut record = build_upgrade_record(&obj(
@@ -120,6 +125,7 @@ fn upgrade_validate_flags_bad_effect_kind() {
     assert!(validate_upgrade_record(&record).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upgrade_cross_record_rejects_dangling_tech_requires() {
     let record = build_upgrade_record(&obj(
@@ -144,6 +150,7 @@ fn upgrade_cross_record_rejects_dangling_tech_requires() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upgrade_cross_record_accepts_seeded_tech_and_unit() {
     let mut document = EditorDocument::new("calyx://world/p2-upgrade-xref-ok", "rev-1")
@@ -181,6 +188,7 @@ fn upgrade_cross_record_accepts_seeded_tech_and_unit() {
 
 // ---- #826 destructibles & doodads ----
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn destructible_enforces_armor_below_hp() {
     let object = obj(
@@ -206,6 +214,7 @@ fn destructible_enforces_armor_below_hp() {
     validate_destructible_record(&record).expect("validates");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn doodad_enforces_scale_ordering() {
     let bad = obj(
@@ -229,6 +238,7 @@ fn doodad_enforces_scale_ordering() {
     validate_doodad_record(&record).expect("validates");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowered_destructible_type_feeds_runtime_spec() {
     let record = build_destructible_record(&obj(
@@ -268,6 +278,7 @@ fn lowered_destructible_type_feeds_runtime_spec() {
     assert_eq!(spec.kind.as_str(), "gate");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowered_doodad_type_feeds_runtime_brush_and_scatters() {
     let record = build_doodad_record(&obj(
@@ -305,6 +316,7 @@ fn lowered_doodad_type_feeds_runtime_brush_and_scatters() {
     assert!(proof.doodad_placement_count >= 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowered_destructible_without_death_art_fails_runtime_bridge() {
     let record = build_destructible_record(&obj(
@@ -343,6 +355,7 @@ fn lowered_destructible_without_death_art_fails_runtime_bridge() {
 
 // ---- #828 Game Interface ----
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn interface_collects_prefixed_overrides() {
     let object = obj(
@@ -366,6 +379,7 @@ fn interface_collects_prefixed_overrides() {
     assert_eq!(record.message_font_pct, 120);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn interface_rejects_duplicate_command_cell() {
     let object = obj(
@@ -378,12 +392,14 @@ fn interface_rejects_duplicate_command_cell() {
     assert!(build_interface_record(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn interface_rejects_out_of_range_cell() {
     let object = obj("GameInterface", &[("interface.cmd.hero", "4,0")]);
     assert!(build_interface_record(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn interface_validate_flags_bad_hex_color() {
     let mut record = build_interface_record(&obj("GameInterface", &[])).expect("builds");

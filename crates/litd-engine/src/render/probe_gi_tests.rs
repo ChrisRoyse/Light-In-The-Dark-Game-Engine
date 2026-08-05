@@ -29,6 +29,7 @@ fn red_panel_scene(state: &str, sky: Vec3) -> BakeScene {
     )
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn octahedral_roundtrip_recovers_axis_and_diagonal_directions() {
     let dirs = [
@@ -52,6 +53,7 @@ fn octahedral_roundtrip_recovers_axis_and_diagonal_directions() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn grid_indexing_is_x_fastest_and_positions_follow_spacing() {
     let spec = test_spec();
@@ -64,6 +66,7 @@ fn grid_indexing_is_x_fastest_and_positions_follow_spacing() {
     assert_eq!(spec.max_corner(), Vec3::new(2.0, 2.0, 2.0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn spec_validation_rejects_degenerate_grids() {
     let mut spec = test_spec();
@@ -80,6 +83,7 @@ fn spec_validation_rejects_degenerate_grids() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn bake_is_deterministic_and_fingerprint_is_stable() {
     let spec = test_spec();
@@ -100,6 +104,7 @@ fn bake_is_deterministic_and_fingerprint_is_stable() {
     assert_eq!(readback.probe_count, 27);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fingerprint_verification_fails_on_tampered_artifact() {
     let spec = test_spec();
@@ -113,6 +118,7 @@ fn fingerprint_verification_fails_on_tampered_artifact() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn decode_round_trips_within_quantization_tolerance() {
     let spec = test_spec();
@@ -129,6 +135,7 @@ fn decode_round_trips_within_quantization_tolerance() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn irradiance_is_stronger_toward_the_emissive_panel() {
     let spec = test_spec();
@@ -146,6 +153,7 @@ fn irradiance_is_stronger_toward_the_emissive_panel() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn light_level_decreases_with_distance_from_panel() {
     let spec = ProbeGridSpec {
@@ -169,6 +177,7 @@ fn light_level_decreases_with_distance_from_panel() {
     assert!((0.0..=1.0).contains(&near));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn occluder_blocks_light_leak_behind_a_wall() {
     // Panel on -x, a wall at x=2.5 spanning the whole cross-section, shadow region at x>2.5.
@@ -202,6 +211,7 @@ fn occluder_blocks_light_leak_behind_a_wall() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn day_state_is_brighter_than_night_state() {
     let spec = ProbeGridSpec {
@@ -230,6 +240,7 @@ fn day_state_is_brighter_than_night_state() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sampling_far_outside_the_volume_fails_loud() {
     let spec = test_spec();
@@ -246,6 +257,7 @@ fn sampling_far_outside_the_volume_fails_loud() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn half_res_field_upsamples_close_to_full_resolution_query() {
     let spec = ProbeGridSpec {

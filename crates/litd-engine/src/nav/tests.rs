@@ -9,6 +9,7 @@ use crate::{
     fsv_artifacts::{begin_issue_run, issue_root},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1319_navmesh_bake_source_truth_fsv() {
     let run = begin_issue_run("issue1319_navmesh_bake").unwrap();
@@ -250,6 +251,7 @@ fn error_report(error: &EngineError) -> Value {
     })
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1319_latest_fsv_manifest_points_at_real_report() {
     let root = issue_root("issue1319_navmesh_bake");

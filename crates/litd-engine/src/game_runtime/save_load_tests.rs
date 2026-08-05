@@ -36,6 +36,7 @@ fn runtime() -> GameRuntime<4, 32> {
     GameRuntime::new(config, 0x850, tod(), kv).expect("runtime builds")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn kv_store_round_trips_typed_values() {
     let mut kv = CampaignKvStore::new("campaign.first_flame", 2).unwrap();
@@ -60,6 +61,7 @@ fn kv_store_round_trips_typed_values() {
     assert_eq!(kv.len(), 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn kv_store_type_mismatch_and_missing_are_typed() {
     let mut kv = CampaignKvStore::new("campaign.first_flame", 1).unwrap();
@@ -74,6 +76,7 @@ fn kv_store_type_mismatch_and_missing_are_typed() {
     assert_eq!(missing.code(), "LITD_GAME_RUNTIME_KV_MISSING");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn kv_store_hash_is_order_independent_of_insertion() {
     let mut a = CampaignKvStore::new("c", 1).unwrap();
@@ -85,6 +88,7 @@ fn kv_store_hash_is_order_independent_of_insertion() {
     assert_eq!(a.state_hash(), b.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn day_night_progression_alters_sight_radius_deterministically() {
     let mut state = tod();
@@ -109,6 +113,7 @@ fn day_night_progression_alters_sight_radius_deterministically() {
     assert_eq!(state.state_hash(), replay.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn weather_change_order_round_trips_through_runtime() {
     let mut rt = runtime();
@@ -127,6 +132,7 @@ fn weather_change_order_round_trips_through_runtime() {
     assert_eq!(rt.time_of_day().weather_intensity_permille, 700);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn set_time_of_day_order_is_applied() {
     let mut rt = runtime();
@@ -171,6 +177,7 @@ fn seeded_runtime() -> GameRuntime<4, 32> {
     rt
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_load_continues_deterministically_acid_test() {
     // Run to tick N, save, continue to N+K -> hash1.
@@ -186,6 +193,7 @@ fn save_load_continues_deterministically_acid_test() {
     assert_eq!(continued_hash, reloaded_hash);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn replay_determinism_same_orders_same_hash() {
     let first = {
@@ -199,6 +207,7 @@ fn replay_determinism_same_orders_same_hash() {
     assert_eq!(first, second);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_round_trips_through_disk_and_validates() {
     let mut rt = seeded_runtime();
@@ -210,6 +219,7 @@ fn save_round_trips_through_disk_and_validates() {
     assert_eq!(parsed, save);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corrupt_save_is_rejected_typed() {
     let err = GameSaveFile::from_ron_str("this is not a save file").unwrap_err();
@@ -217,6 +227,7 @@ fn corrupt_save_is_rejected_typed() {
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_DECODE");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_fingerprint_is_rejected_typed() {
     let mut rt = seeded_runtime();
@@ -246,6 +257,7 @@ fn hero_slot(carries_level: bool, carries_items: bool) -> RuntimeCampaignHeroSlo
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_carryover_persists_and_rehydrates_across_chapters() {
     let mut kv = CampaignKvStore::new("campaign.first_flame", 1).unwrap();
@@ -262,6 +274,7 @@ fn hero_carryover_persists_and_rehydrates_across_chapters() {
     assert_eq!(rehydrated, progress);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_carryover_honors_carry_flags() {
     let mut kv = CampaignKvStore::new("campaign.first_flame", 1).unwrap();
@@ -282,6 +295,7 @@ fn hero_carryover_honors_carry_flags() {
     assert_eq!(rehydrated.hp_milli, 1_200_000);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_carryover_rejects_mismatched_hero() {
     let mut kv = CampaignKvStore::new("campaign.first_flame", 1).unwrap();

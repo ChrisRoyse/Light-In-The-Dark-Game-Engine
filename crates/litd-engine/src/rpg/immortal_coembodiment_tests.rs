@@ -15,6 +15,7 @@ use crate::{
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1046_composes_ai_and_human_into_one_public_immortal() {
     let policy = ashen_reach_immortal_coembodiment_policy();
@@ -36,6 +37,7 @@ fn issue1046_composes_ai_and_human_into_one_public_immortal() {
     assert!(!readback.grants_gps_markers);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1046_issue1455_persists_coembodiment_session_as_calyx_agent_content() {
     let policy = ashen_reach_immortal_coembodiment_policy();
@@ -76,6 +78,7 @@ fn issue1046_issue1455_persists_coembodiment_session_as_calyx_agent_content() {
     assert_ne!(records[0].payload["grants_gps_markers"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1046_rejects_identity_driver_override_and_map_drift() {
     let mut map = ashen_reach_immortal_coembodiment_policy();

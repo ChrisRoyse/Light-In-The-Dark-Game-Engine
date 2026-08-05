@@ -17,6 +17,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1173_frame_oracles_persist_clean_and_single_failure_events() {
     let root = test_root("single_failures");
@@ -80,6 +81,7 @@ fn issue1173_frame_oracles_persist_clean_and_single_failure_events() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1173_frame_oracles_record_simultaneous_multi_oracle_trip() {
     let root = test_root("multi_trip");

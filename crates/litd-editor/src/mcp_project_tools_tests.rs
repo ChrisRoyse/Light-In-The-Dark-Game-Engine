@@ -18,6 +18,7 @@ use litd_engine::math::{Transform, Vec3};
 #[path = "mcp_project_tools_tests_part2.rs"]
 mod part2;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue926_project_mcp_tools_save_playtest_package_and_read_real_state() {
     let root = test_root("unit");
@@ -107,6 +108,7 @@ fn issue926_project_mcp_tools_save_playtest_package_and_read_real_state() {
     println!("issue926 after {}", serde_json::to_string(&after).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue926_project_mcp_tools_edges_fail_closed_without_writing() {
     let root = test_root("edges");
@@ -227,6 +229,7 @@ fn issue926_project_mcp_tools_edges_fail_closed_without_writing() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1315_headless_playtest_verdict_is_oracle_backed_in_persisted_state() {
     let root = test_root("issue1315-happy");

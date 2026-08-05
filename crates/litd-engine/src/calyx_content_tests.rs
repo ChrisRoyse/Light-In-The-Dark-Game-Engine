@@ -20,6 +20,7 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_content_constellations_cover_world_content_and_assets() {
     let (store, vault_dir) = content_store("all-kinds");
@@ -72,6 +73,7 @@ fn calyx_content_constellations_cover_world_content_and_assets() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sub_ten_measurement_panel_fails_closed() {
     let (store, _vault_dir) = content_store_with_lens_count("sub-ten", 9);
@@ -84,6 +86,7 @@ fn sub_ten_measurement_panel_fails_closed() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_assay_measures_and_persists_sufficiency() {
     let vault_dir = unique_vault_dir("assay");
@@ -142,6 +145,7 @@ fn content_assay_measures_and_persists_sufficiency() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_assay_rejects_a37_diagnostic_only() {
     let vault_dir = unique_vault_dir("assay-collapsed");
@@ -184,6 +188,7 @@ fn content_assay_rejects_a37_diagnostic_only() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_and_engine_queries_share_the_same_calyx_constellation() {
     let (store, _vault_dir) = content_store("query");
@@ -208,6 +213,7 @@ fn editor_and_engine_queries_share_the_same_calyx_constellation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_calyx_content_fails_loud() {
     let (store, _vault_dir) = content_store("invalid");

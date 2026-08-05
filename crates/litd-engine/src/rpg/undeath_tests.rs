@@ -13,6 +13,7 @@ use crate::{
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1061_withering_resets_constitution_and_locks_undead_invariants() {
     let mortality = ashen_reach_mortality_policy();
@@ -38,6 +39,7 @@ fn issue1061_withering_resets_constitution_and_locks_undead_invariants() {
     assert_eq!(readback.result_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1061_issue1455_persists_undeath_policy_as_authored_calyx_content() {
     let policy = ashen_reach_undeath_policy();
@@ -100,6 +102,7 @@ fn issue1061_issue1455_persists_undeath_policy_as_authored_calyx_content() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1061_undead_old_age_is_suppressed_not_resurrected() {
     let mortality = ashen_reach_mortality_policy();
@@ -123,6 +126,7 @@ fn issue1061_undead_old_age_is_suppressed_not_resurrected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1061_physical_kill_still_erodes_constitution_to_final_death() {
     let mortality = ashen_reach_mortality_policy();
@@ -167,6 +171,7 @@ fn issue1061_physical_kill_still_erodes_constitution_to_final_death() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1061_forms_grant_distinct_original_rituals() {
     let mortality = ashen_reach_mortality_policy();
@@ -198,6 +203,7 @@ fn issue1061_forms_grant_distinct_original_rituals() {
     assert_eq!(wraith.focus_id, "focus.veil_anchor");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1061_undeath_fails_closed_on_invalid_edges() {
     let mortality = ashen_reach_mortality_policy();

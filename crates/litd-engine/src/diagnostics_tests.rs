@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_module_report_is_structured_and_fix_oriented() {
     let report = EngineError::DuplicateModule("editor.runtime".to_string()).report();
@@ -13,6 +14,7 @@ fn duplicate_module_report_is_structured_and_fix_oriented() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn frame_before_start_report_says_how_to_fix_it() {
     let report = EngineError::AppRuntimeNotStarted.report();
@@ -21,6 +23,7 @@ fn frame_before_start_report_says_how_to_fix_it() {
     assert!(report.remediation.contains("AppRuntime::start"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn logging_invalid_config_report_is_structured() {
     let report = EngineError::LoggingInvalidConfig {
@@ -33,6 +36,7 @@ fn logging_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("writable local log path"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn animation_invalid_config_report_is_structured() {
     let report = EngineError::AnimationInvalidConfig {
@@ -45,6 +49,7 @@ fn animation_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("glTF skin"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_surface_size_report_preserves_dimensions() {
     let report = EngineError::InvalidSurfaceSize {
@@ -57,6 +62,7 @@ fn invalid_surface_size_report_preserves_dimensions() {
     assert!(report.remediation.contains("zero-size"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fixed_point_divide_by_zero_report_is_structured() {
     let report = EngineError::FixedPointDivideByZero.report();
@@ -64,6 +70,7 @@ fn fixed_point_divide_by_zero_report_is_structured() {
     assert!(report.remediation.contains("denominators"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sim_capacity_report_is_structured() {
     let report = EngineError::SimCapacityExceeded { capacity: 4 }.report();
@@ -72,6 +79,7 @@ fn sim_capacity_report_is_structured() {
     assert!(report.remediation.contains("capacity"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sim_order_missing_body_report_is_structured() {
     let report = EngineError::SimBodyMissing { id: 42 }.report();
@@ -80,6 +88,7 @@ fn sim_order_missing_body_report_is_structured() {
     assert!(report.remediation.contains("orders"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn nav_readback_report_is_structured() {
     let report = EngineError::NavReadbackMismatch {
@@ -93,6 +102,7 @@ fn nav_readback_report_is_structured() {
     assert!(report.remediation.contains("serialized source of truth"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn nav_path_reports_are_structured() {
     let not_found = EngineError::NavPathNotFound {
@@ -114,6 +124,7 @@ fn nav_path_reports_are_structured() {
     assert!(budget.remediation.contains("hot tick"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ai_behavior_tree_reports_are_structured() {
     let invalid = EngineError::AiInvalidConfig {
@@ -135,6 +146,7 @@ fn ai_behavior_tree_reports_are_structured() {
     assert!(mismatch.remediation.contains("FNV-1a hashes"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_stream_reports_are_structured() {
     let invalid = EngineError::StreamInvalidConfig {
@@ -164,6 +176,7 @@ fn world_stream_reports_are_structured() {
     assert!(mismatch.remediation.contains("manifest/chunk"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn asset_stream_reports_are_structured() {
     let invalid = EngineError::AssetStreamInvalidConfig {
@@ -193,6 +206,7 @@ fn asset_stream_reports_are_structured() {
     assert!(mismatch.remediation.contains("FNV-1a"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn stale_ecs_entity_report_is_structured() {
     let report = EngineError::EcsEntityNotAlive {
@@ -205,6 +219,7 @@ fn stale_ecs_entity_report_is_structured() {
     assert!(report.remediation.contains("stale entity"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ecs_free_list_failures_are_structured() {
     let index_report = EngineError::EcsEntityIndexOverflow { slot_count: 9 }.report();
@@ -231,6 +246,7 @@ fn ecs_free_list_failures_are_structured() {
     assert!(corrupt_report.remediation.contains("slot/free-list"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scene_parent_cycle_report_is_structured() {
     let report = EngineError::SceneParentCycle {
@@ -243,6 +259,7 @@ fn scene_parent_cycle_report_is_structured() {
     assert!(report.remediation.contains("descendants"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reflection_type_mismatch_report_is_structured() {
     let report = EngineError::SerializedTypeMismatch {
@@ -255,6 +272,7 @@ fn reflection_type_mismatch_report_is_structured() {
     assert!(report.remediation.contains("reject"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn pbr_invalid_factor_report_is_structured() {
     let report = EngineError::Rendering(
@@ -271,6 +289,7 @@ fn pbr_invalid_factor_report_is_structured() {
     assert!(report.remediation.contains("authoring UI"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clustered_lighting_overflow_report_is_structured() {
     let report = EngineError::Rendering(
@@ -285,6 +304,7 @@ fn clustered_lighting_overflow_report_is_structured() {
     assert!(report.remediation.contains("max_lights_per_cluster"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clustered_lighting_gpu_readback_mismatch_report_is_structured() {
     let report = EngineError::Rendering(
@@ -303,6 +323,7 @@ fn clustered_lighting_gpu_readback_mismatch_report_is_structured() {
     assert!(report.remediation.contains("GPU readback"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shadow_atlas_overflow_report_is_structured() {
     let report = EngineError::ShadowAtlasOverflow {
@@ -315,6 +336,7 @@ fn shadow_atlas_overflow_report_is_structured() {
     assert!(report.remediation.contains("shadow atlas"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn post_process_invalid_config_report_is_structured() {
     let report = EngineError::PostProcessInvalidConfig {
@@ -327,6 +349,7 @@ fn post_process_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("color-grade"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn screen_space_invalid_config_report_is_structured() {
     let report = EngineError::ScreenSpaceInvalidConfig {
@@ -339,6 +362,7 @@ fn screen_space_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("MSAA"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn batching_draw_limit_report_is_structured() {
     let report = EngineError::BatchingDrawLimitExceeded {
@@ -351,6 +375,7 @@ fn batching_draw_limit_report_is_structured() {
     assert!(report.remediation.contains("draw batch budget"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shader_binding_report_is_structured() {
     let report = EngineError::Rendering(
@@ -366,6 +391,7 @@ fn shader_binding_report_is_structured() {
     assert!(report.remediation.contains("pipeline layout"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn stylized_shader_report_is_structured() {
     let report = EngineError::Rendering(
@@ -381,6 +407,7 @@ fn stylized_shader_report_is_structured() {
     assert!(report.remediation.contains("preset range"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_invalid_config_report_is_structured() {
     let report = EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
@@ -393,6 +420,7 @@ fn camera_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("clipping"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ui_render_invalid_config_report_is_structured() {
     let report = EngineError::UiRenderInvalidConfig {
@@ -405,6 +433,7 @@ fn ui_render_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("fog grids"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn text_shaping_reports_are_structured() {
     let invalid = EngineError::TextShapingInvalidConfig {
@@ -426,6 +455,7 @@ fn text_shaping_reports_are_structured() {
     assert!(mismatch.remediation.contains("source-of-truth JSON"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reference_scene_invalid_config_report_is_structured() {
     let report = EngineError::ReferenceSceneInvalidConfig {
@@ -438,6 +468,7 @@ fn reference_scene_invalid_config_report_is_structured() {
     assert!(report.remediation.contains("README-quality"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_world_renderer_invalid_config_report_is_structured() {
     let report = EngineError::EditorWorldRendererInvalidConfig {

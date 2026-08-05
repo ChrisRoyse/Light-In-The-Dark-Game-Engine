@@ -70,6 +70,7 @@ fn load_package(
     .expect("inspect package")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn package_scene_builds_from_terrain_and_start_markers() {
     let package = load_package(
@@ -108,6 +109,7 @@ fn package_scene_builds_from_terrain_and_start_markers() {
     assert!(built.map_half_extent >= 1.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn package_scene_fails_closed_without_terrain_cells() {
     let package = load_package(
@@ -130,6 +132,7 @@ fn package_scene_fails_closed_without_terrain_cells() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn package_scene_fails_closed_on_empty_terrain_object() {
     let package = load_package(

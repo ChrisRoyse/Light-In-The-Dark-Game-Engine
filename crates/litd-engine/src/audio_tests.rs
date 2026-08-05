@@ -7,6 +7,7 @@ use crate::{
     fsv_artifacts::begin_issue_run,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1126_real_kira_mixer_routing_and_snapshot_readback() {
     let run = begin_issue_run("issue1126_kira_audio_core").unwrap();

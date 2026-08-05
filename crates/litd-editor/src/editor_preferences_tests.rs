@@ -6,6 +6,7 @@ use crate::editor_state_store::EditorStateStore;
 use crate::history::{EditorDocument, EditorObject, stable_fingerprint};
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn preferences_persist_across_restart_with_known_autosave_interval() {
     let (_temp_root, prefs_path, aster_dir) = test_paths("persist");
@@ -35,6 +36,7 @@ fn preferences_persist_across_restart_with_known_autosave_interval() {
     assert_eq!(outcome.preferences.text_scale, 1.5);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn text_scale_defaults_for_old_records_and_rejects_invalid_values() {
     let mut value = serde_json::to_value(EditorPreferences::default()).unwrap();
@@ -53,6 +55,7 @@ fn text_scale_defaults_for_old_records_and_rejects_invalid_values() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn autosave_crash_recovery_restores_last_document_from_aster() {
     let (_temp_root, prefs_path, aster_dir) = test_paths("recover");
@@ -74,6 +77,7 @@ fn autosave_crash_recovery_restores_last_document_from_aster() {
     assert_eq!(recovered.document.unwrap(), document);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corrupt_preferences_are_reported_while_ux_defaults_are_explicit() {
     let (_temp_root, prefs_path, aster_dir) = test_paths("corrupt");
@@ -93,6 +97,7 @@ fn corrupt_preferences_are_reported_while_ux_defaults_are_explicit() {
     assert!(outcome.error.contains("parse"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn recovery_declined_and_interval_off_do_not_restore_or_write_snapshot() {
     let (_temp_root, prefs_path, aster_dir) = test_paths("decline-off");

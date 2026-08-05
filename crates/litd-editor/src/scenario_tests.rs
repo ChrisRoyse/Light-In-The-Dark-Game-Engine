@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_info_persists_and_projects_to_init_and_lobby() {
     let world_info = fixture_world_info();
@@ -27,6 +28,7 @@ fn world_info_persists_and_projects_to_init_and_lobby() {
     assert_eq!(init.world_info_fingerprint, lobby.world_info_fingerprint);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn map_description_dialog_draft_applies_to_world_info() {
     let draft = ScenarioDialogDraft {
@@ -39,6 +41,7 @@ fn map_description_dialog_draft_applies_to_world_info() {
     assert_eq!(applied.options.ruleset, MapRuleset::Custom);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn melee_with_fixed_custom_forces_fails_loud() {
     let mut options = fixture_options();
@@ -49,6 +52,7 @@ fn melee_with_fixed_custom_forces_fails_loud() {
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fixed_player_settings_require_fixed_forces() {
     let mut options = fixture_options();
@@ -58,6 +62,7 @@ fn fixed_player_settings_require_fixed_forces() {
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_metadata_range_and_lengths_fail_loud() {
     let mut metadata = fixture_metadata();

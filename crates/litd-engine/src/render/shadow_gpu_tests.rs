@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1333_shadow_gpu_dispatches_depth_passes_and_reads_atlas() {
     pollster::block_on(issue1333_fsv()).unwrap();

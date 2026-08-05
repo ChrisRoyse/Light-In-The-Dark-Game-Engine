@@ -2,6 +2,7 @@ use crate::world_creation::{EditorWorldCreationSpec, create_editor_world_record}
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flood_fill_changes_only_contiguous_tile_region() {
     let mut record = test_world("flood", 6, 4);
@@ -37,6 +38,7 @@ fn flood_fill_changes_only_contiguous_tile_region() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn magic_wand_selects_contiguous_patch_and_reports_boundaries() {
     let mut record = test_world("wand", 6, 4);
@@ -69,6 +71,7 @@ fn magic_wand_selects_contiguous_patch_and_reports_boundaries() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn height_magic_wand_uses_tolerance_without_crossing_height_boundary() {
     let mut record = test_world("height-wand", 5, 4);
@@ -120,6 +123,7 @@ fn height_magic_wand_uses_tolerance_without_crossing_height_boundary() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn brush_size_one_and_linear_falloff_mutate_expected_heights() {
     let mut record = test_world("brush", 5, 5);
@@ -168,6 +172,7 @@ fn brush_size_one_and_linear_falloff_mutate_expected_heights() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn large_brush_paints_entire_max_world() {
     let mut record = test_world("large-brush", 128, 128);
@@ -199,6 +204,7 @@ fn large_brush_paints_entire_max_world() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_inputs_fail_without_mutation() {
     let mut record = test_world("invalid", 4, 4);

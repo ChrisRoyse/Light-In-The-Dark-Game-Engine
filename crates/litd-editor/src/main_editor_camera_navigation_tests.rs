@@ -46,6 +46,7 @@ fn assert_persisted_camera_matches_runtime(
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn frame_selected_centers_selection_and_persists_source_of_truth() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -74,6 +75,7 @@ fn frame_selected_centers_selection_and_persists_source_of_truth() {
     assert_camera_target(&state, expected_pivot);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn bookmark_save_restore_round_trips_exact_camera_from_shell_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -117,6 +119,7 @@ fn bookmark_save_restore_round_trips_exact_camera_from_shell_state() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn explicit_navigation_controls_persist_orbit_pan_zoom_source_of_truth() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -158,6 +161,7 @@ fn explicit_navigation_controls_persist_orbit_pan_zoom_source_of_truth() {
     assert!(after.state_save_count > before.state_save_count);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_selection_frame_is_noop_with_identical_file_readback() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -187,6 +191,7 @@ fn empty_selection_frame_is_noop_with_identical_file_readback() {
     assert_eq!(after, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_bookmark_restore_fails_loud_without_mutating_shell_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();

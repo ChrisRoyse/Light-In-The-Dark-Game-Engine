@@ -12,6 +12,7 @@ use super::regions_thera_fixture_underdark::underdark_tunnels_area_spec;
 use super::regions_thera_registry::{all_region_specs, known_area_ids};
 use super::regions_thera_support::assert_code;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1649_1660_every_spec_passes_registry_referential_integrity() {
     let specs = all_region_specs();
@@ -26,6 +27,7 @@ fn issue1649_1660_every_spec_passes_registry_referential_integrity() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1649_1660_fail_closed_edges() {
     // Edge: wrong schema.

@@ -46,6 +46,7 @@ fn all_race_specs() -> Vec<RaceSpec> {
     specs
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1631_full_corpus_class_access_referential_integrity_holds() {
     let classes = all_class_specs();
@@ -86,6 +87,7 @@ fn issue1631_full_corpus_class_access_referential_integrity_holds() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1631_injected_unauthored_class_id_fails_loud() {
     // Edge: inject one bogus class id into an otherwise-clean corpus and prove
@@ -115,6 +117,7 @@ fn issue1631_injected_unauthored_class_id_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1631_duplicate_class_id_fails_loud() {
     // Edge: two ClassSpecs claiming the same class_id must be rejected (an
@@ -131,6 +134,7 @@ fn issue1631_duplicate_class_id_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1631_empty_corpus_is_vacuously_clean() {
     // Edge: no races -> no references -> trivially clean, zero counts.

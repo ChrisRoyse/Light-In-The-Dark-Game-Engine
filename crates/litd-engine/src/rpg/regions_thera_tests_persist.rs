@@ -12,6 +12,7 @@ use crate::{
 use super::regions_thera_registry::all_region_specs;
 use super::regions_thera_support::content_store;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1649_1660_all_specs_persist_and_separate_readback_matches_authored() {
     let specs = all_region_specs();

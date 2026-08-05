@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn known_world_persists_to_aster_without_json_mirror() {
     let (_temp_root, legacy_state_path, aster_dir) = test_paths("known");
@@ -50,6 +51,7 @@ fn known_world_persists_to_aster_without_json_mirror() {
     assert!(parsed.document.objects.contains_key("world"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn max_world_persists_as_chunked_aster_manifest() {
     let (_temp_root, legacy_state_path, aster_dir) = test_paths("chunked-large");
@@ -95,6 +97,7 @@ fn max_world_persists_as_chunked_aster_manifest() {
     assert_eq!(parsed.spec.calyx_document_id, spec.calyx_document_id);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn min_and_max_dimensions_create_expected_field_sizes() {
     for (label, width, height) in [
@@ -113,6 +116,7 @@ fn min_and_max_dimensions_create_expected_field_sizes() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_world_settings_fail_loud_before_persistence() {
     let (_temp_root, legacy_state_path, aster_dir) = test_paths("invalid");
@@ -135,6 +139,7 @@ fn invalid_world_settings_fail_loud_before_persistence() {
     assert!(!aster_dir.exists());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_tile_is_applied_to_every_cell_without_height_seed() {
     let mut spec = known_spec("calyx://world/issue1210-default-tile", 5, 5);

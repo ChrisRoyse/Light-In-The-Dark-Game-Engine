@@ -25,6 +25,7 @@ fn active_mode(state: &serde_json::Value) -> &serde_json::Value {
     &state["persistence"]["active_mode"]
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn palette_search_and_hotkey_invoke_same_command_operation() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -74,6 +75,7 @@ fn palette_search_and_hotkey_invoke_same_command_operation() {
     assert_eq!(runtime.command_invocation_count, 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn palette_enter_submits_first_vfx_match_and_persists_shell_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -113,6 +115,7 @@ fn palette_enter_submits_first_vfx_match_and_persists_shell_state() {
     assert_eq!(runtime.last_command_source, "palette_enter");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn palette_enter_empty_and_no_match_keep_state_unchanged() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -154,6 +157,7 @@ fn palette_enter_empty_and_no_match_keep_state_unchanged() {
     assert_eq!(runtime.command_invocation_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1296_palette_enter_fsv_writes_physical_readback() {
     let (_fsv_run, root) =
@@ -250,6 +254,7 @@ fn issue1296_palette_enter_fsv_writes_physical_readback() {
     assert_eq!(readback_json["edge_no_match"]["state_unchanged"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_command_is_noop_with_identical_state_file() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -277,6 +282,7 @@ fn unknown_command_is_noop_with_identical_state_file() {
     assert_eq!(runtime.command_invocation_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rebinding_command_persists_to_shell_state_and_reloads() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -330,6 +336,7 @@ fn rebinding_command_persists_to_shell_state_and_reloads() {
     let _ = fs::remove_file(path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn conflicting_persisted_keybindings_fail_loud_before_load() {
     let runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -371,6 +378,7 @@ fn conflicting_persisted_keybindings_fail_loud_before_load() {
     let _ = fs::remove_dir_all(path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn palette_open_command_is_registered_and_does_not_write_shell_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();

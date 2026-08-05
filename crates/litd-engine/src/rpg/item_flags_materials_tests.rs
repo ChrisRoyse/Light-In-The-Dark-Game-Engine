@@ -29,6 +29,7 @@ fn race(race_id: &str) -> crate::rpg::RaceSpec {
 
 // -- Flag vocabulary + typed semantics ----------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_flag_ids_round_trip_and_reject_bogus() {
     for flag in ItemFlag::ALL {
@@ -39,6 +40,7 @@ fn issue1685_flag_ids_round_trip_and_reject_bogus() {
     assert_eq!(ItemFlag::from_id(""), None);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_flag_semantics_are_typed_not_prose() {
     // Anti-alignment ZAP rules.
@@ -87,6 +89,7 @@ fn issue1685_flag_semantics_are_typed_not_prose() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_stealth_signature_reads_the_emission_flags() {
     // A glowing, humming item leaks light AND sound; the stealth meta reads data.
@@ -103,6 +106,7 @@ fn issue1685_stealth_signature_reads_the_emission_flags() {
     assert!(!stealth_signature(&quiet).is_noisy());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_unknown_flag_and_contradictions_fail_loud() {
     // FSV edge: unknown flag.
@@ -141,6 +145,7 @@ fn issue1685_unknown_flag_and_contradictions_fail_loud() {
 
 // -- Material vocabulary + physics --------------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_material_vocabulary_is_the_full_itemsearch_set() {
     // The CF itemsearch Material filter lists 72 materials.
@@ -157,6 +162,7 @@ fn issue1685_material_vocabulary_is_the_full_itemsearch_set() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_material_affinity_is_the_same_1631_vocabulary_both_ways() {
     // Forward: every physical material resolves to a real RaceAffinity id.
@@ -191,6 +197,7 @@ fn issue1685_material_affinity_is_the_same_1631_vocabulary_both_ways() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_iron_burns_the_iron_vulnerable_race() {
     // The half-elf is authored 'Vulnerable: Iron' (#1631). An iron item burns it.
@@ -220,6 +227,7 @@ fn issue1685_iron_burns_the_iron_vulnerable_race() {
     assert_eq!(iron_on_ashkin.severity, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_inert_material_has_no_physics_and_bad_affinity_fails_loud() {
     // FSV edge: an inert material (leather) has no race-side affinity -> None.
@@ -240,6 +248,7 @@ fn issue1685_inert_material_has_no_physics_and_bad_affinity_fails_loud() {
 
 // -- Persist + readback through Calyx -----------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1685_flagged_material_item_persists_and_reads_back() {
     // Author an iron, glowing, anti_good weapon and round-trip it through Calyx.

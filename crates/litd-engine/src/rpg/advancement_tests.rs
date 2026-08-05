@@ -17,6 +17,7 @@ use crate::{
     rpg_class_specs_fixture_thief::thief_class_spec,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue962_advancement_awards_and_applies_known_actions() {
     let readback = apply_advancement_plan(&happy_input(), &happy_rules()).unwrap();
@@ -42,6 +43,7 @@ fn issue962_advancement_awards_and_applies_known_actions() {
     assert_eq!(readback.result_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue962_use_improvement_reports_focus_bonus_and_level_cap() {
     let readback = apply_advancement_plan(&happy_input(), &happy_rules()).unwrap();
@@ -61,6 +63,7 @@ fn issue962_use_improvement_reports_focus_bonus_and_level_cap() {
     assert!(use_action.cap_applied);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue962_advancement_fails_closed_on_invalid_edges() {
     assert_code(
@@ -82,6 +85,7 @@ fn issue962_advancement_fails_closed_on_invalid_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1750_class_spec_boundary_rejects_cross_class_ability() {
     let error =
@@ -91,6 +95,7 @@ fn issue1750_class_spec_boundary_rejects_cross_class_ability() {
     assert!(error.to_string().contains("ability.cinder_bash"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1753_class_spec_max_level_stops_raider_and_allows_exact_cap() {
     let class_spec = raider_class_spec();
@@ -111,6 +116,7 @@ fn issue1753_class_spec_max_level_stops_raider_and_allows_exact_cap() {
     assert!(error.to_string().contains("stops at level 40"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1750_advancement_readback_persists_and_reads_from_calyx() {
     let readback = apply_advancement_plan(&happy_input(), &happy_rules()).unwrap();
@@ -126,6 +132,7 @@ fn issue1750_advancement_readback_persists_and_reads_from_calyx() {
     assert!(loaded.bytes > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue962_issue1455_persists_advancement_tuning_as_authored_calyx_content() {
     let input = happy_input();

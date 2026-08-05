@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 use super::*;
 use crate::mcp_object_tools::sample_issue919_document;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn generated_form_edits_gameplay_table_and_persists_raw_unknown_field() {
     let (_run, root) = crate::fsv_support::artifact_dir("issue742_schema_forms", "table").unwrap();
@@ -51,6 +52,7 @@ fn generated_form_edits_gameplay_table_and_persists_raw_unknown_field() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ai_assist_applies_valid_ability_and_fails_closed_for_offline_or_invalid() {
     let (_run, root) = crate::fsv_support::artifact_dir("issue742_schema_forms", "ai").unwrap();

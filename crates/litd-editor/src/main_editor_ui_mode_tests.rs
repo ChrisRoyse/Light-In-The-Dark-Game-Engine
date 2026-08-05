@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn playtest_snaps_to_game_camera_and_stop_restores_edit_view() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -32,6 +33,7 @@ fn playtest_snaps_to_game_camera_and_stop_restores_edit_view() {
     assert_eq!(stopped.play_transition_count, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn playtest_supports_all_rigs_and_mid_play_perspective_swap() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -74,6 +76,7 @@ fn playtest_supports_all_rigs_and_mid_play_perspective_swap() {
     assert_eq!(runtime.plan.viewport.camera, edit_camera);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn mode_switch_updates_inspector_source_of_truth() {
     let mut runtime = EditorShellRuntime::new(1280, 720).unwrap();

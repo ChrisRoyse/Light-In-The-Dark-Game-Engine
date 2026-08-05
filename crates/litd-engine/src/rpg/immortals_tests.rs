@@ -13,6 +13,7 @@ use crate::{
     sim_order::SimOrderSourceKind,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue965_accepts_all_immortal_action_kinds() {
     let decisions = [
@@ -59,6 +60,7 @@ fn issue965_accepts_all_immortal_action_kinds() {
     assert_eq!(order.source.id, 965);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue965_refuses_empowerment_without_theme_fit() {
     let mut input = base_input(signal(
@@ -74,6 +76,7 @@ fn issue965_refuses_empowerment_without_theme_fit() {
     assert_eq!(decision.effect_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue965_fails_closed_on_invalid_edges() {
     let mut duplicate = base_input(signal(
@@ -124,6 +127,7 @@ fn issue965_fails_closed_on_invalid_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue965_issue1455_persists_immortal_policy_as_authored_calyx_content() {
     let input = base_input(signal(

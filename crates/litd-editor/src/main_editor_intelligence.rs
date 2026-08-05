@@ -285,6 +285,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1420_editor_ui_reports_not_configured_without_env_pair() {
         let runtime = EditorIntelligenceUiRuntime::from_env_values(None, None).unwrap();
@@ -296,6 +297,7 @@ mod tests {
         assert_eq!(evidence.panel_ids, "none");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1420_editor_ui_requires_complete_env_pair() {
         let error = EditorIntelligenceUiRuntime::from_env_values(
@@ -311,6 +313,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1420_editor_ui_loads_aster_deck_for_panel_evidence() {
         let root = temp_root("issue1420-editor-ui");
@@ -338,6 +341,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn issue1420_editor_ui_fails_on_missing_aster_deck() {
         let root = temp_root("issue1420-editor-ui-missing");

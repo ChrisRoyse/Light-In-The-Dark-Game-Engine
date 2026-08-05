@@ -5,6 +5,7 @@ use crate::world_creation::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn legacy_single_cell_read_remains_supported_for_existing_worlds() {
     let root = temp_root("legacy-single-cell");
@@ -39,6 +40,7 @@ fn legacy_single_cell_read_remains_supported_for_existing_worlds() {
     assert_eq!(readback.document_fingerprint, record.document_fingerprint);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn manifest_missing_chunk_fails_loud_without_legacy_fallback() {
     let root = temp_root("missing-chunk");
@@ -69,6 +71,7 @@ fn manifest_missing_chunk_fails_loud_without_legacy_fallback() {
     assert!(error.contains("editor.world_creation.aster.chunk.missing"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn chunk_sha_mismatch_fails_loud_after_reassembly() {
     let root = temp_root("sha-mismatch");

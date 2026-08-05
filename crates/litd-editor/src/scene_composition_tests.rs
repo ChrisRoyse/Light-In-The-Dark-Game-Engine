@@ -3,6 +3,7 @@ use litd_engine::math::{Transform, Vec3};
 use super::*;
 use crate::history::{EditorObject, stable_fingerprint};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reparent_preserves_world_transform_and_history_undo_restores() {
     let mut document = fixture_document();
@@ -51,6 +52,7 @@ fn reparent_preserves_world_transform_and_history_undo_restores() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scene_graph_readback_uses_engine_parenting_order() {
     let document = fixture_document();
@@ -66,6 +68,7 @@ fn scene_graph_readback_uses_engine_parenting_order() {
     assert_eq!(knight.child_object_ids, vec!["doodad.torch"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_reparent_edges_fail_without_mutating_document() {
     let mut missing_parent = fixture_document();

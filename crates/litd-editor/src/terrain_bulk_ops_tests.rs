@@ -13,6 +13,7 @@ use super::{
     reset_height_field, terrain_bulk_summary,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn replace_tiles_updates_cells_and_variations_from_catalog() {
     let mut document = fixture_document();
@@ -48,6 +49,7 @@ fn replace_tiles_updates_cells_and_variations_from_catalog() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn global_ops_replace_cliffs_doodads_units_adjust_and_reset() {
     let mut document = fixture_document();
@@ -107,6 +109,7 @@ fn global_ops_replace_cliffs_doodads_units_adjust_and_reset() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn selection_scope_changes_only_selected_cells_and_objects() {
     let mut document = fixture_document();
@@ -145,6 +148,7 @@ fn selection_scope_changes_only_selected_cells_and_objects() {
     println!("selection_after={}", terrain_bulk_summary(&document));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_target_and_no_match_fail_without_mutating() {
     let mut document = fixture_document();
@@ -174,6 +178,7 @@ fn invalid_target_and_no_match_fail_without_mutating() {
     println!("missing_target={missing_target} no_match={no_match} before_after={after}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn undo_restores_prior_bulk_operation_state() {
     let before = fixture_document();

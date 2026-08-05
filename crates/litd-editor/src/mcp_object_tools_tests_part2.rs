@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1358_object_gameplay_lives_in_calyx_aster_fsv() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -222,6 +223,7 @@ fn issue1358_object_gameplay_lives_in_calyx_aster_fsv() {
 /// the object MCP tool BEFORE any Aster write. For every invalid class we prove (a) the copy
 /// returns a typed error and (b) an INDEPENDENT fresh-handle vault readback shows the object
 /// was never persisted and the whole document is byte-identical before and after the attempt.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue818_persist_time_enum_flag_rejection_persists_nothing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

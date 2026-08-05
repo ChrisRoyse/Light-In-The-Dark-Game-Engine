@@ -11,6 +11,7 @@ use crate::{
     rpg_skilled_rewards_test_fixture::ashen_reach_skilled_reward_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1047_accepts_skilled_play_and_roleplay_for_immortal_reward() {
     let policy = ashen_reach_skilled_reward_policy();
@@ -36,6 +37,7 @@ fn issue1047_accepts_skilled_play_and_roleplay_for_immortal_reward() {
     assert!(!readback.result_sha256.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1047_issue1455_persists_skilled_rewards_as_authored_calyx_content() {
     let policy = ashen_reach_skilled_reward_policy();
@@ -121,6 +123,7 @@ fn issue1047_issue1455_persists_skilled_rewards_as_authored_calyx_content() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1047_rejects_gameplay_only_roleplay_only_and_bad_evidence() {
     let policy = ashen_reach_skilled_reward_policy();
@@ -161,6 +164,7 @@ fn issue1047_rejects_gameplay_only_roleplay_only_and_bad_evidence() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1047_rejects_map_drift_and_unapproved_policy() {
     let mut built_in_map = ashen_reach_skilled_reward_policy();

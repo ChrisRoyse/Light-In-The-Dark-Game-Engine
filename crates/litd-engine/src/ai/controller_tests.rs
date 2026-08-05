@@ -26,6 +26,7 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1324_bt_nav_controller_manual_fsv() {
     let run = begin_issue_run("issue1324_bt_nav_controller").unwrap();

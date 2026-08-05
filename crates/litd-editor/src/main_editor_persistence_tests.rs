@@ -7,6 +7,7 @@ use std::fs;
 #[path = "main_editor_persistence_tests_part2.rs"]
 mod part2;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shell_state_store_writes_and_restores_real_aster_state() {
     let path = test_state_path("roundtrip");
@@ -45,6 +46,7 @@ fn shell_state_store_writes_and_restores_real_aster_state() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shell_state_store_persists_world_layer_visibility() {
     let path = test_state_path("world-layer-roundtrip");
@@ -83,6 +85,7 @@ fn shell_state_store_persists_world_layer_visibility() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_six_foliage_only_world_layers_upgrade_with_visible_defaults() {
     let path = test_state_path("schema-six-world-layer-upgrade");
@@ -112,6 +115,7 @@ fn schema_six_foliage_only_world_layers_upgrade_with_visible_defaults() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_eight_stock_camera_migrates_to_current_bird_eye_profile() {
     let path = test_state_path("schema-eight-camera-migration");
@@ -140,6 +144,7 @@ fn schema_eight_stock_camera_migrates_to_current_bird_eye_profile() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_eleven_stock_camera_migrates_to_current_visual_preset() {
     let path = test_state_path("schema-eleven-camera-migration");
@@ -173,6 +178,7 @@ fn schema_eleven_stock_camera_migrates_to_current_visual_preset() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_one_legacy_default_camera_migrates_to_current_default() {
     let path = test_state_path("schema-one-camera-migration");
@@ -200,6 +206,7 @@ fn schema_one_legacy_default_camera_migrates_to_current_default() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_two_previous_default_camera_migrates_to_current_vista() {
     let path = test_state_path("schema-two-camera-migration");
@@ -225,6 +232,7 @@ fn schema_two_previous_default_camera_migrates_to_current_vista() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_three_previous_default_camera_migrates_to_current_vista() {
     let path = test_state_path("schema-three-camera-migration");
@@ -250,6 +258,7 @@ fn schema_three_previous_default_camera_migrates_to_current_vista() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_four_previous_default_camera_migrates_to_current_vista() {
     let path = test_state_path("schema-four-camera-migration");
@@ -275,6 +284,7 @@ fn schema_four_previous_default_camera_migrates_to_current_vista() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
     let path = test_state_path("schema-one-custom-camera");
@@ -300,6 +310,7 @@ fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn schema_three_custom_camera_is_preserved_while_file_is_upgraded() {
     let path = test_state_path("schema-three-custom-camera");
@@ -326,6 +337,7 @@ fn schema_three_custom_camera_is_preserved_while_file_is_upgraded() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shell_state_store_persists_camera_bookmark_with_aster_readback() {
     let path = test_state_path("camera-bookmark-persistence");
@@ -364,6 +376,7 @@ fn shell_state_store_persists_camera_bookmark_with_aster_readback() {
     reset_state_store(&path);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_shell_state_aster_row_fails_loud() {
     let path = test_state_path("invalid");

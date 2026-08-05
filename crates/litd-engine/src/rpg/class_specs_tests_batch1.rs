@@ -18,6 +18,7 @@ use crate::{
     rpg_class_specs_tests_support::{assert_code, content_store},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1021_thief_class_spec_matches_source_facts_and_persists() {
     let spec = thief_class_spec();
@@ -56,6 +57,7 @@ fn issue1021_thief_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &thief_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1021_thief_class_spec_fail_closed_edges() {
     let mut wrong_schema = thief_class_spec();
@@ -82,6 +84,7 @@ fn issue1021_thief_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1022_assassin_class_spec_matches_source_facts_and_persists() {
     let spec = assassin_class_spec();
@@ -111,6 +114,7 @@ fn issue1022_assassin_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &assassin_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1022_assassin_class_spec_fail_closed_edges() {
     let mut wrong_schema = assassin_class_spec();
@@ -130,6 +134,7 @@ fn issue1022_assassin_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1023_ranger_class_spec_matches_source_facts_and_persists() {
     let spec = ranger_class_spec();
@@ -163,6 +168,7 @@ fn issue1023_ranger_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &ranger_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1023_ranger_class_spec_fail_closed_edges() {
     let mut wrong_schema = ranger_class_spec();
@@ -189,6 +195,7 @@ fn issue1023_ranger_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1024_bard_class_spec_matches_source_facts_and_persists() {
     let spec = bard_class_spec();
@@ -218,6 +225,7 @@ fn issue1024_bard_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &bard_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1024_bard_class_spec_fail_closed_edges() {
     let mut wrong_schema = bard_class_spec();

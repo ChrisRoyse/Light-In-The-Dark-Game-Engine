@@ -8,6 +8,7 @@ use crate::{
     calyx_semantic::{query_engine_calyx_semantic_index, read_engine_calyx_semantic_index},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_asset_pipeline_ingests_dedups_and_indexes_assets() {
     let (database, vault_dir) = database("happy");
@@ -85,6 +86,7 @@ fn calyx_asset_pipeline_ingests_dedups_and_indexes_assets() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn calyx_asset_pipeline_invalid_inputs_fail_loud() {
     let (database, _vault_dir) = database("invalid");

@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue999_human_race_spec_matches_source_facts_and_canon() {
     let spec = human_race_spec();
@@ -42,6 +43,7 @@ fn issue999_human_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue999_human_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -67,6 +69,7 @@ fn issue999_human_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, ASHEN_HUMAN_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue999_human_race_spec_persists_as_authored_calyx_content() {
     let spec = human_race_spec();
@@ -103,6 +106,7 @@ fn issue999_human_race_spec_persists_as_authored_calyx_content() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue999_human_race_spec_fail_closed_edges() {
     let mut wrong_schema = human_race_spec();
@@ -150,6 +154,7 @@ fn issue999_human_race_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1000_elf_race_spec_matches_source_facts_and_canon() {
     let spec = elf_race_spec();
@@ -201,6 +206,7 @@ fn issue1000_elf_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.race_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1000_elf_caps_feed_existing_attribute_pipeline() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -238,6 +244,7 @@ fn issue1000_elf_caps_feed_existing_attribute_pipeline() {
     assert_eq!(readback.race_id, ELF_RACE_ID);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1000_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     let spec = elf_race_spec();
@@ -280,6 +287,7 @@ fn issue1000_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1000_elf_out_of_range_stat_cap_fails_closed() {
     // FSV edge (a): an out-of-range stat cap must be rejected loud.
@@ -298,6 +306,7 @@ fn issue1000_elf_out_of_range_stat_cap_fails_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1000_elf_class_access_integrity_edges() {
     // FSV edge (b): class_access referential integrity.
@@ -333,6 +342,7 @@ fn issue1000_elf_class_access_integrity_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1000_elf_race_spec_fail_closed_edges() {
     let mut wrong_schema = elf_race_spec();

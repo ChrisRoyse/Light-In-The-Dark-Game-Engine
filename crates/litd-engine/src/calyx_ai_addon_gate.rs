@@ -93,7 +93,8 @@ pub fn require_mode_unavailable(detail: impl Into<String>) -> EngineCalyxContent
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn parse_mode_accepts_common_aliases() {
         assert_eq!(parse_mode("auto").unwrap(), CalyxAiAddonMode::Auto);
         assert_eq!(parse_mode("OFF").unwrap(), CalyxAiAddonMode::ForceAbsent);
@@ -102,7 +103,8 @@ mod tests {
         assert_eq!(parse_mode("1").unwrap(), CalyxAiAddonMode::Require);
     }
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn parse_mode_rejects_unknown_loudly() {
         let err = parse_mode("maybe").unwrap_err();
         let text = err.to_string();
@@ -116,13 +118,15 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn parse_mode_rejects_empty_loudly() {
         let err = parse_mode("   ").unwrap_err();
         assert!(err.to_string().contains("empty"));
     }
 
-    #[test]
+    #[cfg(feature = "full-tests")]
+#[test]
     fn require_mode_error_is_greppable() {
         let err = require_mode_unavailable("panel missing CURRENT");
         let text = err.to_string();

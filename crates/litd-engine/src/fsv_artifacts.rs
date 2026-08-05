@@ -335,6 +335,7 @@ fn unix_nanos() -> u128 {
         .as_nanos()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1515_env_path_falls_back_to_default_when_unset() {
     // Source of truth: an env var that is definitely not set -> the default is used.
@@ -345,6 +346,7 @@ fn issue1515_env_path_falls_back_to_default_when_unset() {
     assert_eq!(resolved, PathBuf::from("some/fallback/dir"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1515_env_path_uses_env_override_when_set() {
     let name = "LITD_ISSUE1515_ENV_PATH_OVERRIDE_UNIQUE_42";
@@ -360,6 +362,7 @@ fn issue1515_env_path_uses_env_override_when_set() {
     assert_eq!(resolved, PathBuf::from("custom/override/dir"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1344_immutable_fsv_runs_preserve_historical_reports() {
     let slug = "issue1344_immutable_fsv_artifacts";

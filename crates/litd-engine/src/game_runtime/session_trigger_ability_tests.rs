@@ -46,6 +46,7 @@ fn point_ability_graph(ability: u16) -> LoweredTriggerGraph {
     .expect("lower point-target ability graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_ability_writes_exact_order_deterministically() {
     let manifest = manifest_with(Some(ability_graph(2)));
@@ -76,6 +77,7 @@ fn issue804_map_init_ability_writes_exact_order_deterministically() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_point_target_ability_rejected_as_no_target_before_play() {
     let manifest = manifest_with(Some(ability_graph(1)));
@@ -89,6 +91,7 @@ fn issue804_point_target_ability_rejected_as_no_target_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_ability_rejected_before_play() {
     let manifest = manifest_with(Some(ability_graph(99)));
@@ -102,6 +105,7 @@ fn issue804_missing_ability_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_point_ability_records_exact_order_without_teleport() {
     let manifest = manifest_with(Some(point_ability_graph(1)));
@@ -138,6 +142,7 @@ fn issue804_map_init_point_ability_records_exact_order_without_teleport() {
     assert_eq!(run(), run(), "identical point orders must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_no_target_ability_rejected_as_point_target_before_play() {
     let manifest = manifest_with(Some(point_ability_graph(2)));
@@ -151,6 +156,7 @@ fn issue804_no_target_ability_rejected_as_point_target_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_point_ability_rejected_before_play() {
     let manifest = manifest_with(Some(point_ability_graph(99)));

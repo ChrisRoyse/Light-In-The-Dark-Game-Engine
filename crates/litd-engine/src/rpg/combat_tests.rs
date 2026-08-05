@@ -13,6 +13,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue963_combat_resolves_rounds_multi_attack_and_lag() {
     let readback = resolve_combat_plan(&happy_input(), &happy_rules()).unwrap();
@@ -34,6 +35,7 @@ fn issue963_combat_resolves_rounds_multi_attack_and_lag() {
     assert_eq!(readback.result_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue963_combat_reports_defense_order_and_armor_damage() {
     let readback = resolve_combat_plan(&happy_input(), &happy_rules()).unwrap();
@@ -65,6 +67,7 @@ fn issue963_combat_reports_defense_order_and_armor_damage() {
     assert_eq!(bash_damage.mitigated_damage, 23);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue963_combat_reports_multi_attack_checks() {
     let readback = resolve_combat_plan(&happy_input(), &happy_rules()).unwrap();
@@ -78,6 +81,7 @@ fn issue963_combat_reports_multi_attack_checks() {
     assert!(!readback.multi_attack_checks[2].granted);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue963_combat_fails_closed_on_invalid_edges() {
     assert_code(duplicate_defender_skill(), "LITD-RPG-COMBAT-INVALID-CONFIG");
@@ -89,6 +93,7 @@ fn issue963_combat_fails_closed_on_invalid_edges() {
     assert_code(command_out_of_range(), "LITD-RPG-COMBAT-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue963_issue1455_persists_combat_tuning_as_authored_calyx_content() {
     let rules = happy_rules();

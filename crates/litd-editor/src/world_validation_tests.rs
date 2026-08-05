@@ -9,6 +9,7 @@ use crate::{
 
 const ROCK_MODEL: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clean_real_asset_world_reports_no_issues() {
     let document = clean_world();
@@ -27,6 +28,7 @@ fn clean_real_asset_world_reports_no_issues() {
     require_editor_world_valid(&document, WorldValidationUseCase::Play).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn multiple_defects_are_all_listed_in_one_report() {
     let mut document = clean_world();
@@ -66,6 +68,7 @@ fn multiple_defects_are_all_listed_in_one_report() {
     assert!(error.contains("editor.validation.blocking"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn quest_soft_lock_reports_fix_oriented_issue() {
     let mut document = clean_world();
@@ -94,6 +97,7 @@ fn quest_soft_lock_reports_fix_oriented_issue() {
     assert!(report.summary.contains("create object missing_npc"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn publish_requires_playable_spawn_state() {
     let mut document = clean_world();
@@ -110,6 +114,7 @@ fn publish_requires_playable_spawn_state() {
     assert!(require_editor_world_valid(&document, WorldValidationUseCase::Publish).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_unit_damage_blocks_play_with_clear_reason() {
     let mut document = clean_world();

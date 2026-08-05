@@ -17,6 +17,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1169_headless_fixed_until_and_zero_tick_runs_persist_expected_state() {
     let root = test_root("runs");
@@ -113,6 +114,7 @@ fn issue1169_headless_fixed_until_and_zero_tick_runs_persist_expected_state() {
     println!("issue1169 after {}", serde_json::to_string(&after).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1169_headless_edges_fail_without_partial_state_writes() {
     let root = test_root("edges");

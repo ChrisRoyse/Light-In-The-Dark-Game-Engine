@@ -9,6 +9,7 @@ use super::{
 
 const SAMPLE_TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn enabled_edit_controls_trigger_execution_and_reports_noop() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -34,6 +35,7 @@ fn enabled_edit_controls_trigger_execution_and_reports_noop() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_trigger_id_fails_without_mutating_project() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -50,6 +52,7 @@ fn unknown_trigger_id_fails_without_mutating_project() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_project_fails_before_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -67,6 +70,7 @@ fn invalid_project_fails_before_mutation() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn project_validation_rejects_duplicate_persisted_action_orders() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -79,6 +83,7 @@ fn project_validation_rejects_duplicate_persisted_action_orders() {
     assert!(error.to_string().contains("duplicate action order"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_move_changes_semantic_execution_order() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -106,6 +111,7 @@ fn action_move_changes_semantic_execution_order() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_move_at_boundary_is_a_noop() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -123,6 +129,7 @@ fn action_move_at_boundary_is_a_noop() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_action_move_targets_fail_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -155,6 +162,7 @@ fn invalid_action_move_targets_fail_without_mutation() {
     assert_eq!(project, ambiguous);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_delete_removes_node_from_runtime_execution() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -173,6 +181,7 @@ fn action_delete_removes_node_from_runtime_execution() {
     assert_eq!(report.actions_executed, vec!["act_create_guard"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn deleting_final_action_fails_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -191,6 +200,7 @@ fn deleting_final_action_fails_without_mutation() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_action_delete_target_fails_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -207,6 +217,7 @@ fn unknown_action_delete_target_fails_without_mutation() {
     assert_eq!(project, before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_append_uses_next_order_and_changes_runtime_execution() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -232,6 +243,7 @@ fn action_append_uses_next_order_and_changes_runtime_execution() {
     assert_eq!(report.sleep_actions_ms, vec![250, 125]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_id_generation_is_stable_and_unique() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -250,6 +262,7 @@ fn action_id_generation_is_stable_and_unique() {
     assert_eq!(second, "act_wait_2");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_or_invalid_action_append_rolls_back() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -289,6 +302,7 @@ fn wait_action_draft(node_id: &str, duration_ms: &str) -> TriggerActionDraft {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wait_duration_edit_changes_runtime_and_reports_noop() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -321,6 +335,7 @@ fn wait_duration_edit_changes_runtime_and_reports_noop() {
     assert_eq!(project, before_noop);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_wait_duration_edits_fail_without_mutation() {
     let project = issue733_sample_project().expect("sample project");
@@ -359,6 +374,7 @@ fn invalid_wait_duration_edits_fail_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn create_unit_palette_action_has_typed_defaults_and_executes() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -393,6 +409,7 @@ fn create_unit_palette_action_has_typed_defaults_and_executes() {
     assert_eq!(report.after_unit_count, 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn create_unit_palette_ids_advance_deterministically() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -417,6 +434,7 @@ fn create_unit_palette_ids_advance_deterministically() {
     assert_eq!(second.order, 4);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn palette_unknown_graph_fails_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");

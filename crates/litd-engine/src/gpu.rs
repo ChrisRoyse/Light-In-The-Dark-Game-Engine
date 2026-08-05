@@ -356,6 +356,7 @@ mod tests {
 
     /// EDGE / FAIL-LOUD (#1464): a poisoned device-lost mutex must still surface
     /// a recorded device-loss report, not mask it as "no device lost".
+    #[cfg(feature = "full-tests")]
     #[test]
     fn poisoned_device_lost_mutex_still_reports_the_loss() {
         let report = GpuDeviceLostReport {
@@ -381,6 +382,7 @@ mod tests {
 
     /// HAPPY PATH: this workstation has a real GPU, so PRIMARY must yield one,
     /// and the chosen primary must be a discrete GPU.
+    #[cfg(feature = "full-tests")]
     #[test]
     fn primary_backends_find_a_discrete_gpu() {
         let all = enumerate_on(wgpu::Backends::PRIMARY);
@@ -397,6 +399,7 @@ mod tests {
 
     /// EDGE / FAIL-LOUD: with no backends enabled there are zero adapters, and we
     /// must return the structured NoAdapter error — never a silent fallback.
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_backends_fail_loud_with_no_adapter() {
         assert!(enumerate_on(wgpu::Backends::empty()).is_empty());
@@ -406,6 +409,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn litd_instance_flags_do_not_request_external_validation_by_default() {
         let flags = engine_instance_flags();
@@ -413,6 +417,7 @@ mod tests {
         assert!(flags.contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn shared_context_empty_backends_fail_loud_with_no_adapter() {
         match pollster::block_on(GpuContext::new_headless_on(wgpu::Backends::empty())) {

@@ -135,6 +135,7 @@ fn issue1330_texture_mip_streaming_source_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1330_latest_fsv_manifest_points_at_real_report() {
     issue1330_texture_mip_streaming_source_truth_fsv();

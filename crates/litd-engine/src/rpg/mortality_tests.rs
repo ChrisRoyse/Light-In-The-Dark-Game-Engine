@@ -11,6 +11,7 @@ use crate::{
     rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1060_constitution_drives_durability_stats() {
     let policy = ashen_reach_mortality_policy();
@@ -24,6 +25,7 @@ fn issue1060_constitution_drives_durability_stats() {
     assert_eq!(aging.maximum_lifespan_years, 95);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1060_issue1455_persists_mortality_policy_as_authored_calyx_content() {
     let policy = ashen_reach_mortality_policy();
@@ -81,6 +83,7 @@ fn issue1060_issue1455_persists_mortality_policy_as_authored_calyx_content() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1060_every_third_death_costs_permanent_constitution() {
     let policy = ashen_reach_mortality_policy();
@@ -99,6 +102,7 @@ fn issue1060_every_third_death_costs_permanent_constitution() {
     assert_eq!(readback.derived_after.constitution_hit_points, 48);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1060_constitution_three_permanently_dies_and_carves_wall() {
     let policy = ashen_reach_mortality_policy();
@@ -129,6 +133,7 @@ fn issue1060_constitution_three_permanently_dies_and_carves_wall() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1060_race_dependent_aging_can_permanently_end_a_life() {
     let policy = ashen_reach_mortality_policy();
@@ -154,6 +159,7 @@ fn issue1060_race_dependent_aging_can_permanently_end_a_life() {
     assert_eq!(readback.total_deaths_after, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1060_mortality_fails_closed_on_invalid_edges() {
     let policy = ashen_reach_mortality_policy();

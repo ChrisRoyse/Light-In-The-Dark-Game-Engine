@@ -13,6 +13,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue964_theme_catalog_counts_spheres_roles_and_religions() {
     let readback = build_theme_catalog_readback(&happy_catalog()).unwrap();
@@ -27,6 +28,7 @@ fn issue964_theme_catalog_counts_spheres_roles_and_religions() {
     assert_eq!(readback.result_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue964_theme_catalog_persists_as_authored_calyx_content() {
     let catalog = happy_catalog();
@@ -76,6 +78,7 @@ fn issue964_theme_catalog_persists_as_authored_calyx_content() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue964_character_theme_accepts_matching_role_and_religion() {
     let readback =
@@ -97,6 +100,7 @@ fn issue964_character_theme_accepts_matching_role_and_religion() {
     assert!(religion.forbidden_tags_present.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue964_theme_match_reports_religion_mismatch_without_fallback() {
     let readback =
@@ -111,6 +115,7 @@ fn issue964_theme_match_reports_religion_mismatch_without_fallback() {
     assert!(religion.score < 60);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue964_themes_fail_closed_on_invalid_edges() {
     assert_code(duplicate_sphere(), "LITD-RPG-THEME-INVALID-CONFIG");

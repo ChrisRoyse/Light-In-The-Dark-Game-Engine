@@ -3,6 +3,7 @@ use std::{fs, path::PathBuf};
 use super::*;
 use crate::{asset_vault::AssetVaultCatalog, history::to_stable_ron};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
     let (_temp_root, wav_path) = temp_wav_path("happy");
@@ -53,6 +54,7 @@ fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
     assert!(stable.contains("snd_ashen_bell"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sound_editor_projects_real_kenney_ogg_vault_records() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -104,6 +106,7 @@ fn sound_editor_projects_real_kenney_ogg_vault_records() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn three_d_sound_carries_position_params_into_trigger_resolution() {
     let record = fixture_record("three_d");
@@ -132,6 +135,7 @@ fn three_d_sound_carries_position_params_into_trigger_resolution() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_file_invalid_variable_and_seek_edges_fail_loud() {
     // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).

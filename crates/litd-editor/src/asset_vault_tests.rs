@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_catalog_matches_real_local_vault_state() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -84,6 +85,7 @@ fn default_catalog_matches_real_local_vault_state() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_catalog_contains_real_kenney_audio_corpus() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -117,6 +119,7 @@ fn default_catalog_contains_real_kenney_audio_corpus() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn verified_download_status_contract_is_strict() {
     assert!(is_verified_download_status(Some("downloaded")));
@@ -128,6 +131,7 @@ fn verified_download_status_contract_is_strict() {
     assert!(!is_verified_download_status(Some("manual_unverified")));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_catalog_tests_use_verified_process_cache() {
     let source_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -149,6 +153,7 @@ fn default_catalog_tests_use_verified_process_cache() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_palette_contains_real_kaykit_and_quaternius_files() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
@@ -174,6 +179,7 @@ fn editor_palette_contains_real_kaykit_and_quaternius_files() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_manifest_path_fails_loud() {
     let (_temp_root, path) = temp_manifest_path("missing");
@@ -191,6 +197,7 @@ fn missing_manifest_path_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_manifest_fails_loud() {
     let (_temp_root, path) = temp_manifest_path("empty");
@@ -213,6 +220,7 @@ fn empty_manifest_fails_loud() {
     fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn bad_json_manifest_fails_loud_with_line_number() {
     let (_temp_root, path) = temp_manifest_path("bad-json");
@@ -235,6 +243,7 @@ fn bad_json_manifest_fails_loud_with_line_number() {
     fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn same_size_corrupted_file_fails_loud_with_sha_readback() {
     let record = small_real_download_record();
@@ -272,6 +281,7 @@ fn same_size_corrupted_file_fails_loud_with_sha_readback() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn manifest_sha_mismatch_fails_loud_for_real_copied_file() {
     let record = small_real_download_record();
@@ -302,6 +312,7 @@ fn manifest_sha_mismatch_fails_loud_for_real_copied_file() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn manifest_file_missing_fails_loud_after_real_record_copy_removed() {
     let record = small_real_download_record();

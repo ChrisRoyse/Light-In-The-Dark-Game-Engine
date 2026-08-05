@@ -25,6 +25,7 @@ use crate::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue927_fsv_reads_real_artifacts_across_domains() {
     let root = test_root("unit");
@@ -89,6 +90,7 @@ fn issue927_fsv_reads_real_artifacts_across_domains() {
     assert_eq!(project.artifacts[2].summary["asset_count"], 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue927_fsv_edges_fail_loud_without_mutation() {
     let root = test_root("edges");
@@ -124,6 +126,7 @@ fn issue927_fsv_edges_fail_loud_without_mutation() {
     println!("issue927 empty before={before} after={after_empty} error={empty}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_fsv_artifact_size_cap_rejects_oversized_without_read() {
     let root = test_root("size-cap");

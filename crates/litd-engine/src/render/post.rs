@@ -360,6 +360,7 @@ fn invalid_post<T>(field: impl Into<String>, reason: impl Into<String>) -> Resul
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn bloom_plan_has_down_and_up_sample_passes() {
         let plan = build_post_process_plan(PostProcessSettings::default(), 1920, 1080).unwrap();
@@ -372,6 +373,7 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn aces_tonemap_keeps_hdr_color_in_display_range() {
         let result =
@@ -382,6 +384,7 @@ mod tests {
         assert!(result.bloom.length() > 0.0);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn invalid_lut_size_fails_loud() {
         let mut settings = PostProcessSettings::default();

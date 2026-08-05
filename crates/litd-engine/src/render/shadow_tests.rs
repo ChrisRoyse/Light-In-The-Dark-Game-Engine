@@ -1,6 +1,7 @@
 use super::*;
 use crate::render::lighting::SpotCone;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cascade_ranges_are_monotonic_and_reach_camera_far() {
     let camera = test_camera();
@@ -15,6 +16,7 @@ fn cascade_ranges_are_monotonic_and_reach_camera_far() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shadow_plan_covers_directional_point_and_spot_lights() {
     let plan = build_shadow_plan(ShadowSettings::default(), test_camera(), &test_lights()).unwrap();
@@ -25,6 +27,7 @@ fn shadow_plan_covers_directional_point_and_spot_lights() {
     assert_eq!(plan.entries[10].tile.x, 2048);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shadow_atlas_overflow_fails_loud() {
     let settings = ShadowSettings {
@@ -44,6 +47,7 @@ fn shadow_atlas_overflow_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wgsl_contract_contains_pcf_sampling() {
     assert!(SHADOW_WGSL.contains("litd_shadow_pcf"));

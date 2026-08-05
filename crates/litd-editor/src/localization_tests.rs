@@ -26,6 +26,7 @@ fn table_fixture() -> LocalizedStringTable {
     table
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn string_table_switches_locale_and_formats_known_args() {
     let mut table = table_fixture();
@@ -47,6 +48,7 @@ fn string_table_switches_locale_and_formats_known_args() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn export_import_translation_round_trips_placeholders_and_file_readback() {
     let mut source = table_fixture();
@@ -88,6 +90,7 @@ fn export_import_translation_round_trips_placeholders_and_file_readback() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_translation_falls_back_loudly_without_silent_success() {
     let mut table = table_fixture();
@@ -101,6 +104,7 @@ fn missing_translation_falls_back_loudly_without_silent_success() {
     assert!(readback.diagnostic.unwrap().contains("missing translation"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn placeholder_mismatch_and_invalid_locale_fail_without_mutating() {
     let mut table = table_fixture();
@@ -120,6 +124,7 @@ fn placeholder_mismatch_and_invalid_locale_fail_without_mutating() {
     assert_eq!(table.stable_fingerprint().unwrap(), before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rtl_and_long_text_layout_are_explicit_readbacks() {
     let mut table = table_fixture();

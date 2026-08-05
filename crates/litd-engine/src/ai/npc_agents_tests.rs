@@ -11,6 +11,7 @@ use crate::{
     sim_order::SimOrderSourceKind,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue967_all_npcs_have_default_agents_and_lowered_orders() {
     let input = issue967_input();
@@ -54,6 +55,7 @@ fn issue967_all_npcs_have_default_agents_and_lowered_orders() {
     verify_npc_agent_activation_integrity(&readback).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue967_skips_weak_ward_and_missing_candidate_without_effects() {
     let mut input = issue967_input();
@@ -113,6 +115,7 @@ fn issue967_skips_weak_ward_and_missing_candidate_without_effects() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue967_invalid_inputs_fail_loud() {
     let mut duplicate = issue967_input();

@@ -26,6 +26,7 @@ fn group_graph(player: u8, units: &[u32]) -> LoweredTriggerGraph {
     .expect("lower group graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_group_is_sorted_deduped_and_deterministic() {
     let manifest = manifest_with(Some(group_graph(0, &[10, 1, 10])));
@@ -59,6 +60,7 @@ fn issue804_map_init_group_is_sorted_deduped_and_deterministic() {
     assert_eq!(run(), run(), "identical group actions must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_group_player_rejected_before_play() {
     let manifest = manifest_with(Some(group_graph(7, &[10])));
@@ -72,6 +74,7 @@ fn issue804_missing_group_player_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_group_unit_rejected_before_play() {
     let manifest = manifest_with(Some(group_graph(0, &[999])));

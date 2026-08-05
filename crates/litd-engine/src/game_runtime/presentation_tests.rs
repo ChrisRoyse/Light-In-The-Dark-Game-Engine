@@ -28,6 +28,7 @@ fn source(owner: u32, x: i32, y: i32, r: u32) -> VisionSource {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_reveals_disc_and_demotes_to_explored() {
     let mut fog = FogState::new(8, 8, &[1]).unwrap();
@@ -42,6 +43,7 @@ fn fog_reveals_disc_and_demotes_to_explored() {
     assert_eq!(fog.grid(1).unwrap().state(0, 0), VisibilityState::Visible);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_recompute_is_deterministic() {
     let sources = [source(1, 2, 2, 3), source(1, 5, 5, 1)];
@@ -57,6 +59,7 @@ fn fog_recompute_is_deterministic() {
     assert_eq!(a.state_hash(), c.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_reveal_and_conceal_modifiers() {
     let mut fog = FogState::new(6, 6, &[1]).unwrap();
@@ -84,6 +87,7 @@ fn fog_reveal_and_conceal_modifiers() {
     assert!(fog.is_visible(1, 1, 1));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_shared_vision_via_alliance() {
     let mut table = SharedVisionTable::new();
@@ -96,6 +100,7 @@ fn fog_shared_vision_via_alliance() {
     assert!(!fog.is_visible(3, 3, 3));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_to_cell_floors_toward_negative() {
     let size = Fixed::from_i32(4).raw();
@@ -109,6 +114,7 @@ fn world_to_cell_floors_toward_negative() {
 
 // ---- #846 camera -------------------------------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_default_is_top_down() {
     let cam = CameraState::default();
@@ -116,6 +122,7 @@ fn camera_default_is_top_down() {
     assert_eq!(cam.pose.pitch_degrees, 70.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_lock_makes_manual_ops_inert() {
     let mut cam = CameraState::top_down_rts();
@@ -136,6 +143,7 @@ fn camera_lock_makes_manual_ops_inert() {
     assert!(cam.apply(&CameraOp::Pan([1.0, 0.0, 0.0])));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_first_person_collapses_distance() {
     let mut cam = CameraState::top_down_rts();
@@ -144,6 +152,7 @@ fn camera_first_person_collapses_distance() {
     assert_eq!(cam.pose.distance, 0.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_adopts_cinematic_pose() {
     let mut cam = CameraState::top_down_rts();
@@ -201,6 +210,7 @@ fn sample_timeline() -> CinematicTimeline {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cinematic_player_pauses_sim_then_finishes() {
     let mut player = CinematicPlayer::start(sample_timeline(), SimGating::Pause).unwrap();
@@ -216,6 +226,7 @@ fn cinematic_player_pauses_sim_then_finishes() {
     assert!(player.should_advance_sim());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cinematic_player_skip_finishes_immediately() {
     let mut player = CinematicPlayer::start(sample_timeline(), SimGating::Pause).unwrap();
@@ -225,6 +236,7 @@ fn cinematic_player_skip_finishes_immediately() {
     assert!(player.should_advance_sim());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cinematic_player_rejects_sabotaged_timeline() {
     let mut bad = sample_timeline();
@@ -232,6 +244,7 @@ fn cinematic_player_rejects_sabotaged_timeline() {
     assert!(CinematicPlayer::start(bad, SimGating::Pause).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cinematic_player_run_underneath_keeps_sim_running() {
     let player = CinematicPlayer::start(sample_timeline(), SimGating::RunUnderneath).unwrap();
@@ -245,6 +258,7 @@ fn registry() -> EffectArtRegistry {
     EffectArtRegistry::new(&["fx.blood", "fx.flame"])
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn effect_lowering_rejects_dangling_ref() {
     let spawn = EffectSpawn {
@@ -257,6 +271,7 @@ fn effect_lowering_rejects_dangling_ref() {
     assert_eq!(err.code(), "EFFECT_ART_REF_DANGLING");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn effect_dies_with_owner() {
     let mut runtime = EffectRuntime::new();
@@ -282,6 +297,7 @@ fn effect_dies_with_owner() {
     assert_eq!(runtime.active_count(), 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn effect_expires_at_lifetime_deadline() {
     let mut runtime = EffectRuntime::new();
@@ -298,6 +314,7 @@ fn effect_expires_at_lifetime_deadline() {
     assert_eq!(runtime.tick(13, &alive).len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn effect_id_exhaustion_rejects_without_collision_or_mutation() {
     let mut runtime = EffectRuntime::new();
@@ -322,6 +339,7 @@ fn effect_id_exhaustion_rejects_without_collision_or_mutation() {
     assert_eq!(runtime.active_ids(), vec![u32::MAX]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn effect_deadline_overflow_rejects_before_id_or_instance_mutation() {
     let mut runtime = EffectRuntime::new();

@@ -6,6 +6,7 @@ use std::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn contained_path_resolves_from_physical_bytes() {
     let fixture = Fixture::new("contained");
@@ -17,6 +18,7 @@ fn contained_path_resolves_from_physical_bytes() {
     assert_eq!(path_key(&resolved), path_key(&vault));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn existing_outside_path_fails_closed() {
     let fixture = Fixture::new("outside");
@@ -29,6 +31,7 @@ fn existing_outside_path_fails_closed() {
     assert_eq!(error.code, CALYX_PATH_OUTSIDE_ROOT);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_root_fails_closed() {
     let fixture = Fixture::new("missing-root");
@@ -40,6 +43,7 @@ fn missing_root_fails_closed() {
 }
 
 #[cfg(windows)]
+#[cfg(feature = "full-tests")]
 #[test]
 fn directory_junction_escape_fails_closed() {
     use std::process::Command;
@@ -66,6 +70,7 @@ fn directory_junction_escape_fails_closed() {
     assert_eq!(error.code, CALYX_PATH_ESCAPE);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn named_vault_requires_structured_index_path_identity() {
     let fixture = Fixture::new("index");

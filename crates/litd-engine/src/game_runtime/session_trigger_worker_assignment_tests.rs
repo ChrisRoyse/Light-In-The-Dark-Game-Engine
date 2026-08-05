@@ -14,6 +14,7 @@ const WORKER: u32 = 804;
 const GOLD_NORTH: &str = "gold_north";
 const GOLD_SOUTH: &str = "gold_south";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn authored_assignment_retargets_exact_worker_deterministically() {
     let graph = worker_graph(WORKER, GOLD_SOUTH);
@@ -30,6 +31,7 @@ fn authored_assignment_retargets_exact_worker_deterministically() {
     assert_eq!(run(), run());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_worker_and_node_fail_without_mutation_or_order_record() {
     let manifest = worker_manifest(None);
@@ -61,6 +63,7 @@ fn missing_worker_and_node_fail_without_mutation_or_order_record() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_authored_assignment_fails_before_play() {
     for (worker_id, node_id, expected) in [

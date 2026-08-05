@@ -26,6 +26,7 @@ use crate::{
     rpg_unhallowed_knight_test_fixture::ashen_reach_unhallowed_knight_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_infernal_deeps_authored_records_persist_and_lower_per_surface() {
     let records = infernal_deeps_records();
@@ -69,6 +70,7 @@ fn issue1455_infernal_deeps_authored_records_persist_and_lower_per_surface() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_infernal_access_zones_and_attrition_records_are_authored() {
     let access = infernal_access_content_records(&ashen_reach_infernal_access_policy()).unwrap();
@@ -113,6 +115,7 @@ fn issue1455_infernal_access_zones_and_attrition_records_are_authored() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_human_race_spec_record_is_authored() {
     let records = race_spec_content_records(&human_race_spec()).unwrap();
@@ -135,6 +138,7 @@ fn issue1455_human_race_spec_record_is_authored() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_theme_catalog_records_are_authored() {
     let records = theme_content_records(&happy_catalog(), &happy_rules()).unwrap();
@@ -175,6 +179,7 @@ fn issue1455_theme_catalog_records_are_authored() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_ability_catalog_records_are_authored() {
     let records = ability_content_records(&happy_ability_catalog()).unwrap();
@@ -205,6 +210,7 @@ fn issue1455_ability_catalog_records_are_authored() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_unhallowed_knight_records_are_authored() {
     let records =
@@ -244,6 +250,7 @@ fn issue1455_unhallowed_knight_records_are_authored() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_authored_content_rejects_compiled_source_and_testpass_anchor() {
     let mut record = authored_record("lore.bad.source", json!({"known_value": 1}));
@@ -264,6 +271,7 @@ fn issue1455_authored_content_rejects_compiled_source_and_testpass_anchor() {
     assert_invalid(validate_rpg_authored_content_records(&[record]), "anchors");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_authored_content_rejects_free_map_but_allows_acquired_map_source() {
     let free_map = authored_record(
@@ -299,6 +307,7 @@ fn issue1455_authored_content_rejects_free_map_but_allows_acquired_map_source() 
     assert!(validation.no_builtin_map_runtime);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_authored_content_rejects_null_and_sanitizes_absent_optional_fields() {
     let raw_null = authored_record(
@@ -327,6 +336,7 @@ fn issue1455_authored_content_rejects_null_and_sanitizes_absent_optional_fields(
     validate_rpg_authored_content_records(&[sanitized]).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1455_authored_field_edit_changes_lowered_fingerprint_without_recompile() {
     let records = infernal_deeps_records();

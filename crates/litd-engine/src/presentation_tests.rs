@@ -31,6 +31,7 @@ fn style(body_id: crate::sim::SimBodyId) -> PresentationBodyStyle {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn snapshot_extracts_copied_render_instances_without_mutating_sim() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 1).unwrap();
@@ -50,6 +51,7 @@ fn snapshot_extracts_copied_render_instances_without_mutating_sim() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn extracted_instances_feed_existing_batcher() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 2).unwrap();
@@ -73,6 +75,7 @@ fn extracted_instances_feed_existing_batcher() {
     assert_eq!(plan.draw_batches.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_or_duplicate_style_fails_loud() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 3).unwrap();
@@ -101,6 +104,7 @@ fn missing_or_duplicate_style_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lifecycle_diff_reports_created_updated_and_destroyed_bodies() {
     let mut sim = FixedTickSim::<4>::new(SimConfig::new(64).unwrap(), 4).unwrap();

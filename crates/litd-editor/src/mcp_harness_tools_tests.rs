@@ -19,6 +19,7 @@ use litd_engine::math::{Transform, Vec3};
 #[path = "mcp_harness_tools_tests_part2.rs"]
 mod part2;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1178_agent_harness_edges_fail_closed_without_partial_writes() {
     let root = test_root("edges");
@@ -139,6 +140,7 @@ fn issue1178_agent_harness_edges_fail_closed_without_partial_writes() {
     println!("issue1178 read_limit_error={read_limit}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_harness_tool_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the harness family: poisoned paths outside the

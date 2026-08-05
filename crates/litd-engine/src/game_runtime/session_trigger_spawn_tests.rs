@@ -26,6 +26,7 @@ fn spawn_graph(unit_key: &str, owner: u8, cell_x: i32, cell_z: i32) -> LoweredTr
     .expect("lower spawn graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_spawn_has_exact_identity_vision_and_hash() {
     let manifest = manifest_with(Some(spawn_graph(SPAWN_UNIT, 0, 8, 8)));
@@ -45,6 +46,7 @@ fn issue804_map_init_spawn_has_exact_identity_vision_and_hash() {
     assert_eq!(run(), run(), "identical spawns must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_spawn_unit_rejected_before_play() {
     let manifest = manifest_with(Some(spawn_graph("missing_unit", 0, 8, 8)));
@@ -59,6 +61,7 @@ fn issue804_unknown_spawn_unit_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_spawn_owner_rejected_before_play() {
     let manifest = manifest_with(Some(spawn_graph(SPAWN_UNIT, 7, 8, 8)));
@@ -73,6 +76,7 @@ fn issue804_unknown_spawn_owner_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_out_of_bounds_spawn_does_not_add_body_or_consume_id() {
     let manifest = manifest_with(Some(spawn_graph(SPAWN_UNIT, 0, GRID as i32, 0)));

@@ -3,6 +3,7 @@ use super::{
     read_trigger_editor_project, save_trigger_editor_project,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn graph_creation_is_valid_deterministic_and_persistent() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -24,6 +25,7 @@ fn graph_creation_is_valid_deterministic_and_persistent() {
     assert_eq!(reopened.project, project);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn graph_delete_returns_evidence_and_allows_safe_id_reuse() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -40,6 +42,7 @@ fn graph_delete_returns_evidence_and_allows_safe_id_reuse() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn final_and_unknown_graph_deletes_fail_without_mutation() {
     let project = issue733_sample_project().expect("sample project");
@@ -58,6 +61,7 @@ fn final_and_unknown_graph_deletes_fail_without_mutation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn project_validation_rejects_duplicate_trigger_ids() {
     let mut project = issue733_sample_project().expect("sample project");

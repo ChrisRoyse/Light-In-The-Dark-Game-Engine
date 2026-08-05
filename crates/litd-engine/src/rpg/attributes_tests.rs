@@ -10,6 +10,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue960_attributes_derive_known_mud_stats() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -44,6 +45,7 @@ fn issue960_attributes_derive_known_mud_stats() {
     assert_eq!(readback.result_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue960_attribute_caps_are_explicit_readback() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -62,6 +64,7 @@ fn issue960_attribute_caps_are_explicit_readback() {
     assert_eq!(readback.cap_clamps[0].attribute, "strength");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue960_attributes_fail_closed_on_invalid_edges() {
     let table = DerivedStatFormulaTable::mud_defaults();
@@ -105,6 +108,7 @@ fn issue960_attributes_fail_closed_on_invalid_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue960_issue1455_persists_attribute_tuning_as_authored_calyx_content() {
     let table = DerivedStatFormulaTable::mud_defaults();

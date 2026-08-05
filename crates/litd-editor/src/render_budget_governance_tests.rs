@@ -10,6 +10,7 @@ const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/g
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn flags_real_over_budget_asset_and_proposes_shared_mech_group() {
     let records = real_records(&[STAN_GLTF, LEELA_GLTF, GATE_GLB, DEFAULT_EDITOR_WORLD_GLTF]);
@@ -51,6 +52,7 @@ fn flags_real_over_budget_asset_and_proposes_shared_mech_group() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn all_within_budget_reports_no_violations_without_hiding_groups() {
     let records = real_records(&[STAN_GLTF, LEELA_GLTF, GATE_GLB]);
@@ -72,6 +74,7 @@ fn all_within_budget_reports_no_violations_without_hiding_groups() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn singleton_cluster_is_reported_without_fake_group() {
     let records = real_records(&[GATE_GLB]);
@@ -89,6 +92,7 @@ fn singleton_cluster_is_reported_without_fake_group() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn budget_threshold_boundary_is_inclusive() {
     let records = real_records(&[STAN_GLTF]);
@@ -127,6 +131,7 @@ fn budget_threshold_boundary_is_inclusive() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_inputs_fail_loud_without_skipping_records() {
     let empty_error =

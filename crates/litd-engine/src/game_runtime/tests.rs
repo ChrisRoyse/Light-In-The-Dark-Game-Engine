@@ -101,6 +101,7 @@ fn world() -> EconomyWorld {
     .expect("world")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fingerprint_roundtrips_and_rejects_tamper() {
     let rs = ruleset();
@@ -115,6 +116,7 @@ fn fingerprint_roundtrips_and_rejects_tamper() {
     assert!(err.is_err(), "tampered cost must be rejected");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duration_products_reject_during_authored_lowering() {
     let resource = || LoweredResourceKind {
@@ -157,6 +159,7 @@ fn duration_products_reject_during_authored_lowering() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn upkeep_tier_scales_income() {
     let rs = ruleset();
@@ -166,6 +169,7 @@ fn upkeep_tier_scales_income() {
     assert_eq!(apply_upkeep_multiplier(100, high).expect("high upkeep"), 40);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn worker_harvests_and_deposits() {
     let mut w = world();
@@ -181,6 +185,7 @@ fn worker_harvests_and_deposits() {
     assert!(w.node_remaining("mine") < 1000, "node was drained");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn place_charges_and_cancel_refunds() {
     let mut w = world();
@@ -194,6 +199,7 @@ fn place_charges_and_cancel_refunds() {
     assert_eq!(w.accounts().balance("lumber"), lumber0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unbuildable_footprint_is_rejected() {
     let mut w = world();
@@ -202,6 +208,7 @@ fn unbuildable_footprint_is_rejected() {
     assert!(err.is_err(), "off-grid placement must fail");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn training_blocks_at_supply_cap() {
     let mut w = world();
@@ -222,6 +229,7 @@ fn training_blocks_at_supply_cap() {
     assert!(w.train_unit(id, "footman").is_err(), "11th blocks at cap");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn replay_is_deterministic() {
     let stream = order_stream();

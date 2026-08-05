@@ -13,6 +13,7 @@ fn read_shell_state_json(vault_dir: &str) -> serde_json::Value {
     serde_json::from_slice(&bytes).expect("shell state must parse as JSON")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_center_click_recenters_camera_and_records_evidence() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -49,6 +50,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_view_camera_controls_clamp_and_persist_source_of_truth() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -95,6 +97,7 @@ fn world_view_camera_controls_clamp_and_persist_source_of_truth() {
     assert!(after.state_save_count > before.state_save_count);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_asset_drop_persists_world_record_and_evidence() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -174,6 +177,7 @@ fn viewport_pos_for_world(runtime: &EditorShellRuntime, x: f32, z: f32) -> egui:
     )
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_click_outside_plot_is_noop_with_state_preserved() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -194,6 +198,7 @@ fn minimap_click_outside_plot_is_noop_with_state_preserved() {
     assert_eq!(evidence.last_minimap_navigation, "none");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_navigation_rejects_degenerate_plot() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -208,6 +213,7 @@ fn minimap_navigation_rejects_degenerate_plot() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn minimap_layer_toggles_change_visible_counts_without_mutating_source() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -227,6 +233,7 @@ fn minimap_layer_toggles_change_visible_counts_without_mutating_source() {
     assert_eq!(evidence.minimap_visible_ring_count, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_foliage_toggle_changes_visible_layer_state_without_mutating_sources() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -247,6 +254,7 @@ fn world_foliage_toggle_changes_visible_layer_state_without_mutating_sources() {
     assert_eq!(after.minimap_marker_count, before.minimap_marker_count);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn world_view_toggles_cover_geometry_and_display_state_without_mutating_sources() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -277,6 +285,7 @@ fn world_view_toggles_cover_geometry_and_display_state_without_mutating_sources(
     assert_eq!(after.minimap_marker_count, before.minimap_marker_count);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lock_to_game_camera_snaps_real_play_camera_and_persists_layer_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -299,6 +308,7 @@ fn lock_to_game_camera_snaps_real_play_camera_and_persists_layer_state() {
     assert_eq!(after.state_save_count, before.state_save_count + 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn inspector_popout_and_reattach_are_persisted_in_plan() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -314,6 +324,7 @@ fn inspector_popout_and_reattach_are_persisted_in_plan() {
     assert_eq!(docked.inspector_reattach_count, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn resize_preserves_mode_and_popout_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -329,6 +340,7 @@ fn resize_preserves_mode_and_popout_state() {
     assert_eq!(evidence.viewport_rect, "205.0,37.0->774.0,410.0");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn rebuild_for_wide_window_moves_docked_chrome_to_real_bounds() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -353,6 +365,7 @@ fn rebuild_for_wide_window_moves_docked_chrome_to_real_bounds() {
     assert_eq!(viewport.max.x, right.min.x);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
     let (logical_width, logical_height) =
@@ -386,6 +399,7 @@ fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
     assert_eq!(viewport.y + viewport.height, 1559);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_tiles_fit_inside_minimum_height() {
     let tile = main_editor_content_browser::content_browser_tile_metrics(96.0);
@@ -396,6 +410,7 @@ fn content_browser_tiles_fit_inside_minimum_height() {
     assert!(tile.item_width <= 78.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_tiles_keep_two_line_labels_when_roomy() {
     let tile = main_editor_content_browser::content_browser_tile_metrics(160.0);
@@ -406,6 +421,7 @@ fn content_browser_tiles_keep_two_line_labels_when_roomy() {
     assert_eq!(tile.item_width, 86.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_tiles_do_not_overflow_zero_height() {
     let tile = main_editor_content_browser::content_browser_tile_metrics(0.0);

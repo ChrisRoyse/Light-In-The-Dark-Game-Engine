@@ -185,6 +185,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn discrete_preferred_still_selects_integrated_when_only_option() {
         // #1793 core: discrete is a preference, never a requirement.
@@ -198,6 +199,7 @@ mod tests {
         assert!(sel.rejected.is_empty());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn discrete_preferred_picks_discrete_over_integrated() {
         let infos = [
@@ -218,6 +220,7 @@ mod tests {
         assert!(sel.rejected[0].contains("Iris Xe"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn integrated_preferred_picks_integrated_over_discrete() {
         let infos = [
@@ -236,6 +239,7 @@ mod tests {
         assert_eq!(sel.chosen_index, 1);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn vulkan_tiebreak_wins_within_same_device_class() {
         let infos = [
@@ -254,6 +258,7 @@ mod tests {
         assert_eq!(sel.chosen_index, 1);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn force_integrated_fails_loud_when_absent() {
         // #1793 fail-loud edge: forcing integrated on a discrete-only machine.
@@ -270,6 +275,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn empty_adapter_list_fails_loud() {
         match select_adapter_index(AdapterPreference::DiscretePreferred, &[]) {
@@ -280,6 +286,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn env_parse_rejects_typos_loudly() {
         assert_eq!(

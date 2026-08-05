@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wrapper_manifest_matches_litd_editor_mcp_source_of_truth() {
     let manifest = default_mcp_domain_toolset_manifest().unwrap();
@@ -18,6 +19,7 @@ fn wrapper_manifest_matches_litd_editor_mcp_source_of_truth() {
     assert_eq!(report, source_report);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editor_source_tree_has_no_duplicate_mcp_manifest_implementation() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -36,6 +38,7 @@ fn editor_source_tree_has_no_duplicate_mcp_manifest_implementation() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wrapper_edges_fail_closed_without_second_catalog() {
     let capability_layer = litd_editor_mcp::capabilities::default_capability_layer_manifest()

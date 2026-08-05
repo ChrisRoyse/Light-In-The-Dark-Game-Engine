@@ -3,6 +3,7 @@ use crate::reference_scene_quality::{
     run_issue1442_reference_quality_harness,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1442_harness_persists_resolution_stable_gpu_readback() {
     let readback = pollster::block_on(run_issue1442_reference_quality_harness()).unwrap();

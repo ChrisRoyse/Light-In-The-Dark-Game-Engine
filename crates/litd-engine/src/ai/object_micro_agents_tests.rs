@@ -12,6 +12,7 @@ use crate::{
 const MODEL_BYTES: u64 = 5 * 1024 * 1024;
 const MODEL_SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue971_lowers_hundreds_of_object_micro_agents() {
     let input = input_fixture(256, 256, 4096);
@@ -39,6 +40,7 @@ fn issue971_lowers_hundreds_of_object_micro_agents() {
     validate_object_micro_agent_readback(&readback).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue971_edges_fail_closed_for_bad_models_ward_budget_and_tamper() {
     let mut small_model = input_fixture(1, 1, 64);

@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn canonical_runtime_font_is_embedded_versioned_licensed_and_hash_verified() {
     verify_runtime_font_contract().unwrap();
@@ -19,6 +20,7 @@ fn canonical_runtime_font_is_embedded_versioned_licensed_and_hash_verified() {
     assert!(RUNTIME_FONT_LICENSE_NOTICE.contains("UBUNTU FONT LICENCE Version 1.0"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn embedded_font_hash_mismatch_fails_before_font_parse() {
     let request = FontAtlasBuildRequest::for_text("embedded/tampered.ttf", "A", 40.0, 64, 8, 1);
@@ -27,6 +29,7 @@ fn embedded_font_hash_mismatch_fails_before_font_parse() {
     assert!(error.to_string().contains("font.source_sha256"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_license_notice_fails_the_runtime_font_contract() {
     let error = verify_runtime_font_contract_parts(

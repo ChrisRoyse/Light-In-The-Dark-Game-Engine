@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_catalog_covers_wc3_style_categories() {
     validate_condition_catalog_complete().unwrap();
@@ -15,6 +16,7 @@ fn condition_catalog_covers_wc3_style_categories() {
     assert!(find_condition("player_resource_at_least").is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn comparison_and_boolean_conditions_evaluate_known_values() {
     let context = synthetic_context();
@@ -36,6 +38,7 @@ fn comparison_and_boolean_conditions_evaluate_known_values() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn state_conditions_evaluate_known_context() {
     let context = synthetic_context();
@@ -72,6 +75,7 @@ fn state_conditions_evaluate_known_context() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_arg_validation_fails_closed_for_unknown_condition() {
     let error = find_condition("unit_is_secretly_a_tree").unwrap_err();
@@ -79,12 +83,14 @@ fn condition_arg_validation_fails_closed_for_unknown_condition() {
     assert!(error.to_string().contains("unknown trigger condition"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_arg_validation_fails_closed_for_missing_required_arg() {
     let error = validate_condition_args("unit_alive", &BTreeMap::new()).unwrap_err();
     assert!(error.to_string().contains("missing required arg unit_id"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_arg_validation_fails_closed_for_unknown_arg() {
     let error = validate_condition_args(
@@ -95,6 +101,7 @@ fn condition_arg_validation_fails_closed_for_unknown_arg() {
     assert!(error.to_string().contains("unknown arg surprise"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn condition_evaluation_fails_closed_for_missing_state() {
     let error = evaluate_condition(

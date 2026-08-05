@@ -12,6 +12,7 @@ fn store(label: &str) -> EditorMinSpecStore {
     ))
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_then_load_round_trips_through_real_aster() {
     let store = store("round_trip");
@@ -30,6 +31,7 @@ fn save_then_load_round_trips_through_real_aster() {
     assert_eq!(loaded, settings);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn later_save_supersedes_earlier() {
     let store = store("supersede");
@@ -40,6 +42,7 @@ fn later_save_supersedes_earlier() {
     assert_eq!(store.load_degrade_settings().unwrap().unwrap(), discrete);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_rejects_invalid_settings_before_touching_aster() {
     let store = store("reject_invalid");

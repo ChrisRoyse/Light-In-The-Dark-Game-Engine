@@ -6,6 +6,7 @@ use crate::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
 
 const REAL_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.png";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1347_texture_import_mip_artifacts_source_truth_fsv() {
     let root = test_dir("issue1347_texture_import_mip_artifacts");

@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1315_headless_playtest_persists_failed_oracle_verdicts() {
     for case in [
@@ -75,6 +76,7 @@ fn issue1315_headless_playtest_persists_failed_oracle_verdicts() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1315_invalid_oracle_config_fails_without_playtest_write() {
     let root = test_root("issue1315-invalid-config");
@@ -110,6 +112,7 @@ fn issue1315_invalid_oracle_config_fails_without_playtest_write() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_project_tool_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the core mcp_project_tools handlers
@@ -195,6 +198,7 @@ fn make_dir_reparse_point(link: &Path, target: &Path) {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_store_reverify_rejects_reparse_point_toctou_without_writing() {
     // #1518 part 3 bullet 3: the store write functions re-verify confinement IMMEDIATELY

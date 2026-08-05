@@ -30,6 +30,7 @@ fn entity(world: &mut World) -> Entity {
     world.spawn(()).unwrap()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hierarchy_panel_follows_scene_tree_order() {
     let mut world = World::default();
@@ -63,6 +64,7 @@ fn hierarchy_panel_follows_scene_tree_order() {
     assert_eq!(panel.nodes[2].depth, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn inspector_panel_uses_reflection_fields() {
     let mut world = World::default();
@@ -82,6 +84,7 @@ fn inspector_panel_uses_reflection_fields() {
     assert!(!panel.fingerprint.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_requires_grounded_calyx_lens_panel_and_dedups() {
     let panel = build_calyx_content_browser(
@@ -98,6 +101,7 @@ fn content_browser_requires_grounded_calyx_lens_panel_and_dedups() {
     assert_eq!(panel.dedup_groups[0].duplicate_asset_ids.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_browser_rejects_under_covered_calyx_result() {
     match build_calyx_content_browser("bad".to_string(), vec![calyx_panel("bad", 9)]) {

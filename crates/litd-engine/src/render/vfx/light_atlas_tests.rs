@@ -5,6 +5,7 @@ use crate::{
     render::lighting::ClusterGrid,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lightning_plan_resolves_atlas_frame_and_clustered_light() {
     let effect = lightning_effect("issue752.lightning", 1).unwrap();
@@ -42,6 +43,7 @@ fn lightning_plan_resolves_atlas_frame_and_clustered_light() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn vfx_light_cap_rejects_ninth_local_light() {
     let mut effect = lightning_effect("issue752.over_cap", 1).unwrap();
@@ -64,6 +66,7 @@ fn vfx_light_cap_rejects_ninth_local_light() {
     println!("issue752 edge=light_cap error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn atlas_slot_out_of_range_is_rejected() {
     let mut atlas = lightning_atlas();
@@ -84,6 +87,7 @@ fn atlas_slot_out_of_range_is_rejected() {
     println!("issue752 edge=atlas_range error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fog_terms_dim_sprite_alpha_and_light() {
     let effect = lightning_effect("issue752.fog", 1).unwrap();
@@ -109,6 +113,7 @@ fn fog_terms_dim_sprite_alpha_and_light() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_fog_visibility_fails_before_plan_mutation() {
     let effect = lightning_effect("issue752.bad_fog", 1).unwrap();

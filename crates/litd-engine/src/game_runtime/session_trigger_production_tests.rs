@@ -176,6 +176,7 @@ fn production_graph(node: &str, unit: &str) -> LoweredTriggerGraph {
     .expect("lower production graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_worker_rally_and_training_actions_are_deterministic() {
     let manifest = production_manifest(production_graph(NODE, SOLDIER), 1_000, 1_000);
@@ -213,6 +214,7 @@ fn issue804_worker_rally_and_training_actions_are_deterministic() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_worker_node_and_training_unit_reject_before_play() {
     for (node, unit, expected) in [
@@ -234,6 +236,7 @@ fn issue804_unknown_worker_node_and_training_unit_reject_before_play() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_duplicate_worker_id_rejects_package_and_runtime_without_mutation() {
     let graph = lower_trigger_graph(
@@ -287,6 +290,7 @@ fn issue804_duplicate_worker_id_rejects_package_and_runtime_without_mutation() {
     assert_eq!(session.combined_state_hash(), hash);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_training_rejection_is_transactional() {
     let manifest = production_manifest_without_triggers(1_000, 55);
@@ -321,6 +325,7 @@ fn issue804_training_rejection_is_transactional() {
     assert_eq!(session.combined_state_hash(), hash);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_structure_lifecycle_rejections_are_transactional() {
     let manifest = production_manifest_without_triggers(1_000, 1_000);
@@ -376,6 +381,7 @@ fn issue804_structure_lifecycle_rejections_are_transactional() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_production_capacity_rejection_preserves_paid_reserved_job_and_session() {
     let manifest = capacity_manifest(ECONOMY_MAX_UNITS as u32 + 1, 1);

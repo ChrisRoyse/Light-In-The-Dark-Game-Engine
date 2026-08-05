@@ -8,6 +8,7 @@ use crate::{
     profile::{FrameProfile, FrameProfiler, ProfileSystem, write_profile_json},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1338_frame_profiler_captures_spans_and_writes_source_truth() {
     let run = begin_issue_run("issue1338_frame_profiler").unwrap();

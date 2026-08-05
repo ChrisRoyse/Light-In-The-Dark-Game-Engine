@@ -41,6 +41,7 @@ fn initial_state() -> WasmFixedState {
     state
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn independent_runtimes_mutate_fixed_state_identically() {
     let binding = binding("add_three", ADD_THREE_WAT, 10_000);
@@ -57,6 +58,7 @@ fn independent_runtimes_mutate_fixed_state_identically() {
     assert_eq!(binding.replay_identity(), first.binding().replay_identity());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn float_operator_is_rejected_at_validation() {
     let error = WasmScriptArtifact::from_wat(
@@ -68,6 +70,7 @@ fn float_operator_is_rejected_at_validation() {
     assert!(error.to_string().contains("no-float"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ambient_clock_import_is_rejected_loud() {
     let error = WasmScriptArtifact::from_wat(
@@ -88,6 +91,7 @@ fn ambient_clock_import_is_rejected_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fuel_exhaustion_is_loud_and_transactional() {
     let binding = binding(
@@ -104,6 +108,7 @@ fn fuel_exhaustion_is_loud_and_transactional() {
     assert_eq!(runtime.state(), &initial);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn host_state_violation_traps_and_rolls_back() {
     let binding = binding(
@@ -130,6 +135,7 @@ fn host_state_violation_traps_and_rolls_back() {
     assert_eq!(runtime.state(), &initial);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unbounded_or_oversized_memory_is_rejected() {
     for (module_id, wat) in [
@@ -147,6 +153,7 @@ fn unbounded_or_oversized_memory_is_rejected() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn artifact_tamper_and_wrong_entry_fail_closed() {
     let mut artifact = WasmScriptArtifact::from_wat("tamper", ADD_THREE_WAT).unwrap();
@@ -165,6 +172,7 @@ fn artifact_tamper_and_wrong_entry_fail_closed() {
     assert!(matches!(error, WasmScriptError::PreparationFailed { .. }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn custom_section_round_trips_as_artifact_content() {
     let metadata = br#"{"schema":"litd.gui.v1","ops":1}"#;
@@ -182,6 +190,7 @@ fn custom_section_round_trips_as_artifact_content() {
     assert_eq!(artifact.validate().unwrap().import_count, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fixed_guest_memory_is_hashed_and_deterministic() {
     let binding = binding("memory_counter", INCREMENT_MEMORY_WAT, 10_000);
@@ -204,6 +213,7 @@ fn fixed_guest_memory_is_hashed_and_deterministic() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fuel_trap_rolls_back_guest_memory() {
     let binding = binding(
@@ -229,6 +239,7 @@ fn fuel_trap_rolls_back_guest_memory() {
     assert_eq!(runtime.replay_state_hash(), before);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn untracked_guest_state_is_rejected() {
     for (module_id, wat, expected) in [

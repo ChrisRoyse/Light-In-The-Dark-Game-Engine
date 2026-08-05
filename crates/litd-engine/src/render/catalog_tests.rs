@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn catalog_flags_near_duplicate_materials_without_flagging_distinct_records() {
     let shader = fixture_shader_plan();
@@ -68,6 +69,7 @@ fn catalog_flags_near_duplicate_materials_without_flagging_distinct_records() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn catalog_distinguishes_exact_duplicates_from_parameterized_variants() {
     let shader = fixture_shader_plan();
@@ -126,6 +128,7 @@ fn catalog_distinguishes_exact_duplicates_from_parameterized_variants() {
     assert!(!variant.can_collapse);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn catalog_includes_threshold_boundary_and_excludes_above_threshold() {
     let shader = fixture_shader_plan();
@@ -175,6 +178,7 @@ fn catalog_includes_threshold_boundary_and_excludes_above_threshold() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn catalog_fails_loud_on_invalid_or_ambiguous_inputs() {
     let shader = fixture_shader_plan();

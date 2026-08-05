@@ -16,6 +16,7 @@ use serde_json::json;
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue923_render_mcp_tools_write_and_read_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -132,6 +133,7 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
     assert_eq!(after["ledger_exists"], true);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue923_render_mcp_tools_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

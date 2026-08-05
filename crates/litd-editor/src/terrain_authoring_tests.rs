@@ -10,6 +10,7 @@ use crate::{
     world_creation::{EditorWorldCreationSpec, create_editor_world_record},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn places_unit_and_region_on_terrain_cells() {
     let mut record = create_editor_world_record(EditorWorldCreationSpec::issue1210_default())
@@ -55,6 +56,7 @@ fn places_unit_and_region_on_terrain_cells() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unwalkable_ground_unit_placement_fails_without_mutation() {
     let mut record = create_editor_world_record(EditorWorldCreationSpec::issue1210_default())
@@ -89,6 +91,7 @@ fn unwalkable_ground_unit_placement_fails_without_mutation() {
     assert!(!record.document.objects.contains_key("unit.test.blocked"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn out_of_bounds_target_clamps_to_existing_terrain_cell() {
     let mut record = create_editor_world_record(EditorWorldCreationSpec::issue1210_default())

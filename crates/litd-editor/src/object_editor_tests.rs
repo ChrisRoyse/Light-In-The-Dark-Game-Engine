@@ -8,6 +8,7 @@ use crate::mcp_object_tools::{
     APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, call_mcp_object_tool, read_mcp_object_document,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue732_duplicate_customize_lower_load_reject_collision_and_revert() {
     let (_fsv_run, root) =

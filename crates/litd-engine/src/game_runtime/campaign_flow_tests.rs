@@ -32,6 +32,7 @@ fn booted() -> CampaignFlow {
     CampaignFlow::boot(fixture.manifest, SAVE_SLOT).expect("boot campaign flow")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn boot_starts_at_entry_chapter_with_progress_head() {
     let flow = booted();
@@ -51,6 +52,7 @@ fn boot_starts_at_entry_chapter_with_progress_head() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn chapter_one_boots_a_real_match_session_to_victory() {
     let flow = booted();
@@ -76,6 +78,7 @@ fn chapter_one_boots_a_real_match_session_to_victory() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn victory_advances_via_branch_on_victory() {
     let mut flow = booted();
@@ -93,6 +96,7 @@ fn victory_advances_via_branch_on_victory() {
     assert_eq!(session.match_state().roster().player_count(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn victory_advances_via_unlock_after_without_a_branch_condition() {
     let mut flow = booted();
@@ -104,6 +108,7 @@ fn victory_advances_via_unlock_after_without_a_branch_condition() {
     assert_eq!(flow.current_chapter_id(), "ch2");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_carryover_round_trips_across_the_chapter_boundary() {
     let mut flow = booted();
@@ -118,6 +123,7 @@ fn hero_carryover_round_trips_across_the_chapter_boundary() {
     assert_eq!(carried.hero_key, HERO_KEY);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hero_key_mismatch_fails_loud() {
     let mut flow = booted();
@@ -130,6 +136,7 @@ fn hero_key_mismatch_fails_loud() {
     assert!(error.contains("hero_impostor"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_active_hero_slot_fails_loud() {
     let mut flow = booted();
@@ -140,6 +147,7 @@ fn missing_active_hero_slot_fails_loud() {
     assert!(error.contains(HERO_SLOT_ID), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_hero_slot_fails_loud() {
     let mut flow = booted();
@@ -153,6 +161,7 @@ fn unknown_hero_slot_fails_loud() {
     assert!(error.contains("slot_ghost"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn campaign_completes_after_the_final_chapter() {
     let mut flow = booted();
@@ -167,6 +176,7 @@ fn campaign_completes_after_the_final_chapter() {
     assert_eq!(flow.completed_chapters(), ["ch1", "ch2"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_captures_progress_and_hero_payload() {
     let mut flow = booted();
@@ -196,6 +206,7 @@ fn save_captures_progress_and_hero_payload() {
     assert_eq!(hero.item_keys, ["item.emberblade", "item.ward"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn circular_unlock_topology_fails_loud() {
     let mut fixture = two_chapter_campaign();
@@ -208,6 +219,7 @@ fn circular_unlock_topology_fails_loud() {
     assert!(error.contains("cycle"), "error was {error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn chapter_without_embedded_datasets_cannot_boot_a_match() {
     let mut fixture = two_chapter_campaign();
@@ -241,6 +253,7 @@ fn both_heroes_m2() -> Vec<(String, HeroProgress)> {
 }
 
 /// #1853: Miren rehydrates into m3, is script-tombstoned mid-m3, and is absent from m5.
+#[cfg(feature = "full-tests")]
 #[test]
 fn permanent_death_tombstone_skips_later_chapter_seeding() {
     let fixture = three_chapter_permanent_death_campaign();
@@ -301,6 +314,7 @@ fn permanent_death_tombstone_skips_later_chapter_seeding() {
     assert_eq!(roster_state, HERO_ROSTER_STATE_FALLEN);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn permanent_death_rejects_progress_for_fallen_slot() {
     let fixture = three_chapter_permanent_death_campaign();

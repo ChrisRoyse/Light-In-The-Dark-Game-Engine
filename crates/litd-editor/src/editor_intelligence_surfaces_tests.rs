@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::mcp_tools::default_structured_intelligence_mcp_surface_manifest;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1420_builds_all_editor_intelligence_surfaces() {
     let manifest = default_structured_intelligence_mcp_surface_manifest().unwrap();
@@ -45,6 +46,7 @@ fn issue1420_builds_all_editor_intelligence_surfaces() {
     validate_editor_intelligence_surface_deck(&deck).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1420_missing_required_payload_fails_loud() {
     let manifest = default_structured_intelligence_mcp_surface_manifest().unwrap();
@@ -68,6 +70,7 @@ fn issue1420_missing_required_payload_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1420_unknown_tool_fails_loud() {
     let manifest = default_structured_intelligence_mcp_surface_manifest().unwrap();
@@ -93,6 +96,7 @@ fn issue1420_unknown_tool_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1420_empty_association_graph_fails_loud() {
     let manifest = default_structured_intelligence_mcp_surface_manifest().unwrap();
@@ -121,6 +125,7 @@ fn issue1420_empty_association_graph_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1420_store_round_trips_deck_bytes() {
     let manifest = default_structured_intelligence_mcp_surface_manifest().unwrap();

@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clustered_assignment_separates_directional_from_local_lights() {
     let grid = ClusterGrid::new(
@@ -31,6 +32,7 @@ fn clustered_assignment_separates_directional_from_local_lights() {
     assert_eq!(assignment.total_light_refs(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn clustered_assignment_fails_loud_on_overflow() {
     let grid = ClusterGrid::new(1, 1, 1, Vec3::ZERO, Vec3::splat(2.0), 1);
@@ -53,6 +55,7 @@ fn clustered_assignment_fails_loud_on_overflow() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_cluster_grid_is_rejected() {
     let grid = ClusterGrid::new(0, 1, 1, Vec3::ZERO, Vec3::ONE, 4);
@@ -66,12 +69,14 @@ fn invalid_cluster_grid_is_rejected() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wgsl_contract_contains_compute_kernel_and_culling() {
     assert!(FORWARD_PLUS_WGSL.contains("@compute"));
     assert!(FORWARD_PLUS_WGSL.contains("litd_sphere_intersects_cluster"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn day_night_lighting_outputs_primary_sun_and_local_point_spot() {
     let locals = vec![
@@ -100,6 +105,7 @@ fn day_night_lighting_outputs_primary_sun_and_local_point_spot() {
     assert!(plan.fog_max >= 0.58);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn stormy_night_uses_moon_and_thickens_fog() {
     let input = DayNightLightingInput {
@@ -120,6 +126,7 @@ fn stormy_night_uses_moon_and_thickens_fog() {
     assert!(plan.fog_max > DayNightLightingInput::default().fog_max_base);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn day_night_lighting_fails_loud_on_bad_inputs() {
     let bad_time = DayNightLightingInput {
@@ -163,6 +170,7 @@ fn day_night_lighting_fails_loud_on_bad_inputs() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ambient_light_fails_loud_on_invalid_fields() {
     for (ambient, field) in [

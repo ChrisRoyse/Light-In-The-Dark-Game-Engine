@@ -58,6 +58,7 @@ fn hash_time_nanos(sim: &FixedTickSim<2>, iterations: u32) -> u128 {
     samples[1]
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1463_attack_hashing_is_o1_and_memory_is_bounded() {
     // N far exceeds the retention window so eviction is exercised.

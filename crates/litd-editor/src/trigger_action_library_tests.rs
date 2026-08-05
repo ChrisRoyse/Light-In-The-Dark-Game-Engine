@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_catalog_covers_core_categories() {
     validate_action_catalog_complete().unwrap();
@@ -15,6 +16,7 @@ fn action_catalog_covers_core_categories() {
     assert!(find_action("if_then_else").is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_actions_mutate_known_context() {
     let mut context = synthetic_context();
@@ -44,6 +46,7 @@ fn unit_actions_mutate_known_context() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn state_flow_math_and_string_actions_mutate_known_context() {
     let mut context = synthetic_context();
@@ -93,6 +96,7 @@ fn state_flow_math_and_string_actions_mutate_known_context() {
     assert_eq!(context.branch_records, vec!["open_gate".to_string()]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_validation_fails_closed_for_unknown_action() {
     let error = find_action("summon_everything_forever").unwrap_err();
@@ -100,12 +104,14 @@ fn action_validation_fails_closed_for_unknown_action() {
     assert!(error.to_string().contains("unknown trigger action"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_validation_fails_closed_for_missing_required_arg() {
     let error = validate_action_args("kill_unit", &BTreeMap::new()).unwrap_err();
     assert!(error.to_string().contains("missing required arg unit_id"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_validation_fails_closed_for_unknown_arg() {
     let error = validate_action_args(
@@ -116,6 +122,7 @@ fn action_validation_fails_closed_for_unknown_arg() {
     assert!(error.to_string().contains("unknown arg surprise"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn action_execution_fails_closed_for_missing_state() {
     let error = execute_action(

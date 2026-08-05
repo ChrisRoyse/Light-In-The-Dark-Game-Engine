@@ -6,6 +6,7 @@ use super::*;
 
 const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -72,6 +73,7 @@ fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
     assert_eq!(after["budget_count"], 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_asset_tool_rejects_out_of_root_paths_without_writing() {
     // #1518 confinement close gate for the asset family: a poisoned state_path outside the
@@ -148,6 +150,7 @@ fn issue1518_asset_tool_rejects_out_of_root_paths_without_writing() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue925_asset_mcp_tools_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

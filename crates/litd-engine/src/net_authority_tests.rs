@@ -37,6 +37,7 @@ fn two_client_server() -> (AuthoritativeSimServer<4, 8>, SimBodyId, SimBodyId) {
     (server, first, second)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn server_accepts_input_and_corrects_forged_client_state() {
     let (mut server, first, _) = two_client_server();
@@ -75,6 +76,7 @@ fn server_accepts_input_and_corrects_forged_client_state() {
     assert_eq!(server.corrected_state_count(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn client_cannot_drive_unbound_body_or_replay_sequence() {
     let (mut server, first, second) = two_client_server();
@@ -128,6 +130,7 @@ fn client_cannot_drive_unbound_body_or_replay_sequence() {
     assert_eq!(server.rejected_input_count(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn snapshot_delta_and_lockstep_hash_validate_authority() {
     let (mut server, first, _) = two_client_server();
@@ -163,6 +166,7 @@ fn snapshot_delta_and_lockstep_hash_validate_authority() {
     assert_eq!(server.lockstep_divergence_rejections(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn config_and_binding_edges_fail_loud() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 7).unwrap();
@@ -196,6 +200,7 @@ fn config_and_binding_edges_fail_loud() {
     assert!(bad_config.contains("snapshot_interval_ticks"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn proof_covers_inputs_reconciliation_delta_and_lockstep() {
     let mut sim = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 9).unwrap();
@@ -225,6 +230,7 @@ fn proof_covers_inputs_reconciliation_delta_and_lockstep() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_body_binding_reports_sim_config_error() {
     let sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 11).unwrap();
@@ -245,6 +251,7 @@ fn missing_body_binding_reports_sim_config_error() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn binding_truth_is_server_owned_and_validated() {
     let (server, first, _) = two_client_server();
@@ -259,6 +266,7 @@ fn binding_truth_is_server_owned_and_validated() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn authority_claim_path_rejects_matching_truth_without_mutating_server() {
     let (mut server, _, _) = two_client_server();
@@ -285,6 +293,7 @@ fn authority_claim_path_rejects_matching_truth_without_mutating_server() {
     assert_eq!(server.client_truth(1).unwrap(), truth);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn binding_truth_rejects_invalid_server_owned_inventory() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 15).unwrap();

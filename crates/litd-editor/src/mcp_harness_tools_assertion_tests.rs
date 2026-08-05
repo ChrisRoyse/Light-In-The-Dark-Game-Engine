@@ -14,6 +14,7 @@ use crate::{
     mcp_project_tools::{NEW_OPEN_SAVE_TOOL, ProjectLifecycleAction, call_mcp_project_tool},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1171_declarative_assertions_read_real_snapshot_actuals() {
     let root = test_root("actuals");

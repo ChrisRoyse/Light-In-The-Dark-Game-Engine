@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn runtime_availability_applies_gates_clamps_and_priorities() {
     let record = fixture_record();
@@ -26,6 +27,7 @@ fn runtime_availability_applies_gates_clamps_and_priorities() {
     assert_eq!(runtime.placement_plan[0].soft_far_enemies, vec![6]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_rawcode_fails_loud() {
     let mut record = fixture_record();
@@ -37,6 +39,7 @@ fn invalid_rawcode_fails_loud() {
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn priority_self_and_overlap_fail_loud() {
     let mut record = fixture_record();
@@ -56,6 +59,7 @@ fn priority_self_and_overlap_fail_loud() {
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_player_count_and_upgrade_max_fail_loud() {
     let error = ScenarioAvailabilityRecord::new(0, Vec::new(), Vec::new()).unwrap_err();

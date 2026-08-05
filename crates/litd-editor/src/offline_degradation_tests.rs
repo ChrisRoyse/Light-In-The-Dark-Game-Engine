@@ -11,6 +11,7 @@ use super::*;
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_calyx_home_disables_feature_before_tool_dispatch() {
     let _lock = ENV_LOCK.lock().unwrap();
@@ -33,6 +34,7 @@ fn missing_calyx_home_disables_feature_before_tool_dispatch() {
     assert!(error.contains(CALYX_MISSING_HOME));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn readable_local_home_reenables_calyx_features() {
     let home = temp_path("issue701-online-home");
@@ -50,6 +52,7 @@ fn readable_local_home_reenables_calyx_features() {
     std::fs::remove_dir_all(home).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn outside_calyx_home_fails_closed_before_tool_dispatch() {
     // #1559: a real absolute path OUTSIDE the canonical Calyx root, resolved from the primary
@@ -74,6 +77,7 @@ fn outside_calyx_home_fails_closed_before_tool_dispatch() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn endpoint_probe_distinguishes_hard_down_from_timeout() {
     let home = temp_path("issue701-endpoints-home");

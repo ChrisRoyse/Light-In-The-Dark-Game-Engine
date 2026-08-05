@@ -8,6 +8,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue898_one_help_path_grounds_story_answer_in_real_project_and_selection() {
     let document = build_template_document(STORY_CINEMATIC_TEMPLATE).unwrap();
@@ -38,6 +39,7 @@ fn issue898_one_help_path_grounds_story_answer_in_real_project_and_selection() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue898_one_help_path_routes_live_preview_to_the_real_play_command() {
     let document = build_template_document(MELEE_SKIRMISH_TEMPLATE).unwrap();
@@ -56,6 +58,7 @@ fn issue898_one_help_path_routes_live_preview_to_the_real_play_command() {
     assert_eq!(answer.recommendation.target_id, document.calyx_document_id);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue898_one_help_path_uses_current_selection_for_an_ambiguous_question() {
     let document = build_template_document(MELEE_SKIRMISH_TEMPLATE).unwrap();
@@ -74,6 +77,7 @@ fn issue898_one_help_path_uses_current_selection_for_an_ambiguous_question() {
     assert_eq!(answer.recommendation.target_kind, "object");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue898_one_help_path_fails_loud_for_empty_query_or_unknown_selection() {
     let document = build_template_document(MELEE_SKIRMISH_TEMPLATE).unwrap();

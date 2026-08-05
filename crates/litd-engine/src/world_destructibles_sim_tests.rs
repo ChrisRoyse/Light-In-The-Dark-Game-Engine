@@ -25,6 +25,7 @@ fn events() -> Vec<DamageEvent> {
     ]
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn transitions_are_deterministic() {
     let field = field();
@@ -34,6 +35,7 @@ fn transitions_are_deterministic() {
     assert_eq!(first.fingerprint, second.fingerprint);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn event_order_independent_of_input_order() {
     let field = field();
@@ -44,6 +46,7 @@ fn event_order_independent_of_input_order() {
     assert_eq!(canonical.fingerprint, reordered.fingerprint);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn intact_damaged_destroyed_lifecycle() {
     let field = field();
@@ -67,6 +70,7 @@ fn intact_damaged_destroyed_lifecycle() {
     assert_eq!(report.destroyed_count, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_overkill_clamps_to_zero_and_stays_destroyed() {
     let field = field();
@@ -95,6 +99,7 @@ fn edge_overkill_clamps_to_zero_and_stays_destroyed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_unknown_target_fails_closed() {
     let field = field();
@@ -108,6 +113,7 @@ fn edge_unknown_target_fails_closed() {
     assert_eq!(error.code(), "WORLD_DESTRUCTIBLE_SIM_TARGET");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_zero_damage_rejected() {
     let field = field();
@@ -123,6 +129,7 @@ fn edge_zero_damage_rejected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn armor_soak_wall_takes_reduced_damage() {
     let field = DestructibleField {

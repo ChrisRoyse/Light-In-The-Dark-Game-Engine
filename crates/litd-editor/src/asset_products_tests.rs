@@ -6,6 +6,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn assigns_real_quaternius_mesh_product_to_unit_document() {
     let record = real_record("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
@@ -34,6 +35,7 @@ fn assigns_real_quaternius_mesh_product_to_unit_document() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_build_uses_assigned_product_as_render_mesh_id() {
     let record = real_record("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
@@ -58,6 +60,7 @@ fn play_build_uses_assigned_product_as_render_mesh_id() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn real_gltf_product_records_external_dependencies() {
     let record = real_record("sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf");
@@ -80,6 +83,7 @@ fn real_gltf_product_records_external_dependencies() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn uppercase_source_sha_fails_canonical_validation() {
     let record = real_record("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
@@ -96,6 +100,7 @@ fn uppercase_source_sha_fails_canonical_validation() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn texture_record_cannot_be_assigned_as_unit_model() {
     let record = real_record(
@@ -111,6 +116,7 @@ fn texture_record_cannot_be_assigned_as_unit_model() {
     println!("edge=texture_as_model product_count=0 error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_assignment_target_fails_without_mutating_document() {
     let record = real_record("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
@@ -126,6 +132,7 @@ fn missing_assignment_target_fails_without_mutating_document() {
     println!("edge=missing_target before={before} after={after} error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_build_fails_loud_when_unit_has_no_model_assignment() {
     let document = fixture_document("rev-no-model");

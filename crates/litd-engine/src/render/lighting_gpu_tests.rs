@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1332_forward_plus_gpu_dispatches_compute_and_shades_framebuffer() {
     pollster::block_on(issue1332_fsv()).unwrap();

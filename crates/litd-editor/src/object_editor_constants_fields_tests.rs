@@ -18,6 +18,7 @@ fn base_object() -> EditorObject {
     object
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_override_copy_resolves_full_base_set() {
     // An object with NO gameplay fields at all still resolves to the shipped base defaults.
@@ -30,6 +31,7 @@ fn zero_override_copy_resolves_full_base_set() {
     assert_eq!(f64::from_bits(constants.str_to_hp_bits), 25.0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn override_only_changes_named_field() {
     let object = base_object().with_property("cycle.day_length_secs", "600");
@@ -38,18 +40,21 @@ fn override_only_changes_named_field() {
     assert_eq!(constants.night_length_secs, 180);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_monotonic_thresholds_are_rejected() {
     let object = base_object().with_property("xp.level_thresholds", "0,200,150");
     assert!(build_gameplay_constants(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_cycle_length_is_rejected() {
     let object = base_object().with_property("cycle.night_length_secs", "0");
     assert!(build_gameplay_constants(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unordered_upkeep_caps_are_rejected() {
     let object = base_object().with_property("upkeep.low_upkeep_food_cap", "40");
@@ -57,12 +62,14 @@ fn unordered_upkeep_caps_are_rejected() {
     assert!(build_gameplay_constants(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn out_of_range_conversion_rate_is_rejected() {
     let object = base_object().with_property("hero.str_to_hp", "999999.0");
     assert!(build_gameplay_constants(&object).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn base_set_validates_and_fingerprint_inputs_are_stable() {
     let constants = build_gameplay_constants(&base_object()).unwrap();

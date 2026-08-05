@@ -33,6 +33,7 @@ use crate::{
 mod fixtures;
 use fixtures::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1360_trigger_story_vfx_sound_defs_live_in_calyx_aster_fsv() {
     let run = begin_issue_run("issue1360_trigger_story_vfx_sound_calyx").unwrap();

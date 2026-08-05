@@ -17,6 +17,7 @@ use crate::{
 };
 use litd_engine::math::{Transform, Vec3};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1170_sandbox_batch_persists_isolated_parallel_results() {
     let root = test_root("happy");
@@ -80,6 +81,7 @@ fn issue1170_sandbox_batch_persists_isolated_parallel_results() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1170_sandbox_edges_cover_single_max_failure_and_invalid_empty() {
     let root = test_root("edges");

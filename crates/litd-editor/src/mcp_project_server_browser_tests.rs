@@ -14,6 +14,7 @@ use self::server_browser_test_support::{
     write_report,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1042_server_browser_public_private_fsv() {
     let paths = prepare_browser_fixture("unit", true, true);
@@ -111,6 +112,7 @@ fn issue1042_server_browser_public_private_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1042_server_browser_edges_fail_closed_without_state_drift() {
     let missing_server_paths = prepare_browser_fixture("edge_no_server", false, false);

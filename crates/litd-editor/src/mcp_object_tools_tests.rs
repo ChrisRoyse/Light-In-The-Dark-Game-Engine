@@ -7,6 +7,7 @@ use super::*;
 #[path = "mcp_object_tools_tests_part2.rs"]
 mod part2;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -122,6 +123,7 @@ fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
     assert_eq!(after["constellation_rows"], 4);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -206,6 +208,7 @@ fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
     assert!(bad_table.to_string().contains("key components"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1518_object_tool_rejects_out_of_root_document_path_without_writing() {
     // #1518 confinement close gate: a poisoned document_path outside the configured

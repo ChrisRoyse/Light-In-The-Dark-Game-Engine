@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1184_context_feedback_source_of_truth_fsv() {
     let document = fixture_document();
@@ -124,6 +125,7 @@ fn issue1184_context_feedback_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1184_edges_fail_closed_without_state_mutation() {
     let document = fixture_document();

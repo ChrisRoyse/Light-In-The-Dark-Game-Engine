@@ -390,6 +390,7 @@ placement_footprint!(super::village::VillagePlacement);
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn foliage_layer_places_bounded_suppressed_clumps() {
         let mut build = CompositionBuild::default();

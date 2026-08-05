@@ -8,6 +8,7 @@ use super::{
 };
 use crate::test_scratch::issue_scratch_dir;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_and_reopen_preserves_exact_graphs_scalars_and_arrays() {
     let path = project_path("roundtrip");
@@ -49,6 +50,7 @@ fn save_and_reopen_preserves_exact_graphs_scalars_and_arrays() {
     assert_eq!(reopened.project_fingerprint, expected_fingerprint);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn persistence_schema_mismatch_fails_loudly() {
     let path = project_path("schema-mismatch");
@@ -65,6 +67,7 @@ fn persistence_schema_mismatch_fails_loudly() {
     assert!(error.contains(TRIGGER_EDITOR_PERSISTENCE_SCHEMA), "{error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn project_fingerprint_mismatch_fails_loudly() {
     let path = project_path("fingerprint-mismatch");
@@ -81,6 +84,7 @@ fn project_fingerprint_mismatch_fails_loudly() {
     assert!(error.contains("does not match actual"), "{error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corrupt_or_missing_project_never_falls_back_to_empty() {
     let corrupt_path = project_path("corrupt");

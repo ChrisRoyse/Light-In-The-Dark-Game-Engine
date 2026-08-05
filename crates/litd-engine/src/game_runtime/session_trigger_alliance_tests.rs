@@ -28,6 +28,7 @@ fn alliance_graph(from: u8, to: u8) -> LoweredTriggerGraph {
     .expect("lower alliance graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_alliance_sets_exact_directional_flags_deterministically() {
     let manifest = manifest_with(Some(alliance_graph(0, 1)));
@@ -60,6 +61,7 @@ fn issue804_map_init_alliance_sets_exact_directional_flags_deterministically() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_self_alliance_fails_before_play() {
     let manifest = manifest_with(Some(alliance_graph(0, 0)));
@@ -73,6 +75,7 @@ fn issue804_self_alliance_fails_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_unknown_alliance_player_fails_before_play() {
     let manifest = manifest_with(Some(alliance_graph(0, 7)));

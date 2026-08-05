@@ -10,6 +10,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn catalog_contains_full_wc3_genre_range() {
     let catalog = starter_template_catalog().unwrap();
@@ -46,6 +47,7 @@ fn catalog_contains_full_wc3_genre_range() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn new_from_template_clone_is_independent() {
     let template = starter_template(StarterTemplateKind::TowerDefense).unwrap();
@@ -77,6 +79,7 @@ fn new_from_template_clone_is_independent() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn every_template_runs_to_terminal_deterministically() {
     for kind in STARTER_TEMPLATE_KINDS.iter().copied() {
@@ -108,6 +111,7 @@ fn every_template_runs_to_terminal_deterministically() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wasm_escape_template_fails_closed() {
     let mut template = starter_template(StarterTemplateKind::TowerDefense).unwrap();

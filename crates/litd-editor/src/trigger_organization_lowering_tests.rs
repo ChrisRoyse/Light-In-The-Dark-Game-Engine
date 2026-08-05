@@ -66,6 +66,7 @@ fn state() -> McpTriggerRuntimeState {
     state
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn org_flags_and_variables_round_trip_through_lowering() {
     let state = state();
@@ -90,6 +91,7 @@ fn org_flags_and_variables_round_trip_through_lowering() {
     assert_eq!(array.initial_values, vec!["1", "2", "3"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_fingerprint_is_rejected() {
     let state = state();
@@ -102,6 +104,7 @@ fn tampered_fingerprint_is_rejected() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sabotaged_variable_type_is_rejected() {
     let state = state();

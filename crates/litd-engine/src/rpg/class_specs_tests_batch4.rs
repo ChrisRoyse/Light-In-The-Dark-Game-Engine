@@ -21,6 +21,7 @@ use crate::{
     rpg_class_specs_tests_support::{assert_code, content_store},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1033_transmuter_class_spec_matches_source_facts_and_persists() {
     let spec = transmuter_class_spec();
@@ -49,6 +50,7 @@ fn issue1033_transmuter_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &transmuter_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1033_transmuter_class_spec_fail_closed_edges() {
     let mut wrong_schema = transmuter_class_spec();
@@ -68,6 +70,7 @@ fn issue1033_transmuter_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1034_conjurer_class_spec_matches_source_facts_and_persists() {
     let spec = conjurer_class_spec();
@@ -97,6 +100,7 @@ fn issue1034_conjurer_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &conjurer_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1034_conjurer_class_spec_fail_closed_edges() {
     let mut wrong_schema = conjurer_class_spec();
@@ -124,6 +128,7 @@ fn issue1034_conjurer_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1035_necromancer_class_spec_matches_source_facts_and_persists() {
     let spec = necromancer_class_spec();
@@ -158,6 +163,7 @@ fn issue1035_necromancer_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &necromancer_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1035_necromancer_class_spec_fail_closed_edges() {
     let mut wrong_schema = necromancer_class_spec();
@@ -177,6 +183,7 @@ fn issue1035_necromancer_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1036_shapeshifter_class_spec_matches_source_facts_and_persists() {
     let spec = shapeshifter_class_spec();
@@ -206,6 +213,7 @@ fn issue1036_shapeshifter_class_spec_matches_source_facts_and_persists() {
     validate_class_race_access(&spec, &shapeshifter_races()).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1036_shapeshifter_class_spec_fail_closed_edges() {
     let mut wrong_schema = shapeshifter_class_spec();

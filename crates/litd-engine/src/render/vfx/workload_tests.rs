@@ -12,6 +12,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dense_vfx_workload_batches_hundreds_of_effects() {
     let effects = dense_scene(400, Vec3::new(0.0, 0.0, 4.0)).unwrap();
@@ -34,6 +35,7 @@ fn dense_vfx_workload_batches_hundreds_of_effects() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn offscreen_and_far_lod_reduce_workload() {
     let scene = vec![
@@ -86,6 +88,7 @@ fn offscreen_and_far_lod_reduce_workload() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn particle_budget_fails_loud() {
     let mut limited = settings();
@@ -110,6 +113,7 @@ fn particle_budget_fails_loud() {
     println!("issue746 edge=particle_budget error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_scene_instance_fails_before_batching() {
     let scene = vec![

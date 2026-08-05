@@ -12,6 +12,7 @@ fn base_material() -> PbrMaterial {
     material
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn preview_uniform_mirrors_authored_factors() {
     let material = base_material()
@@ -28,6 +29,7 @@ fn preview_uniform_mirrors_authored_factors() {
     assert_eq!(gpu.flags[3], 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn preview_uniform_is_64_bytes_std140_friendly() {
     // Four vec4-sized rows: base_color, emissive, scalars, flags.
@@ -35,6 +37,7 @@ fn preview_uniform_is_64_bytes_std140_friendly() {
     assert_eq!(std::mem::align_of::<PbrMaterialGpu>(), 4);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn fingerprint_is_deterministic_and_edit_sensitive() {
     let material = base_material();
@@ -72,6 +75,7 @@ fn fingerprint_is_deterministic_and_edit_sensitive() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn settings_validate_accepts_default_and_rejects_edges() {
     assert!(MaterialPreviewSettings::default().validate().is_ok());

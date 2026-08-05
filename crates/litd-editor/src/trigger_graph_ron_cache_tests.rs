@@ -1,6 +1,7 @@
 use super::TriggerGraphRonBytesCache;
 use crate::trigger_editor::{trigger_graph_stable_ron, unit_dies_create_unit_graph};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn bytes_memoized_per_generation_and_selection() {
     // #1461 item 3 FSV: the byte count is served from cache for a stable (generation, index) key

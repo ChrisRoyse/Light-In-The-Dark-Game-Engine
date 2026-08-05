@@ -11,6 +11,7 @@ use crate::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
     let (_fsv_run, root) =
@@ -79,6 +80,7 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
     assert_ne!(before, after);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn loopback_edges_fail_closed_without_domain_writes() {
     let (_fsv_run, root) =
@@ -186,6 +188,7 @@ fn reset_root(root: &Path) {
     fs::create_dir_all(root).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1490_run_tool_dispatch_isolates_panics() {
     // A panicking tool must become a JSON-RPC internal error, not a process abort. The
@@ -220,6 +223,7 @@ fn issue1490_run_tool_dispatch_isolates_panics() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1490_run_tool_dispatch_maps_tool_error_and_success() {
     let ok = run_tool_dispatch(json!(1), "probe.ok", || Ok(json!({ "did": "work" })));
@@ -240,6 +244,7 @@ fn issue1490_run_tool_dispatch_maps_tool_error_and_success() {
     assert_eq!(error.message, "Tool execution failed");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1490_initialize_handshake_returns_protocol_and_server_info() {
     let response = handle_mcp_loopback_json(json!({
@@ -256,6 +261,7 @@ fn issue1490_initialize_handshake_returns_protocol_and_server_info() {
     assert!(result["capabilities"].get("tools").is_some());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1490_notification_without_id_gets_no_response() {
     // A JSON-RPC notification (no id) must not be answered.

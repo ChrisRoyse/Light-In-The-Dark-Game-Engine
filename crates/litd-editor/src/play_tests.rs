@@ -9,6 +9,7 @@ use litd_engine::{
     sim::SimBodyId,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_session_builds_sim_snapshot_and_presentation() {
     let document = fixture_document();
@@ -45,6 +46,7 @@ fn play_session_builds_sim_snapshot_and_presentation() {
     assert_eq!(session.build.visible_instance_ids, vec![1]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hot_reload_rebuilds_when_document_fingerprint_changes() {
     let mut document = fixture_document();
@@ -67,6 +69,7 @@ fn hot_reload_rebuilds_when_document_fingerprint_changes() {
     assert_eq!(session.build.source_revision_id, "calyx-rev-2");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn hot_reload_preserves_live_runtime_snapshot_for_data_edits() {
     let mut document = fixture_document();
@@ -107,6 +110,7 @@ fn hot_reload_preserves_live_runtime_snapshot_for_data_edits() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn save_during_active_play_tick_fails_loud() {
     let document = fixture_document();
@@ -121,6 +125,7 @@ fn save_during_active_play_tick_fails_loud() {
     assert!(session.require_save_allowed_during_tick(false).is_ok());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn camera_rig_switch_rebuilds_artifact_without_mocking_document() {
     let document = fixture_document();
@@ -161,6 +166,7 @@ fn camera_rig_switch_rebuilds_artifact_without_mocking_document() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn per_player_camera_config_persists_into_build_artifact() {
     let document = fixture_document();
@@ -199,6 +205,7 @@ fn per_player_camera_config_persists_into_build_artifact() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn document_owned_camera_config_drives_play_artifact() {
     let mut document = fixture_document();
@@ -241,6 +248,7 @@ fn document_owned_camera_config_drives_play_artifact() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_camera_config_fails_loud_before_session_build() {
     let document = fixture_document();
@@ -259,6 +267,7 @@ fn invalid_camera_config_fails_loud_before_session_build() {
     println!("edge=invalid_camera after_error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn play_build_requires_a_unit() {
     let document = EditorDocument::new("calyx://world/empty", "rev-1").unwrap();
@@ -270,6 +279,7 @@ fn play_build_requires_a_unit() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1849_play_build_carries_full_catalog_past_previous_sixteen_cap() {
     let document = many_unit_document(34);
@@ -280,6 +290,7 @@ fn issue1849_play_build_carries_full_catalog_past_previous_sixteen_cap() {
     assert_eq!(session.build.presentation.instances.len(), 34);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1849_document_beyond_play_capacity_fails_loud_not_truncated() {
     let document = many_unit_document(PLAY_SIM_MAX_BODIES + 1);

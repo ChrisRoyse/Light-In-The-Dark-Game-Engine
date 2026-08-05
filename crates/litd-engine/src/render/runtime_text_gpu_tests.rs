@@ -14,6 +14,7 @@ fn quad() -> GlyphQuad {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn glyph_quad_expands_to_two_clockwise_triangles() {
     let vertices = build_vertices([200, 100], &[quad()], 1).unwrap();
@@ -27,11 +28,13 @@ fn glyph_quad_expands_to_two_clockwise_triangles() {
     assert_eq!(vertices[0].color, [1.0, 0.5, 0.25, 0.75]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_plan_produces_no_vertices() {
     assert!(build_vertices([1280, 720], &[], 100).unwrap().is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn zero_viewport_and_capacity_overflow_fail_loud() {
     let viewport_error = build_vertices([0, 720], &[quad()], 1)
@@ -45,6 +48,7 @@ fn zero_viewport_and_capacity_overflow_fail_loud() {
     assert!(capacity_error.contains("capacity"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_finite_color_fails_loud() {
     let mut invalid = quad();
@@ -55,6 +59,7 @@ fn non_finite_color_fails_loud() {
     assert!(error.contains("color"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shader_samples_sdf_and_alpha_blends() {
     assert!(RUNTIME_TEXT_GPU_WGSL.contains("textureSample"));

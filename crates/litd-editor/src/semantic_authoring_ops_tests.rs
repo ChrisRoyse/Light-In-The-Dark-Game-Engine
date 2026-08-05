@@ -8,6 +8,7 @@ use crate::world_memory::{
     WorldMemorySlotKind, typed_slot,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn define_agree_disagree_and_neighbors_match_known_vectors() {
     let index = fixture_index();
@@ -81,6 +82,7 @@ fn define_agree_disagree_and_neighbors_match_known_vectors() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn no_neighbors_contradictory_request_and_ood_subject_are_explicit() {
     let no_neighbors = run_semantic_authoring_action(
@@ -142,6 +144,7 @@ fn no_neighbors_contradictory_request_and_ood_subject_are_explicit() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ledger_persists_to_aster_and_reads_back() {
     let index = fixture_index();
@@ -204,6 +207,7 @@ fn ledger_persists_to_aster_and_reads_back() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn structured_calyx_authoring_ops_are_exported_from_editor_surface() {
     let request = SemanticAuthoringRequest {

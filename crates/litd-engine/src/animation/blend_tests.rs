@@ -17,6 +17,7 @@ use crate::{
 
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blends_real_stan_locomotion_and_blend_spaces() {
     let asset = load_stan();
@@ -121,6 +122,7 @@ fn blends_real_stan_locomotion_and_blend_spaces() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn state_machine_transition_and_montage_progress_on_real_asset() {
     let asset = load_stan();
@@ -185,6 +187,7 @@ fn state_machine_transition_and_montage_progress_on_real_asset() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn root_motion_extracts_explicit_skeleton_root_delta() {
     let asset = load_stan();
@@ -218,6 +221,7 @@ fn root_motion_extracts_explicit_skeleton_root_delta() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_blend_graph_inputs_fail_loud() {
     let asset = load_stan();

@@ -14,6 +14,7 @@ use crate::mcp_project_social_test_support::{
     send_friendship, send_invite, set_friend_presence, set_host_presence, social_summary,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1160_social_graph_profiles_presence_invites_fsv() {
     let paths = prepare_multiplayer_fixture("unit");
@@ -73,6 +74,7 @@ fn issue1160_social_graph_profiles_presence_invites_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1160_social_edges_fail_closed_without_state_drift() {
     let paths = prepare_multiplayer_fixture("edges");

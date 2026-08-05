@@ -28,6 +28,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1363_side_store_eradication_writes_only_calyx_aster_fsv() {
     let root = unique_fsv_root("happy");

@@ -320,6 +320,7 @@ mod tests {
         Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(128.0)).unwrap()
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn invalid_camera_control_input_fails_loud_before_mutation() {
         let before = ed11_bird_eye_default_camera();
@@ -344,6 +345,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn zero_camera_control_is_explicit_no_motion() {
         let before = ed11_bird_eye_default_camera();
@@ -356,6 +358,7 @@ mod tests {
         println!("edge=zero_camera_control before={before:?} after={after:?}");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn frame_selection_centers_pivot_and_clamps_distance() {
         let before = ed11_bird_eye_default_camera();
@@ -371,6 +374,7 @@ mod tests {
         println!("frame_selection before={before:?} after={after:?}");
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn bookmark_restore_missing_slot_fails_loud() {
         let bookmarks = Vec::new();

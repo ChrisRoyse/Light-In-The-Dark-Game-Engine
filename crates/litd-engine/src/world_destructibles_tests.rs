@@ -39,6 +39,7 @@ pub(crate) fn field() -> DestructibleField {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn valid_field_round_trips_through_payload() {
     let field = field();
@@ -49,6 +50,7 @@ fn valid_field_round_trips_through_payload() {
     assert_eq!(reconstructed.destructibles.len(), 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_armor_at_or_above_hp_rejected() {
     let mut field = field();
@@ -59,6 +61,7 @@ fn edge_armor_at_or_above_hp_rejected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_duplicate_id_rejected() {
     let mut field = field();
@@ -70,6 +73,7 @@ fn edge_duplicate_id_rejected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_two_destructibles_same_tile_rejected() {
     let mut field = field();
@@ -81,6 +85,7 @@ fn edge_two_destructibles_same_tile_rejected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_record_is_integer_only() {
     let record = field().to_content_record("destr-test").expect("record");

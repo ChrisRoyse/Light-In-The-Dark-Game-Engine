@@ -2,6 +2,7 @@ use std::{fs, path::PathBuf};
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn untrusted_ugc_is_provisional_until_grounded() {
     let decision = evaluate_content_trust(&ugc_import("issue1208-provisional"), &policy()).unwrap();
@@ -18,6 +19,7 @@ fn untrusted_ugc_is_provisional_until_grounded() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn trusted_content_is_accepted_when_consent_and_purpose_match() {
     let decision = evaluate_content_trust(&trusted_import("issue1208-trusted"), &policy()).unwrap();
@@ -27,6 +29,7 @@ fn trusted_content_is_accepted_when_consent_and_purpose_match() {
     assert!(decision.missing_consent_scopes.is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn purpose_violation_and_missing_consent_fail_closed() {
     let mut wrong_purpose = ugc_import("issue1208-purpose");
@@ -47,6 +50,7 @@ fn purpose_violation_and_missing_consent_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn escalation_path_is_recorded_for_review_terms() {
     let mut import = grounded_ugc_import("issue1208-escalate");
@@ -61,6 +65,7 @@ fn escalation_path_is_recorded_for_review_terms() {
     assert_eq!(escalation.matched_terms, vec!["copyright_dispute"]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn blocked_terms_and_invalid_formats_fail_closed() {
     let mut blocked = ugc_import("issue1208-blocked");
@@ -82,6 +87,7 @@ fn blocked_terms_and_invalid_formats_fail_closed() {
     assert!(format!("{error:?}").contains("editor.content_trust.import.grounding_refs"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_decision_status_code_fails_closed() {
     let mut decision =
@@ -98,6 +104,7 @@ fn tampered_decision_status_code_fails_closed() {
     assert!(format!("{error:?}").contains("editor.content_trust.decision.trusted"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn trust_ledger_persists_to_aster_and_reads_back() {
     let ledger = build_content_trust_ledger(

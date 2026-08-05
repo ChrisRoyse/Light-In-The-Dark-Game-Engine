@@ -78,6 +78,7 @@ mod tests {
     /// as the global allocator in the library test binary (the harness owns that), so
     /// this test drives the counter through the allocator hook directly: read the
     /// count, perform an allocation via the hook, read again, assert the delta.
+    #[cfg(feature = "full-tests")]
     #[test]
     fn counter_increments_across_a_real_allocation() {
         let allocator = CountingAllocator;

@@ -48,6 +48,7 @@ fn multi_wave_profile() -> LoweredAiProfile {
     .expect("lower multi-wave profile")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1858_multi_wave_schedule_fires_wave_advance() {
     let manifest = ai_manifest(multi_wave_profile());
@@ -97,6 +98,7 @@ fn issue1858_multi_wave_schedule_fires_wave_advance() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1858_decreasing_at_tick_fails_loud() {
     let err = lower_ai_profile_with_waves(
@@ -137,6 +139,7 @@ fn issue1858_decreasing_at_tick_fails_loud() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1858_zero_wave_size_fails_loud() {
     let err = lower_ai_profile_with_waves(

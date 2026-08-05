@@ -9,6 +9,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ingests_worlds_queries_poison_ability_and_reuses_into_new_world() {
     let poison_world = memory_input(
@@ -63,6 +64,7 @@ fn ingests_worlds_queries_poison_ability_and_reuses_into_new_world() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn conflicting_cross_world_specs_are_flagged_as_anchor_conflicts() {
     let first = memory_input(
@@ -87,6 +89,7 @@ fn conflicting_cross_world_specs_are_flagged_as_anchor_conflicts() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_catalog_and_ood_query_fail_closed() {
     let empty_error = build_world_memory_index(&[]).unwrap_err();
@@ -114,6 +117,7 @@ fn empty_catalog_and_ood_query_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_script_is_rejected_without_synthetic_code_lens() {
     let mut input = memory_input(

@@ -30,6 +30,7 @@ use super::rpg_cities_thera_fixture_udgaard::{udgaard_area_spec, udgaard_known_a
 use super::rpg_cities_thera_fixture_voralian::{voralian_area_spec, voralian_known_area_ids};
 use super::rpg_cities_thera_tests_g1::persist_and_readback;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1641_arkham_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = arkham_area_spec();
@@ -54,6 +55,7 @@ fn issue1641_arkham_area_spec_matches_facts_persists_and_is_registry_sound() {
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1642_tir_talath_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = tir_talath_area_spec();
@@ -79,6 +81,7 @@ fn issue1642_tir_talath_area_spec_matches_facts_persists_and_is_registry_sound()
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1643_darsylon_area_spec_matches_facts_persists_and_is_registry_sound() {
     let spec = darsylon_area_spec();
@@ -104,6 +107,7 @@ fn issue1643_darsylon_area_spec_matches_facts_persists_and_is_registry_sound() {
     validate_area_connections_against_registry(&spec, &known).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1637_1643_area_specs_fail_closed_edges() {
     check_fail_closed_edges(voralian_area_spec, voralian_known_area_ids().to_vec());

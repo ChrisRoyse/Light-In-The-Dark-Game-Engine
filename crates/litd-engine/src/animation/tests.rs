@@ -15,6 +15,7 @@ use crate::{
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn samples_real_stan_sword_slash_and_builds_gpu_palette() {
     let asset = load_stan();
@@ -57,6 +58,7 @@ fn samples_real_stan_sword_slash_and_builds_gpu_palette() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn skinning_shader_contract_validates_palette_storage_binding() {
     let plan = build_skinning_shader_plan(ShaderSystemSettings::default()).unwrap();
@@ -75,6 +77,7 @@ fn skinning_shader_contract_validates_palette_storage_binding() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_clip_and_out_of_range_time_fail_loud() {
     let asset = load_stan();
@@ -99,6 +102,7 @@ fn unknown_clip_and_out_of_range_time_fail_loud() {
     assert!(late.contains("animation.playback_time_ms"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unskinned_animation_asset_fails_for_skeletal_loader() {
     match load_gltf_skeletal_animation_asset(workspace_path(GATE_GLB), GATE_GLB) {

@@ -368,6 +368,7 @@ const fn glow_pbr() -> [f32; 4] {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn rift_beacon_layers_add_blue_and_lava_focal_primitives() {
         let mut build = CompositionBuild::default();
@@ -395,6 +396,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn rift_fissure_layers_add_branching_ground_ribbons() {
         let mut build = CompositionBuild::default();

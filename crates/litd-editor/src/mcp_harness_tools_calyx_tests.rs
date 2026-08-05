@@ -11,6 +11,7 @@ use crate::mcp_harness_tools::{
     read_mcp_harness_state,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1176_calyx_pre_run_signals_persist_expected_verdicts() {
     let root = test_root("unit");
@@ -81,6 +82,7 @@ fn issue1176_calyx_pre_run_signals_persist_expected_verdicts() {
     println!("issue1176 after {}", serde_json::to_string(&after).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1176_calyx_signal_edges_fail_without_partial_writes() {
     let root = test_root("edges");

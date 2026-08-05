@@ -36,6 +36,7 @@ fn content_store(label: &str) -> (EngineCalyxContentStore, crate::test_temp::Tes
 // #1632 overworld topology
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1632_topology_is_registry_valid_and_connected() {
     let spec = thera_overworld_topology_spec();
@@ -70,6 +71,7 @@ fn issue1632_topology_is_registry_valid_and_connected() {
     assert_eq!(readback.topology_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1632_topology_persists_and_reads_back() {
     let spec = thera_overworld_topology_spec();
@@ -102,6 +104,7 @@ fn issue1632_topology_persists_and_reads_back() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1632_master_map_doc_matches_generated() {
     let spec = thera_overworld_topology_spec();
@@ -124,6 +127,7 @@ fn issue1632_master_map_doc_matches_generated() {
 /// after changing the topology: `cargo test -p litd-engine --lib
 /// regenerate_master_map_doc -- --ignored`. The normal
 /// `issue1632_master_map_doc_matches_generated` test then guards it against drift.
+#[cfg(feature = "full-tests")]
 #[test]
 #[ignore = "golden-file regenerator; run manually after topology changes"]
 fn regenerate_master_map_doc() {
@@ -144,6 +148,7 @@ fn regenerate_master_map_doc() {
 // #1633 road network
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1633_road_network_is_registry_valid() {
     let spec = thera_road_network_spec();
@@ -192,6 +197,7 @@ fn issue1633_road_network_is_registry_valid() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1633_road_network_persists_and_reads_back() {
     let spec = thera_road_network_spec();
@@ -219,6 +225,7 @@ fn issue1633_road_network_persists_and_reads_back() {
     assert_eq!(road_row.payload["display_name"], first.display_name);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1632_1633_share_one_registry_no_parallel_id_list() {
     // Both specs validate against the registry derived from the authored corpus:

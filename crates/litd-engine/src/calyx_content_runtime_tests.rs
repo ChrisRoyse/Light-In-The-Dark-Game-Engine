@@ -21,6 +21,7 @@ fn empty_vault_store(label: &str) -> EngineCalyxContentStore {
     EngineCalyxContentStore::new(database)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn freeze_empty_request_errors_with_structured_code() {
     let store = empty_vault_store("empty");
@@ -37,6 +38,7 @@ fn freeze_empty_request_errors_with_structured_code() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn freeze_missing_row_errors_loud_not_empty_ok() {
     let store = empty_vault_store("missing");
@@ -50,6 +52,7 @@ fn freeze_missing_row_errors_loud_not_empty_ok() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn load_frozen_content_for_sim_propagates_missing_row() {
     let store = empty_vault_store("propagate");

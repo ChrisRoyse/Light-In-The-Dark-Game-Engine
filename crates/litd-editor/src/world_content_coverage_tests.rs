@@ -7,6 +7,7 @@ use crate::world_memory::{
 
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn reports_blind_spot_overrepresentation_and_lens_mismatch() {
     let index = problem_index();
@@ -57,6 +58,7 @@ fn reports_blind_spot_overrepresentation_and_lens_mismatch() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn balanced_single_item_and_threshold_boundary_report_no_findings() {
     let balanced = analyze_world_content_coverage(
@@ -98,6 +100,7 @@ fn balanced_single_item_and_threshold_boundary_report_no_findings() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_specs_and_vectors_fail_closed() {
     let mut spec = coverage_spec("issue1202-invalid");
@@ -138,6 +141,7 @@ fn invalid_specs_and_vectors_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn coverage_ledger_persists_to_aster_and_reads_back() {
     let (_fsv_run, root) =

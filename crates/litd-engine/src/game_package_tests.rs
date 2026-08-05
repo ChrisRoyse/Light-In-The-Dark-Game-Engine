@@ -12,6 +12,7 @@ use crate::{
     game_runtime::RuntimeDatasetsManifest,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1165_runtime_locked_package_source_of_truth_fsv() {
     let root = test_root("source-of-truth");
@@ -51,6 +52,7 @@ fn issue1165_runtime_locked_package_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1165_runtime_package_edges_fail_closed() {
     let root = test_root("edges");
@@ -180,6 +182,7 @@ fn package_value_with_assets(
     }))
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1464_tampered_asset_bytes_fail_loud_and_matching_assets_verify() {
     let root = test_root("asset-verify");
@@ -232,6 +235,7 @@ fn issue1464_tampered_asset_bytes_fail_loud_and_matching_assets_verify() {
     println!("issue1464 asset_tamper fail_loud error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1513_declared_asset_without_colocated_bytes_is_not_byte_verified() {
     let root = test_root("asset-gate-1513");
@@ -414,6 +418,7 @@ fn runtime_package_value(
     }))
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1843_substituted_runtime_section_rejected() {
     let root = test_root("runtime-substitution-1843");

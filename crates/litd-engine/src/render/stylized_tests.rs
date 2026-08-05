@@ -1,6 +1,7 @@
 use super::*;
 use crate::render::shader::ShaderEntryPoints;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn library_contains_all_curated_presets() {
     let library = build_stylized_shader_library(ShaderSystemSettings::default()).unwrap();
@@ -13,6 +14,7 @@ fn library_contains_all_curated_presets() {
     assert!(library.find(StylizedPresetKind::ForceField).is_some());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_materials_validate_for_every_preset() {
     let library = build_stylized_shader_library(ShaderSystemSettings::default()).unwrap();
@@ -23,6 +25,7 @@ fn default_materials_validate_for_every_preset() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scalar_out_of_range_fails_loud() {
     let library = build_stylized_shader_library(ShaderSystemSettings::default()).unwrap();
@@ -45,6 +48,7 @@ fn scalar_out_of_range_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wgsl_contains_all_effect_entry_points() {
     assert!(STYLIZED_EFFECTS_WGSL.contains("litd_stylized_water_fs"));
@@ -55,6 +59,7 @@ fn wgsl_contains_all_effect_entry_points() {
     assert!(STYLIZED_EFFECTS_WGSL.contains("litd_stylized_force_field_fs"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gallery_readback_accepts_curated_defaults_and_wgsl_escape() {
     let library = build_stylized_shader_library(ShaderSystemSettings::default()).unwrap();
@@ -80,6 +85,7 @@ fn gallery_readback_accepts_curated_defaults_and_wgsl_escape() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gallery_rejects_glsl_escape() {
     let library = build_stylized_shader_library(ShaderSystemSettings::default()).unwrap();

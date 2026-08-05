@@ -13,6 +13,7 @@ use crate::mcp_project_social_test_support::{
     send_friendship,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1040_server_admin_access_controls_fsv() {
     let paths = prepare_fixture("unit");
@@ -82,6 +83,7 @@ fn issue1040_server_admin_access_controls_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1040_access_control_edges_fail_closed_without_state_drift() {
     let paths = prepare_fixture("edges");

@@ -55,6 +55,7 @@ fn guard_graph(trigger_id: &str) -> EcaGraph {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn trigger_entry_lists_referenced_objects() {
     let triggers = vec![guard_graph("trg_guard")];
@@ -86,6 +87,7 @@ fn trigger_entry_lists_referenced_objects() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_object_entry_lists_referencing_triggers() {
     let triggers = vec![guard_graph("trg_guard"), guard_graph("trg_guard_b")];
@@ -104,6 +106,7 @@ fn unit_object_entry_lists_referencing_triggers() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn region_and_variable_entries_are_cross_referenced() {
     let triggers = vec![guard_graph("trg_guard")];
@@ -130,6 +133,7 @@ fn region_and_variable_entries_are_cross_referenced() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn object_referenced_by_no_trigger_is_empty_not_error() {
     let triggers = vec![guard_graph("trg_guard")];
@@ -142,6 +146,7 @@ fn object_referenced_by_no_trigger_is_empty_not_error() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn asset_kind_is_not_cross_referenceable() {
     let triggers = vec![guard_graph("trg_guard")];
@@ -152,6 +157,7 @@ fn asset_kind_is_not_cross_referenceable() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unknown_trigger_id_surfaces_a_typed_error() {
     let triggers = vec![guard_graph("trg_guard")];
@@ -162,6 +168,7 @@ fn unknown_trigger_id_surfaces_a_typed_error() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn editing_a_trigger_changes_the_cross_reference() {
     let mut triggers = vec![guard_graph("trg_guard")];
@@ -185,6 +192,7 @@ fn editing_a_trigger_changes_the_cross_reference() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn kind_mapping_covers_wc3_object_kinds() {
     assert_eq!(

@@ -5,6 +5,7 @@ use super::{
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn game_flag_condition_uses_typed_variable_and_executes() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -22,6 +23,7 @@ fn game_flag_condition_uses_typed_variable_and_executes() {
     assert!(report.fired);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn game_flag_condition_ids_and_orders_advance_deterministically() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -33,6 +35,7 @@ fn game_flag_condition_ids_and_orders_advance_deterministically() {
     assert_eq!(second.order, 3);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn unit_in_region_condition_uses_stable_defaults_and_executes() {
     let mut project = issue733_sample_project().expect("sample project");
@@ -51,6 +54,7 @@ fn unit_in_region_condition_uses_stable_defaults_and_executes() {
     assert!(report.fired);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_condition_defaults_fail_without_mutation() {
     let mut project = issue733_sample_project().expect("sample project");

@@ -54,6 +54,7 @@ mod tests {
     use crate::EngineError;
     use crate::render::upscale::{UpscaleQualityMode, UpscaleSettings};
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn default_ultra_config_derives_quality_upscale_internal_resolution() {
         // Ultra target is 3840x2160; default upscale is Quality (1.5x per dim).
@@ -66,6 +67,7 @@ mod tests {
         assert_eq!((plan.render_width, plan.render_height), (2560, 1440));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn low_config_1080p_quality_upscale_renders_at_720p() {
         let settings = GraphicsQualityTier::Low.settings();
@@ -78,6 +80,7 @@ mod tests {
         assert_eq!((w, h), (1280, 720));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn disabled_upscale_renders_at_native_target() {
         let mut settings = GraphicsQualityTier::High.settings();
@@ -87,6 +90,7 @@ mod tests {
         assert_eq!((w, h), (settings.target_width, settings.target_height));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn native_mode_is_treated_as_no_upscale() {
         let mut settings = GraphicsQualityTier::High.settings();
@@ -99,6 +103,7 @@ mod tests {
         assert_eq!((w, h), (settings.target_width, settings.target_height));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn invalid_upscale_knob_fails_loud_through_config() {
         let mut settings = GraphicsQualityTier::Ultra.settings();

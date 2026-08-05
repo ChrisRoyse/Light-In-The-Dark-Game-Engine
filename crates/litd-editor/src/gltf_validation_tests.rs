@@ -23,6 +23,7 @@ fn vault_path(relative: &str) -> PathBuf {
     path
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn validates_real_polyhaven_gltf_and_dependencies() {
     let path = vault_path(MOUNTAINSIDE_GLTF);
@@ -58,6 +59,7 @@ fn validates_real_polyhaven_gltf_and_dependencies() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn real_degenerate_glb_fails_loud_with_source_context() {
     let path = vault_path(CASTLE_WALL_GLB);
@@ -85,6 +87,7 @@ fn real_degenerate_glb_fails_loud_with_source_context() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_external_resource_fails_loud() {
     let (_temp_root, path) = temp_path("missing-resource");
@@ -108,6 +111,7 @@ fn missing_external_resource_fails_loud() {
     fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_gltf_json_fails_loud() {
     let (_temp_root, path) = temp_path("invalid-json");
@@ -129,6 +133,7 @@ fn invalid_gltf_json_fails_loud() {
     fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn escaping_dependency_uri_fails_before_import() {
     let (_temp_root, path) = temp_path("escaping-dependency");
@@ -158,6 +163,7 @@ fn escaping_dependency_uri_fails_before_import() {
     fs::remove_file(path).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn required_extension_fails_loud() {
     let (_temp_root, path) = temp_path("required-extension");

@@ -1,6 +1,7 @@
 use super::*;
 use std::fs;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn default_foliage_config_loads_real_tileset_source() {
     let config = load_default_foliage_config().unwrap();
@@ -35,6 +36,7 @@ fn default_foliage_config_loads_real_tileset_source() {
     assert_eq!(config.cull_range_summary(), "70.0..185.0");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn foliage_config_rejects_unknown_patch_prototype() {
     let broken = DEFAULT_CONFIG_JSON.replacen(
@@ -63,6 +65,7 @@ fn foliage_config_rejects_unknown_patch_prototype() {
     fs::remove_dir_all(broken_path).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn foliage_config_rejects_equal_cull_range() {
     let mut json: serde_json::Value = serde_json::from_str(DEFAULT_CONFIG_JSON).unwrap();

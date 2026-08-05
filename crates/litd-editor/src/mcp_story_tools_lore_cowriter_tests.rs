@@ -7,6 +7,7 @@ use crate::mcp_story_tools::{
     read_mcp_story_state,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1053_lore_cowriter_generates_original_grounded_lore() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
@@ -72,6 +73,7 @@ fn issue1053_lore_cowriter_generates_original_grounded_lore() {
     assert_eq!(ledger.ledger.report_fingerprint.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1053_lore_cowriter_edges_fail_closed_without_mutation() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();

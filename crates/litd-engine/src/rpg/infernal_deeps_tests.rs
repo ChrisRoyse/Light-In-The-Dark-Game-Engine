@@ -15,6 +15,7 @@ use crate::{
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1063_aggregate_covers_infernal_deeps_parent_contract() {
     let (package, access, attrition, zones, bosses, relics, withering, undeath) = policies();
@@ -56,6 +57,7 @@ fn issue1063_aggregate_covers_infernal_deeps_parent_contract() {
     assert!(!readback.grants_gps_markers);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1063_persists_parent_package_as_calyx_content() {
     let (package, access, attrition, zones, bosses, relics, withering, undeath) = policies();
@@ -124,6 +126,7 @@ fn issue1063_persists_parent_package_as_calyx_content() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1063_rejects_parent_and_child_contract_drift() {
     let mut package = InfernalDeepsPackagePolicy::ashen_reach_defaults();

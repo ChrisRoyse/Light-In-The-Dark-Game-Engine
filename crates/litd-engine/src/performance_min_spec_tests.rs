@@ -6,6 +6,7 @@ use crate::{
     performance_quality::{GraphicsQualityTier, evaluate_draw_budget},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn player_min_spec_profile_targets_1080p60_low_with_upscaling() {
     let profile = low_player_min_spec_profile().unwrap();
@@ -25,6 +26,7 @@ fn player_min_spec_profile_targets_1080p60_low_with_upscaling() {
     assert!(!profile.upscaler.frame_generation_required_for_min_spec);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn player_min_spec_profile_rejects_missing_upscaler_and_over_budget() {
     let mut profile = low_player_min_spec_profile().unwrap();
@@ -40,6 +42,7 @@ fn player_min_spec_profile_rejects_missing_upscaler_and_over_budget() {
     assert_eq!(error.code(), "LITD-RENDER-BATCHING-DRAW-LIMIT");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1153_harness_persists_player_min_spec_readback() {
     let readback = pollster::block_on(run_issue1153_player_min_spec_harness()).unwrap();

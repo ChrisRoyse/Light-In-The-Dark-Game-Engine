@@ -14,6 +14,7 @@ use crate::{
     rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_ember_wastes_heat_drains_health_and_strain() {
     let mortality = ashen_reach_mortality_policy();
@@ -35,6 +36,7 @@ fn issue1070_ember_wastes_heat_drains_health_and_strain() {
     assert!(readback.death.is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_dark_pressure_respects_mitigation_without_fallback() {
     let mortality = ashen_reach_mortality_policy();
@@ -55,6 +57,7 @@ fn issue1070_dark_pressure_respects_mitigation_without_fallback() {
     assert_eq!(readback.constitution_lost_to_strain, 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_soul_drain_directly_costs_constitution_over_time() {
     let mortality = ashen_reach_mortality_policy();
@@ -76,6 +79,7 @@ fn issue1070_soul_drain_directly_costs_constitution_over_time() {
     assert_eq!(readback.constitution_after, 15);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_attrition_crossing_hp_threshold_records_mortality_event() {
     let mortality = ashen_reach_mortality_policy();
@@ -102,6 +106,7 @@ fn issue1070_attrition_crossing_hp_threshold_records_mortality_event() {
     assert_eq!(event.total_deaths_after, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_constitution_drain_to_three_is_permanent_death() {
     let mortality = ashen_reach_mortality_policy();
@@ -132,6 +137,7 @@ fn issue1070_constitution_drain_to_three_is_permanent_death() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1484_reports_applied_constitution_delta_not_quotient() {
     // Clamp case: the strain quotient exceeds the constitution actually on hand,
@@ -161,6 +167,7 @@ fn issue1484_reports_applied_constitution_delta_not_quotient() {
     assert!(readback.death.as_ref().unwrap().permanent);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_attrition_policy_persists_as_authored_calyx_content() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -208,6 +215,7 @@ fn issue1070_attrition_policy_persists_as_authored_calyx_content() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1070_infernal_attrition_fails_closed_on_invalid_edges() {
     let mortality = ashen_reach_mortality_policy();

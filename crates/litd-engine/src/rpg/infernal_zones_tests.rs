@@ -12,6 +12,7 @@ use crate::{
     rpg_infernal_zones_test_fixture::ashen_reach_infernal_zone_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1067_fixture_defines_seven_descending_circles_without_builtin_maps() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -40,6 +41,7 @@ fn issue1067_fixture_defines_seven_descending_circles_without_builtin_maps() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1067_each_zone_binds_to_attrition_hazards_mobs_rulers_and_resets() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -62,6 +64,7 @@ fn issue1067_each_zone_binds_to_attrition_hazards_mobs_rulers_and_resets() {
     assert_eq!(topology.chain[6].hazard_kind, InfernalHazardKind::SoulDrain);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1067_zones_persist_as_authored_calyx_terrain_content() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -114,6 +117,7 @@ fn issue1067_zones_persist_as_authored_calyx_terrain_content() {
     }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1067_zone_policy_fails_closed_on_invalid_edges() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -155,6 +159,7 @@ fn issue1067_zone_policy_fails_closed_on_invalid_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1067_zone_policy_rejects_content_drift_without_fallbacks() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -196,6 +201,7 @@ fn issue1067_zone_policy_rejects_content_drift_without_fallbacks() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1067_zone_lookup_fails_closed_for_missing_circle() {
     let mut policy = ashen_reach_infernal_zone_policy();

@@ -31,6 +31,7 @@ fn brush() -> DoodadScatterBrush {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn scatter_is_deterministic() {
     let brush = brush();
@@ -51,6 +52,7 @@ fn scatter_is_deterministic() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn density_controls_placement_count_monotonically() {
     let mut low = brush();
@@ -63,6 +65,7 @@ fn density_controls_placement_count_monotonically() {
     assert_eq!(high_count, high.cells.len());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn variant_weights_bias_selection() {
     let placements = brush().scatter().expect("scatter");
@@ -78,6 +81,7 @@ fn variant_weights_bias_selection() {
     assert!(pine_a > pine_b, "pine_a={pine_a} pine_b={pine_b}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn different_seed_changes_layout() {
     let a = brush();
@@ -86,6 +90,7 @@ fn different_seed_changes_layout() {
     assert_ne!(a.scatter().unwrap(), b.scatter().unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_zero_density_rejected() {
     let mut brush = brush();
@@ -94,6 +99,7 @@ fn edge_zero_density_rejected() {
     assert_eq!(error.code(), "WORLD_SCATTER_DENSITY");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_inverted_scale_rejected() {
     let mut brush = brush();
@@ -102,6 +108,7 @@ fn edge_inverted_scale_rejected() {
     assert_eq!(brush.validate().unwrap_err().code(), "WORLD_SCATTER_SCALE");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn edge_duplicate_cell_rejected() {
     let mut brush = brush();
@@ -121,6 +128,7 @@ fn edge_duplicate_cell_rejected() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_record_is_integer_only() {
     let record = brush().to_content_record("scatter-test").expect("record");

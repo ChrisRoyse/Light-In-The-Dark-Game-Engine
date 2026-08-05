@@ -15,6 +15,7 @@ use crate::{
     rpg_infernal_zones_test_fixture::ashen_reach_infernal_zone_policy,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1068_defaults_define_seven_calyx_boss_agents() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -39,6 +40,7 @@ fn issue1068_defaults_define_seven_calyx_boss_agents() {
     assert_eq!(readback.chain[6].lethality_tier, 10);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1068_issue1455_generated_records_activate_through_calyx_runtime() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -130,6 +132,7 @@ fn issue1068_issue1455_generated_records_activate_through_calyx_runtime() {
     assert_eq!(readback.runtime.activation_count, 7);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1068_policy_fails_closed_on_hierarchy_and_zone_drift() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -158,6 +161,7 @@ fn issue1068_policy_fails_closed_on_hierarchy_and_zone_drift() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1068_policy_rejects_non_calyx_or_weak_bosses() {
     let attrition = ashen_reach_infernal_attrition_policy();
@@ -186,6 +190,7 @@ fn issue1068_policy_rejects_non_calyx_or_weak_bosses() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1068_policy_rejects_tactic_and_dialogue_drift() {
     let attrition = ashen_reach_infernal_attrition_policy();

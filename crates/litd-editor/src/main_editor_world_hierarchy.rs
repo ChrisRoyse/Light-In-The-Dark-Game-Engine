@@ -241,6 +241,7 @@ fn draw_sound(painter: &egui::Painter, center: Pos2) {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn hierarchy_labels_use_plain_language() {
         let labels = ENVIRONMENT_ITEMS
@@ -257,6 +258,7 @@ mod tests {
         assert!(!labels.contains(&"Regions"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn every_hierarchy_item_has_task_guidance() {
         for item in ENVIRONMENT_ITEMS.into_iter().chain(PLACED_ITEMS) {

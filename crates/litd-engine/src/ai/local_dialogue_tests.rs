@@ -5,6 +5,7 @@ use crate::ai::{
     validate_local_npc_dialogue_readback,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue970_lowers_grounded_local_dialogue() {
     let input = input_fixture();
@@ -31,6 +32,7 @@ fn issue970_lowers_grounded_local_dialogue() {
     validate_local_npc_dialogue_readback(&readback).unwrap();
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue970_fails_closed_for_ood_or_tampered_dialogue() {
     let input = input_fixture();

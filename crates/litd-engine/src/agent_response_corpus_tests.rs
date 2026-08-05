@@ -47,6 +47,7 @@ fn source() -> WardResponseCorpusSource {
     .expect("source derives from ingested content")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corpus_derives_from_ingested_content_and_is_non_degenerate() {
     let corpus = build_corpus(&source()).expect("healthy authored corpus");
@@ -87,6 +88,7 @@ fn corpus_derives_from_ingested_content_and_is_non_degenerate() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn degenerate_near_duplicate_negatives_fail_loud() {
     let source = source();
@@ -113,6 +115,7 @@ fn degenerate_near_duplicate_negatives_fail_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn persist_and_readback_reverify_hash() {
     let temp = TestTempDir::new("issue1552-corpus");
@@ -139,6 +142,7 @@ fn persist_and_readback_reverify_hash() {
     assert!(matches!(error, WardResponseCorpusError::Invalid { .. }));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn policy_from_corpus_calibrates_a_usable_ward_gate() {
     use crate::calyx_ward_gate::{EngineCalyxWardSubject, EngineCalyxWardSubjectKind};

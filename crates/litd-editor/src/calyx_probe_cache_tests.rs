@@ -62,6 +62,7 @@ fn unresponsive_probe(
     probe
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn poll_never_blocks_the_ui_thread_on_an_unreachable_endpoint() {
     // #1461 item 1: the draw-path poll() must never block on the network. Proven against a REAL

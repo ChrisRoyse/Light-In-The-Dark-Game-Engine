@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn no_code_hud_builder_lowers_to_real_ui_render_plan() {
     let readback = build_hud_ui_builder_readback(&sample_selection()).unwrap();
@@ -32,6 +33,7 @@ fn no_code_hud_builder_lowers_to_real_ui_render_plan() {
     assert_eq!(readback.plan_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn duplicate_widget_ids_fail_closed() {
     let mut selection = sample_selection();
@@ -41,6 +43,7 @@ fn duplicate_widget_ids_fail_closed() {
     assert!(error.to_string().contains("duplicate"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_region_for_preset_fails_closed() {
     let mut selection = sample_selection();
@@ -50,6 +53,7 @@ fn missing_region_for_preset_fails_closed() {
     assert!(error.to_string().contains("LeftHierarchy"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_normalized_rect_fails_closed() {
     let mut selection = sample_selection();
@@ -59,6 +63,7 @@ fn invalid_normalized_rect_fails_closed() {
     assert!(error.to_string().contains("0..=1"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_widget_set_fails_closed() {
     let mut selection = sample_selection();
@@ -67,6 +72,7 @@ fn empty_widget_set_fails_closed() {
     assert!(error.to_string().contains("widgets"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn runtime_rpg_no_map_access_rejects_minimap_markers() {
     let mut selection = sample_selection();
@@ -75,6 +81,7 @@ fn runtime_rpg_no_map_access_rejects_minimap_markers() {
     assert!(error.to_string().contains("fresh RPG runtime"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn acquired_rpg_map_allows_scoped_landmarks_without_gps() {
     let mut selection = sample_selection();
@@ -105,6 +112,7 @@ fn acquired_rpg_map_allows_scoped_landmarks_without_gps() {
     assert_eq!(readback.minimap_marker_count, 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn acquired_rpg_map_rejects_quest_marker_gps() {
     let mut selection = sample_selection();

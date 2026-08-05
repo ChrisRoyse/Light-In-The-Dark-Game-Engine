@@ -18,6 +18,7 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_assay_consumes_exact_db_admission_for_sparse_multi_roster() {
     let (database, readbacks, labels, sparse_slot, multi_slot, vault_dir) =
@@ -103,6 +104,7 @@ fn content_assay_consumes_exact_db_admission_for_sparse_multi_roster() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_assay_refuses_stale_db_admission_roster() {
     let (database, readbacks, labels, _sparse_slot, _multi_slot, vault_dir) =

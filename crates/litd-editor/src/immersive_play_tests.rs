@@ -13,6 +13,7 @@ const FIRST_PERSON_SCREENSHOT_SHA256: &str =
     "728ee8db43128440e2c74bcd2bc70a257a001b06d8418c7f9ba309bb92394bce";
 const FIRST_PERSON_SCREENSHOT_BYTES: usize = 1_161_735;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1182_immersive_play_source_of_truth_fsv() {
     let document = fixture_document();
@@ -64,6 +65,7 @@ fn issue1182_immersive_play_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1182_edge_cases_fail_closed_without_mutating_state() {
     let document = fixture_document();

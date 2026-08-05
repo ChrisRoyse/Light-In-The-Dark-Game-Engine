@@ -42,6 +42,7 @@ fn authored_dialog_actions() -> Vec<TriggerAction> {
     ]
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_builds_and_shows_dialog_deterministically() {
     let manifest = manifest_with(Some(dialog_graph(authored_dialog_actions())));
@@ -82,6 +83,7 @@ fn issue804_map_init_builds_and_shows_dialog_deterministically() {
     assert_eq!(run(), run(), "identical dialog actions must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_empty_dialog_title_rejected_before_play() {
     let manifest = manifest_with(Some(dialog_graph(vec![TriggerAction::CreateDialog {
@@ -97,6 +99,7 @@ fn issue804_empty_dialog_title_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_empty_dialog_button_text_rejected_before_play() {
     let manifest = manifest_with(Some(dialog_graph(vec![
@@ -119,6 +122,7 @@ fn issue804_empty_dialog_button_text_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_dialog_rejected_when_trigger_fires() {
     let manifest = manifest_with(Some(dialog_graph(vec![TriggerAction::AddDialogButton {

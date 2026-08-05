@@ -20,6 +20,7 @@ fn timer_graph(actions: Vec<TriggerAction>) -> LoweredTriggerGraph {
     .expect("lower timer graph")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_map_init_builds_timer_window_deterministically() {
     let manifest = manifest_with(Some(timer_graph(vec![
@@ -59,6 +60,7 @@ fn issue804_map_init_builds_timer_window_deterministically() {
     assert_eq!(run(), run(), "identical timer actions must hash equally");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_empty_timer_window_title_rejected_before_play() {
     let manifest = manifest_with(Some(timer_graph(vec![TriggerAction::CreateTimerWindow {
@@ -75,6 +77,7 @@ fn issue804_empty_timer_window_title_rejected_before_play() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_missing_timer_rejected_without_window() {
     let manifest = manifest_with(Some(timer_graph(vec![TriggerAction::CreateTimerWindow {
@@ -93,6 +96,7 @@ fn issue804_missing_timer_rejected_without_window() {
     assert!(session.hud().timers.windows().is_empty());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue804_second_window_action_retitles_without_duplication() {
     let manifest = manifest_with(Some(timer_graph(vec![

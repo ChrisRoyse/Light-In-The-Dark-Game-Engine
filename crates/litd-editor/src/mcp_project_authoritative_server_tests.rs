@@ -11,6 +11,7 @@ use crate::mcp_project_tools::{
 
 use crate::mcp_project_social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue};
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1038_authoritative_server_hosting_fsv() {
     let paths = prepare_server_fixture("unit");
@@ -100,6 +101,7 @@ fn issue1038_authoritative_server_hosting_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1038_authoritative_server_edges_fail_closed_without_state_drift() {
     let missing_lobby_paths = prepare_server_fixture("edge_missing_lobby");

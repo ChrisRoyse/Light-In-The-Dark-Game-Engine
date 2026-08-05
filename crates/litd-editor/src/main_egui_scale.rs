@@ -103,6 +103,7 @@ fn editor_chrome_zoom_factor_from_logical_dimensions(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn zero_sized_window_is_not_drawable() {
         assert_eq!(drawable_size(PhysicalSize::new(0, 720)), None);
@@ -113,6 +114,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_keeps_reference_and_small_windows_at_native_scale() {
         assert_eq!(
@@ -125,6 +127,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_removes_os_scale_before_auto_zoom() {
         let zoom =
@@ -132,6 +135,7 @@ mod tests {
         assert_eq!(zoom, 1.0);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_rejects_invalid_os_scale() {
         let error = editor_chrome_zoom_factor_for_window(PhysicalSize::new(1920, 1080), 0.0, 1.0)
@@ -140,6 +144,7 @@ mod tests {
         assert!(error.contains("editor.window_scale_factor"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_scales_large_windows_from_the_limiting_axis() {
         let zoom = editor_chrome_zoom_factor(PhysicalSize::new(5107, 2083)).unwrap();
@@ -147,6 +152,7 @@ mod tests {
         assert!((zoom - 1.9287037).abs() < 0.0001);
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_caps_extreme_desktop_spans() {
         assert_eq!(
@@ -155,6 +161,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_fails_loud_for_zero_surface() {
         match editor_chrome_zoom_factor(PhysicalSize::new(0, 1080)) {
@@ -166,6 +173,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn editor_chrome_zoom_composes_persisted_accessibility_scale() {
         assert_eq!(

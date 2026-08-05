@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gpu_particle_shader_declares_vertex_and_fragment_entrypoints() {
     assert!(VFX_GPU_PARTICLE_WGSL.contains("litd_vfx_particle_vs"));
@@ -7,6 +8,7 @@ fn gpu_particle_shader_declares_vertex_and_fragment_entrypoints() {
     assert!(VFX_GPU_PARTICLE_WGSL.contains("smoothstep"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn gpu_particle_bmp_writer_persists_signature_dimensions_and_pixels() {
     let image = VfxGpuParticleImage::from_pixels(

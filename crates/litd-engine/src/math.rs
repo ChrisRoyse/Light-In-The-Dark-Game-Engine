@@ -229,6 +229,7 @@ fn fixed_from_i128(value: i128, operation: &'static str) -> Result<Fixed, Engine
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn transform_translates_points() {
         let transform = Transform::from_translation(Vec3::new(3.0, 4.0, 5.0));
@@ -238,6 +239,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn aabb_contains_and_unions_points() {
         let first = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::ONE).unwrap();
@@ -248,6 +250,7 @@ mod tests {
         assert_eq!(union.max, Vec3::new(4.0, 1.0, 1.0));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn invalid_aabb_fails_loud() {
         match Aabb::new(Vec3::new(2.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0)) {
@@ -259,6 +262,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn fixed_point_operations_are_exact_for_binary_fractions() {
         let one_and_half = Fixed::from_ratio(3, 2).unwrap();
@@ -269,6 +273,7 @@ mod tests {
         assert_eq!(quotient.raw(), one_and_half.raw());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn fixed_vec3_dot_is_deterministic() {
         let left = FixedVec3::new(
@@ -284,6 +289,7 @@ mod tests {
         assert_eq!(left.dot(right).unwrap().raw(), Fixed::from_i32(-1).raw());
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn fixed_point_divide_by_zero_fails_loud() {
         match Fixed::from_ratio(1, 0) {

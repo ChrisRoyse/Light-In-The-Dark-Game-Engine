@@ -9,6 +9,7 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn order_execution_is_stable_independent_of_enqueue_order() {
     let config = SimConfig::new(64).unwrap();
@@ -62,6 +63,7 @@ fn order_execution_is_stable_independent_of_enqueue_order() {
     assert_eq!(first.state_hash(), second.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lowered_agent_order_composes_with_human_order() {
     let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 2).unwrap();
@@ -96,6 +98,7 @@ fn lowered_agent_order_composes_with_human_order() {
     assert_eq!(state.velocity, v(64, 64, 0));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn order_fingerprints_distinguish_sources_and_payloads() {
     let target = SimBodyId::from_raw(5);
@@ -132,6 +135,7 @@ fn order_fingerprints_distinguish_sources_and_payloads() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn attack_order_records_hashed_sim_event() {
     let mut sim = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 4).unwrap();
@@ -164,6 +168,7 @@ fn attack_order_records_hashed_sim_event() {
     assert_ne!(before_hash, sim.state_hash());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn capacity_and_missing_body_fail_loud() {
     let mut queue = SimOrderQueue::<1>::default();

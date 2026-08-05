@@ -12,6 +12,7 @@ use crate::{
     rpg_class_specs_test_fixture::{known_races, warrior_class_spec},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1750_class_spec_calyx_payload_round_trips_to_full_spec() {
     let authored = warrior_class_spec();
@@ -20,6 +21,7 @@ fn issue1750_class_spec_calyx_payload_round_trips_to_full_spec() {
     assert_eq!(decoded, authored);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1020_warrior_class_spec_matches_source_facts_and_canon() {
     let spec = warrior_class_spec();
@@ -47,6 +49,7 @@ fn issue1020_warrior_class_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.class_spec_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1020_warrior_class_spec_persists_as_authored_calyx_content() {
     let spec = warrior_class_spec();
@@ -85,6 +88,7 @@ fn issue1020_warrior_class_spec_persists_as_authored_calyx_content() {
     assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1020_warrior_class_spec_fail_closed_edges() {
     let mut wrong_schema = warrior_class_spec();
@@ -117,6 +121,7 @@ fn issue1020_warrior_class_spec_fail_closed_edges() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1020_warrior_race_access_flags_unknown_race() {
     let races = known_races();
@@ -148,6 +153,7 @@ fn issue1020_warrior_race_access_flags_unknown_race() {
 
 // Schema-v2 (#1718) fail-loud edges: every new typed field rejects malformed
 // values with the structured RPG config diagnostic, built from the Warrior spec.
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1718_class_spec_v2_fields_fail_closed() {
     const CODE: &str = "LITD-RPG-STATS-INVALID-CONFIG";

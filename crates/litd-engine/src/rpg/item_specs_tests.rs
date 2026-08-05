@@ -13,6 +13,7 @@ use crate::{
     rpg_item_specs_test_fixture::{blackened_leather_gloves_spec, steel_maul_weapon_spec},
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_weapon_pilot_matches_source_facts() {
     let spec = steel_maul_weapon_spec();
@@ -40,6 +41,7 @@ fn issue1682_weapon_pilot_matches_source_facts() {
     assert_eq!(weapon.damage_noun, "pound");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_armor_pilot_matches_five_channel_ac() {
     let spec = blackened_leather_gloves_spec();
@@ -64,6 +66,7 @@ fn issue1682_armor_pilot_matches_five_channel_ac() {
     assert_eq!(readback.deep_lore_reveal_count, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_pilots_persist_and_read_back_from_calyx_store() {
     for spec in [steel_maul_weapon_spec(), blackened_leather_gloves_spec()] {
@@ -96,6 +99,7 @@ fn issue1682_pilots_persist_and_read_back_from_calyx_store() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_five_channel_ac_survives_round_trip() {
     let spec = blackened_leather_gloves_spec();
@@ -116,6 +120,7 @@ fn issue1682_five_channel_ac_survives_round_trip() {
     assert!(row.payload.get("weapon").is_none());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_armor_without_ac_fails_closed() {
     // FSV edge: an armor item MUST carry the 5-channel AC.
@@ -132,6 +137,7 @@ fn issue1682_armor_without_ac_fails_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_weapon_without_profile_fails_closed() {
     // FSV edge: kind/payload mismatch -- a weapon item without weapon dice.
@@ -153,6 +159,7 @@ fn issue1682_weapon_without_profile_fails_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_identify_split_edges_fail_closed() {
     // Identify must reveal at least one property (helpfile 430).
@@ -172,6 +179,7 @@ fn issue1682_identify_split_edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1682_wrong_schema_and_bad_source_fail_closed() {
     let mut wrong_schema = steel_maul_weapon_spec();

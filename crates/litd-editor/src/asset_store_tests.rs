@@ -3,6 +3,7 @@ use super::*;
 const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 const DUNGEON_TEXTURE: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_addressed_audio_handle_loads_real_vault_bytes() {
     let store = ContentAddressedAssetStore::load_default_cached().unwrap();
@@ -18,6 +19,7 @@ fn content_addressed_audio_handle_loads_real_vault_bytes() {
     assert!(!receipt.loaded_on_background_thread);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn content_addressed_texture_handle_loads_on_background_thread() {
     let store = ContentAddressedAssetStore::load_default_cached().unwrap();
@@ -32,6 +34,7 @@ fn content_addressed_texture_handle_loads_on_background_thread() {
     assert!(receipt.loaded_on_background_thread);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn wrong_type_tampered_sha_and_missing_record_fail_loud() {
     let store = ContentAddressedAssetStore::load_default_cached().unwrap();

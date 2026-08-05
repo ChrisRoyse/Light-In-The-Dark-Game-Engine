@@ -24,6 +24,7 @@ fn records(objects: &[EditorObject]) -> Vec<TechRequirementRecord> {
         .collect()
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn build_and_validate_acyclic_tree_counts_edges() {
     let objects = [
@@ -36,6 +37,7 @@ fn build_and_validate_acyclic_tree_counts_edges() {
     assert_eq!(edges, 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dependency_equivalents_resolve_a_required_alias() {
     // keep and castle both satisfy the "req.townhall_tier" alias; barracks requires the alias.
@@ -49,6 +51,7 @@ fn dependency_equivalents_resolve_a_required_alias() {
     assert_eq!(validate_tech_graph(&recs).unwrap(), 2);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dangling_requirement_fails_loud() {
     let objects = [tech("tech.footman", 2, "tech.missing_barracks", "")];
@@ -62,6 +65,7 @@ fn dangling_requirement_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn requirement_cycle_is_rejected_naming_the_cycle() {
     let objects = [
@@ -82,6 +86,7 @@ fn requirement_cycle_is_rejected_naming_the_cycle() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn self_requirement_via_equivalent_is_a_cycle() {
     let objects = [tech("tech.loop", 1, "req.self", "req.self")];
@@ -92,6 +97,7 @@ fn self_requirement_via_equivalent_is_a_cycle() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tier_out_of_range_is_rejected_at_extraction() {
     let object =

@@ -9,6 +9,7 @@ use crate::{
     },
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1603_table_covers_all_twenty_authored_races() {
     let readback = build_racial_stealth_readback().unwrap();
@@ -27,6 +28,7 @@ fn issue1603_table_covers_all_twenty_authored_races() {
     assert_eq!(readback.table_sha256.len(), 64);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1603_innate_traits_are_cf_factual() {
     let table = racial_stealth_profile_table();
@@ -65,6 +67,7 @@ fn issue1603_innate_traits_are_cf_factual() {
     assert_ne!(felar.movement_noise, MovementNoiseClass::Silent);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1603_validation_rejects_dangling_ability_id() {
     let mut table = racial_stealth_profile_table();
@@ -79,6 +82,7 @@ fn issue1603_validation_rejects_dangling_ability_id() {
     assert!(error.to_string().contains("ability.does_not_exist"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1603_validation_rejects_dangling_race_id() {
     let mut table = racial_stealth_profile_table();
@@ -88,6 +92,7 @@ fn issue1603_validation_rejects_dangling_race_id() {
     assert!(error.to_string().contains("race.not_a_real_race"));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1603_persists_and_reads_back_from_calyx() {
     let table = racial_stealth_profile_table();

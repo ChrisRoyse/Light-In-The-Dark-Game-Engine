@@ -14,6 +14,7 @@ use super::register::{
     lens_runtime_label,
 };
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cpu_explicit_text_runtime_accepts_sparse_and_colbert_a37_families() {
     assert_eq!(
@@ -59,6 +60,7 @@ fn cpu_explicit_text_runtime_accepts_sparse_and_colbert_a37_families() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cpu_explicit_text_runtime_rejects_shape_runtime_mismatches() {
     assert_eq!(
@@ -89,6 +91,7 @@ fn cpu_explicit_text_runtime_rejects_shape_runtime_mismatches() {
 /// dense mmap embedding table). Before #1775 these were learned-but-unsurfaceable
 /// and the loader failed loud; now they resolve to a concrete CPU runtime so the
 /// derived A37 roster includes them.
+#[cfg(feature = "full-tests")]
 #[test]
 fn cpu_explicit_text_runtime_surfaces_local_learned_text_families() {
     let qwen3 = spec(
@@ -149,6 +152,7 @@ fn cpu_explicit_text_runtime_surfaces_local_learned_text_families() {
 /// tei-http (remote endpoint), multimodal-adapter (external cross-modal subprocess
 /// bridge, no in-process CPU device policy) and fastembed-reranker (a cross-encoder
 /// that emits a Dense(1) relevance score, not a standalone content vector).
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_local_learned_text_families_stay_unsurfaceable_and_fail_loud() {
     let tei = spec(
@@ -192,6 +196,7 @@ fn non_local_learned_text_families_stay_unsurfaceable_and_fail_loud() {
     assert_eq!(cpu_explicit_text_runtime(&multimodal), None);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn lens_runtime_label_is_stable_for_every_runtime_family() {
     assert_eq!(
@@ -234,6 +239,7 @@ fn lens_runtime_label_is_stable_for_every_runtime_family() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn cpu_explicit_text_candidate_accepts_active_and_parked_text_slots_only() {
     assert!(cpu_explicit_text_candidate(&slot(

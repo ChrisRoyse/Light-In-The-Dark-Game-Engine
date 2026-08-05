@@ -11,6 +11,7 @@ const FLAG_PENNANT_GLB: &str =
     "extracted/kenney/game-kit/castle-kit/Models/GLB_format/flag-pennant.glb";
 const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn imports_real_textured_gltf_materials_and_mesh_buffers() {
     let product = real_product(MOUNTAINSIDE_GLTF);
@@ -66,6 +67,7 @@ fn imports_real_textured_gltf_materials_and_mesh_buffers() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn imports_real_skinned_animated_gltf_skeleton_and_clips() {
     let product = real_product(STAN_GLTF);
@@ -121,6 +123,7 @@ fn imports_real_skinned_animated_gltf_skeleton_and_clips() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn imports_real_clean_glb_static_mesh_buffers() {
     let product = real_product(FLAG_PENNANT_GLB);
@@ -153,6 +156,7 @@ fn imports_real_clean_glb_static_mesh_buffers() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_manifest_sha_fails_before_semantic_import() {
     let mut product = real_product(FLAG_PENNANT_GLB);
@@ -169,6 +173,7 @@ fn tampered_manifest_sha_fails_before_semantic_import() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn non_mesh_record_fails_closed_for_gltf_import() {
     let product = real_product(FOOTSTEP_OGG);

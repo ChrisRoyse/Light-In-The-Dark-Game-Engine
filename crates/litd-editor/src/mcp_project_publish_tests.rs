@@ -20,6 +20,7 @@ const PNG_1X1_RGBA: &[u8] = &[
     253, 167, 197, 129, 218, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ];
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1156_publish_litdgame_source_of_truth_fsv() {
     let root = test_root("unit");
@@ -88,6 +89,7 @@ fn issue1156_publish_litdgame_source_of_truth_fsv() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1156_publish_edges_fail_closed_without_partial_catalog_state() {
     let root = test_root("edges");

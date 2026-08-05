@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn dispatch_rejects_unknown_tool() {
     let error = call_mcp_material_tool("litd.editor.material.bogus", json!({}));
@@ -11,6 +12,7 @@ fn dispatch_rejects_unknown_tool() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn author_rejects_missing_arguments() {
     // Missing `material` field -> arg decode error before any persistence.
@@ -28,6 +30,7 @@ fn author_rejects_missing_arguments() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn author_rejects_blank_identity() {
     // Well-formed material but empty request_id -> identity validation fails

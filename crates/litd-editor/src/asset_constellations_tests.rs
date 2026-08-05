@@ -12,6 +12,7 @@ const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.og
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn ingests_real_multimodal_constellations_and_finds_like_mesh() {
     let records = real_records(&[
@@ -60,6 +61,7 @@ fn ingests_real_multimodal_constellations_and_finds_like_mesh() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn audio_only_asset_populates_audio_and_text_without_fake_visual_slots() {
     let records = real_records(&[FOOTSTEP_OGG]);
@@ -79,6 +81,7 @@ fn audio_only_asset_populates_audio_and_text_without_fake_visual_slots() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn corrupt_mesh_is_rejected_before_constellation_success() {
     let mut record = real_record(GATE_GLB);
@@ -101,6 +104,7 @@ fn corrupt_mesh_is_rejected_before_constellation_success() {
     println!("issue1233 edge=corrupt_mesh after_error={error}");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn missing_thumbnail_is_recorded_without_synthetic_image_slot() {
     let records = real_records(&[MOUNTAINSIDE_GLTF]);
@@ -121,6 +125,7 @@ fn missing_thumbnail_is_recorded_without_synthetic_image_slot() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn invalid_queries_fail_loud() {
     let error = build_asset_constellation_index(&[]).unwrap_err();

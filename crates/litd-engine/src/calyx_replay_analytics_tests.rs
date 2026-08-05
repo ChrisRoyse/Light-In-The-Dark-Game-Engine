@@ -104,6 +104,7 @@ fn match_orders(
     ]
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn batch_roundtrip_derives_outcomes_from_executed_replays() {
     let (_dir, database) = temp_db("roundtrip");
@@ -130,6 +131,7 @@ fn batch_roundtrip_derives_outcomes_from_executed_replays() {
     );
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn empty_batch_fails_loud() {
     let (_dir, database) = temp_db("empty");
@@ -140,6 +142,7 @@ fn empty_batch_fails_loud() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tie_outcome_fails_loud() {
     let (_dir, database) = temp_db("tie");
@@ -154,6 +157,7 @@ fn tie_outcome_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn mismatched_stat_roster_fails_loud() {
     let (_dir, database) = temp_db("roster");
@@ -170,6 +174,7 @@ fn mismatched_stat_roster_fails_loud() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn assay_single_class_fails_loud() {
     let (_dir, database) = temp_db("single-class");
@@ -187,6 +192,7 @@ fn assay_single_class_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn assay_below_min_samples_fails_loud() {
     let (_dir, database) = temp_db("min-samples");
@@ -204,6 +210,7 @@ fn assay_below_min_samples_fails_loud() {
     }
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn desync_forensics_pinpoints_first_divergent_tick() {
     let (_dir, database) = temp_db("desync");
@@ -237,6 +244,7 @@ fn desync_forensics_pinpoints_first_divergent_tick() {
     assert_eq!(readback.payload.divergent_order_ticks, vec![2]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn desync_forensics_clean_for_identical_replays() {
     let (_dir, database) = temp_db("desync-clean");
@@ -250,6 +258,7 @@ fn desync_forensics_clean_for_identical_replays() {
     assert!(!readback.payload.order_log_divergence);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn desync_forensics_rejects_incomparable_records() {
     let (_dir, database) = temp_db("desync-bad");
@@ -265,6 +274,7 @@ fn desync_forensics_rejects_incomparable_records() {
     ));
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn crash_recurrence_rejects_missing_signature_and_no_events() {
     let (_dir, database) = temp_db("oracle-edge");

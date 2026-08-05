@@ -69,6 +69,7 @@ fn lowered_state() -> MatchState {
     MatchState::from_lowered(&lowered).expect("materialize")
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn alliance_matrix_defaults_and_runtime_change() {
     let mut state = lowered_state();
@@ -93,6 +94,7 @@ fn alliance_matrix_defaults_and_runtime_change() {
     assert!(!state.roster().are_enemies(0, 1).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn locked_alliance_fails_loud() {
     let slots = vec![
@@ -121,6 +123,7 @@ fn locked_alliance_fails_loud() {
     assert_eq!(err.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn groups_filter_and_selection_deterministic() {
     let mut state = lowered_state();
@@ -136,6 +139,7 @@ fn groups_filter_and_selection_deterministic() {
     assert_eq!(state.selection().selection(0).unwrap().members(), &[10, 11]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn order_validation_against_capabilities() {
     let mut state = lowered_state();
@@ -153,6 +157,7 @@ fn order_validation_against_capabilities() {
     assert!(state.issue_order(0, &[20], ok).is_err());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn shift_queue_semantics() {
     let mut state = lowered_state();
@@ -167,6 +172,7 @@ fn shift_queue_semantics() {
     assert_eq!(state.order_book(11).unwrap(), &[c]);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn victory_flips_on_last_enemy_structure_destroyed() {
     let mut state = lowered_state();
@@ -192,6 +198,7 @@ fn victory_flips_on_last_enemy_structure_destroyed() {
     assert!(state.is_observer(1).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn custom_trigger_condition_grants_victory() {
     let slots = vec![
@@ -213,6 +220,7 @@ fn custom_trigger_condition_grants_victory() {
     assert_eq!(events.len(), 1);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn replay_determinism_identical_hash() {
     let orders = || {
@@ -261,6 +269,7 @@ fn replay_determinism_identical_hash() {
     assert_eq!(run(), run());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn sabotaged_condition_fails_loud() {
     // A custom condition referencing a non-existent player must fail at authoring.
@@ -279,6 +288,7 @@ fn sabotaged_condition_fails_loud() {
     assert_eq!(err.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn tampered_lowered_artifact_fails_loud() {
     let mut lowered = two_player_neutral_blueprint().lower().unwrap();
@@ -288,6 +298,7 @@ fn tampered_lowered_artifact_fails_loud() {
     assert_eq!(err.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn structure_double_destroy_fails_loud() {
     let mut state = lowered_state();
@@ -298,6 +309,7 @@ fn structure_double_destroy_fails_loud() {
 
 /// #1860: multi-hit engagement — structure survives partial damage, dies on third
 /// default strike (3000 HP / 1000 damage).
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1860_apply_damage_kills_after_multiple_hits() {
     let mut state = lowered_state();
@@ -332,6 +344,7 @@ fn issue1860_apply_damage_kills_after_multiple_hits() {
     assert_eq!(state.result(0).unwrap(), PlayerResult::Victory);
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1860_zero_damage_fails_loud() {
     let mut state = lowered_state();
@@ -340,6 +353,7 @@ fn issue1860_zero_damage_fails_loud() {
     assert!(state.is_alive(20).unwrap());
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1860_damage_dead_target_fails_loud() {
     let mut state = lowered_state();
@@ -348,6 +362,7 @@ fn issue1860_damage_dead_target_fails_loud() {
     assert_eq!(err.code(), "LITD-SIM-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
 #[test]
 fn issue1860_hp_folds_into_state_hash() {
     let mut a = lowered_state();

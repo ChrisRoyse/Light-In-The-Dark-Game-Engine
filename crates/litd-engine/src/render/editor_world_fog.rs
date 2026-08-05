@@ -318,6 +318,7 @@ fn fog_error(field: &str, reason: &str) -> EngineError {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn frame_requires_exact_nonempty_row_major_grid() {
         let cells = [EditorWorldFogCell::Visible; 4];
@@ -347,6 +348,7 @@ mod tests {
         assert!(wrong_count.to_string().contains("does not match 3x2=6"));
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn upload_encoding_preserves_visibility_ordinals_without_padding_leaks() {
         let cells = [
@@ -363,6 +365,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "full-tests")]
     #[test]
     fn upload_encoding_rejects_mismatched_storage() {
         let error = encode_fog_cells(&mut [0; 4], &[EditorWorldFogCell::Masked; 2]).unwrap_err();
