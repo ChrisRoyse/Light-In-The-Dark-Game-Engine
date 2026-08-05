@@ -1,3 +1,4 @@
+use egui::RichText;
 use litd_editor::{
     history::{EditorRegion, stable_fingerprint},
     world_creation::{parse_world_record, validate_world_record, write_world_record},
