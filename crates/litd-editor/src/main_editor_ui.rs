@@ -1,3 +1,4 @@
+use crate::main_editor_thumbnails::ThumbnailCache;
 use egui::Color32;
 use litd_editor::asset_scene::{EditorAssetSceneReport, EditorFoliageReport};
 use litd_editor::asset_vault::AssetVaultCatalog;
@@ -20,8 +21,6 @@ use litd_engine::{
     },
 };
 use tracing::info;
-
-use crate::main_editor_thumbnails::ThumbnailCache;
 
 #[path = "main_editor_ai_coauthor.rs"]
 mod main_editor_ai_coauthor;
@@ -90,6 +89,8 @@ mod main_editor_triggers;
 mod main_editor_validation;
 #[path = "main_editor_vfx.rs"]
 mod main_editor_vfx;
+#[path = "main_editor_world_camera.rs"]
+mod main_editor_world_camera;
 #[path = "main_editor_world_creation.rs"]
 mod main_editor_world_creation;
 #[path = "main_editor_world_delivery.rs"]
@@ -102,7 +103,6 @@ mod main_editor_world_persistence;
 mod main_editor_world_region;
 #[path = "main_editor_world_terrain.rs"]
 mod main_editor_world_terrain;
-
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};
 use main_editor_asset_runtime::initialize_asset_runtime;
@@ -121,11 +121,11 @@ pub use main_editor_shell_stats::format_shell_stats;
 use main_editor_test_scenes::{
     default_scene_report_for_tests, empty_minimap_scene_report_for_tests,
 };
+use main_editor_world_camera::WorldCameraDraft;
 use main_editor_world_creation::WorldCreationRuntime;
 use main_editor_world_layers::WorldLayerVisibility;
 use main_editor_world_region::WorldRegionDraft;
 use main_editor_world_terrain::WorldTerrainStampDraft;
-
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
 const GOLD: Color32 = Color32::from_rgb(222, 179, 98);
@@ -193,6 +193,7 @@ pub struct EditorShellRuntime {
     map_build_status: String,
     map_build_operation_count: u32,
     world_creation: WorldCreationRuntime,
+    world_camera: WorldCameraDraft,
     world_region: WorldRegionDraft,
     world_terrain_stamp: WorldTerrainStampDraft,
     world_validation_report: WorldValidationReport,
@@ -336,6 +337,7 @@ impl EditorShellRuntime {
             map_build_status: "idle".to_string(),
             map_build_operation_count: 0,
             world_creation: WorldCreationRuntime::from_env()?,
+            world_camera: WorldCameraDraft::default(),
             world_region: WorldRegionDraft::default(),
             world_terrain_stamp: WorldTerrainStampDraft::default(),
             world_validation_report: WorldValidationReport::ok(WorldValidationUseCase::Edit),
