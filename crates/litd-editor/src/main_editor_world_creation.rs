@@ -416,6 +416,7 @@ impl EditorShellRuntime {
         ));
         self.world_camera_controls(ui);
         self.world_region_controls(ui);
+        self.world_scenario_controls(ui);
         self.world_terrain_controls(ui);
     }
 }

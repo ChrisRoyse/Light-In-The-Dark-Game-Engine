@@ -21,7 +21,6 @@ use litd_engine::{
     },
 };
 use tracing::info;
-
 #[path = "main_editor_ai_coauthor.rs"]
 mod main_editor_ai_coauthor;
 #[path = "main_editor_asset_drop.rs"]
@@ -101,6 +100,8 @@ mod main_editor_world_layers;
 mod main_editor_world_persistence;
 #[path = "main_editor_world_region.rs"]
 mod main_editor_world_region;
+#[path = "main_editor_world_scenario.rs"]
+mod main_editor_world_scenario;
 #[path = "main_editor_world_terrain.rs"]
 mod main_editor_world_terrain;
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
@@ -125,6 +126,7 @@ use main_editor_world_camera::WorldCameraDraft;
 use main_editor_world_creation::WorldCreationRuntime;
 use main_editor_world_layers::WorldLayerVisibility;
 use main_editor_world_region::WorldRegionDraft;
+use main_editor_world_scenario::WorldScenarioDraft;
 use main_editor_world_terrain::WorldTerrainStampDraft;
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
@@ -134,7 +136,6 @@ const TEXT: Color32 = Color32::from_rgb(236, 232, 214);
 const TEXT_DIM: Color32 = Color32::from_rgb(161, 170, 181);
 const GOOD: Color32 = Color32::from_rgb(87, 206, 117);
 const ERROR: Color32 = Color32::from_rgb(241, 116, 116);
-
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntime {
     plan: EditorShellPlan,
@@ -195,6 +196,7 @@ pub struct EditorShellRuntime {
     world_creation: WorldCreationRuntime,
     world_camera: WorldCameraDraft,
     world_region: WorldRegionDraft,
+    world_scenario: WorldScenarioDraft,
     world_terrain_stamp: WorldTerrainStampDraft,
     world_validation_report: WorldValidationReport,
     world_validation_run_count: u32,
@@ -251,14 +253,12 @@ pub struct EditorShellRuntime {
     trigger_editor_generation: u64,
     trigger_editor_ron_cache: litd_editor::trigger_graph_ron_cache::TriggerGraphRonBytesCache,
 }
-
 impl EditorShellRuntime {
     #[cfg(all(test, feature = "full-tests"))]
     pub fn new(width: u32, height: u32) -> Result<Self, EngineError> {
         let report = default_scene_report_for_tests()?;
         Self::new_with_world_scene_report(width as f32, height as f32, &report)
     }
-
     pub fn new_with_world_scene_report(
         width: f32,
         height: f32,
@@ -339,6 +339,7 @@ impl EditorShellRuntime {
             world_creation: WorldCreationRuntime::from_env()?,
             world_camera: WorldCameraDraft::default(),
             world_region: WorldRegionDraft::default(),
+            world_scenario: WorldScenarioDraft::default(),
             world_terrain_stamp: WorldTerrainStampDraft::default(),
             world_validation_report: WorldValidationReport::ok(WorldValidationUseCase::Edit),
             world_validation_run_count: 0,
@@ -391,7 +392,6 @@ impl EditorShellRuntime {
         }
         Ok(runtime)
     }
-
     pub fn rebuild_for_size(&mut self, width: f32, height: f32) -> Result<(), EngineError> {
         let mut persisted_plan = self.plan.clone();
         if let Some(snapshot) = self.saved_edit_snapshot {
