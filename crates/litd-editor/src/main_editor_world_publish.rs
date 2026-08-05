@@ -2,9 +2,10 @@ use std::{env, fs, path::PathBuf};
 
 use litd_editor::mcp_project_tools::MultiplayerTransport;
 use litd_editor::mcp_project_tools::{
-    DELIVERY_LITDGAME_TOOL, HUB_LAUNCHER_TOOL, MULTIPLAYER_SESSION_TOOL, NEW_OPEN_SAVE_TOOL,
-    PUBLISH_LITDGAME_TOOL, ProjectLifecycleAction, call_mcp_project_tool,
-    read_multiplayer_session_state, read_publish_catalog,
+    DELIVERY_LITDGAME_TOOL, HUB_LAUNCHER_TOOL, JoinConnectionMode, MULTIPLAYER_SESSION_TOOL,
+    NEW_OPEN_SAVE_TOOL, PUBLISH_LITDGAME_TOOL, ProjectLifecycleAction, SOCIAL_GRAPH_TOOL,
+    SocialGraphAction, call_mcp_project_tool, read_multiplayer_session_state, read_publish_catalog,
+    read_social_graph_state,
 };
 use litd_engine::EngineError;
 use serde_json::json;
@@ -15,6 +16,8 @@ const HOST_PORT: u16 = 37_891;
 const MAX_PACKAGE_BYTES: usize = 64 * 1024 * 1024;
 const TICK_RATE_HZ: u16 = 30;
 const PROBE_TICKS: u64 = 3;
+const HOST_ACCOUNT_ID: &str = "account.editor_host";
+const HOST_PLAYER_ID: &str = "player.editor_host";
 
 impl EditorShellRuntime {
     pub(crate) fn publish_and_host_world_command(&mut self) -> Result<(), EngineError> {
@@ -30,14 +33,7 @@ impl EditorShellRuntime {
             .clone();
         let paths = WorldPublishPaths::from_env()?;
         fs::create_dir_all(&paths.root).map_err(|error| delivery_error("root", error))?;
-        let project_id = format!(
-            "project.world_{}",
-            record
-                .document_fingerprint
-                .chars()
-                .take(16)
-                .collect::<String>()
-        );
+        let project_id = project_id_for(&record.document_fingerprint);
         let title = record.spec.properties.display_name.clone();
         let tags = vec!["local_first".to_string(), "world_editor".to_string()];
         call_mcp_project_tool(
@@ -159,7 +155,7 @@ impl EditorShellRuntime {
         );
         let endpoint = json!({
             "transport": MultiplayerTransport::Loopback,
-            "host": "127.0.0.1",
+            "host": configured_host()?,
             "port": HOST_PORT,
             "path": format!("/lobby/{lobby_id}")
         });
@@ -224,6 +220,169 @@ impl EditorShellRuntime {
         self.world_creation.last_error.clear();
         Ok(())
     }
+
+    pub(crate) fn share_hosted_world_command(&mut self) -> Result<(), EngineError> {
+        self.verify_created_world_command()?;
+        let record = self
+            .world_creation
+            .active_record
+            .as_ref()
+            .ok_or_else(|| delivery_error("share.active_world", "no active world record"))?
+            .clone();
+        let paths = WorldPublishPaths::from_env()?;
+        let project_id = project_id_for(&record.document_fingerprint);
+        let catalog = read_publish_catalog(&paths.catalog_path)?;
+        let published = catalog
+            .catalog
+            .entries
+            .iter()
+            .filter(|entry| entry.project_id == project_id)
+            .max_by_key(|entry| entry.publish_id.as_str())
+            .ok_or_else(|| {
+                delivery_error(
+                    "share.publish",
+                    "active world has no published catalog entry",
+                )
+            })?;
+        let publish_suffix = published
+            .publish_id
+            .strip_prefix("litd.publish.")
+            .ok_or_else(|| {
+                delivery_error("share.publish_id", "publish id has an invalid prefix")
+            })?;
+        let lobby_id = format!("lobby.world_{publish_suffix}");
+        let multiplayer = read_multiplayer_session_state(&paths.multiplayer_state)?;
+        let lobby = multiplayer
+            .state
+            .lobbies
+            .iter()
+            .find(|lobby| lobby.lobby_id == lobby_id)
+            .ok_or_else(|| delivery_error("share.lobby", "hosted lobby is missing"))?;
+        if lobby.content_address != published.content_address
+            || !lobby.runtime_lock_verified
+            || !lobby.playable_on_litd_runtime
+        {
+            return Err(delivery_error(
+                "share.lobby",
+                "hosted lobby failed content-address or runtime readback",
+            ));
+        }
+        if paths.social_state.is_file() {
+            let social = read_social_graph_state(&paths.social_state)?;
+            if let Some(account) = social
+                .state
+                .accounts
+                .iter()
+                .find(|account| account.account_id == HOST_ACCOUNT_ID)
+                && account.player_id != HOST_PLAYER_ID
+            {
+                return Err(delivery_error(
+                    "share.account",
+                    "host account exists with a different player identity",
+                ));
+            }
+        } else {
+            call_mcp_project_tool(
+                SOCIAL_GRAPH_TOOL,
+                json!({
+                    "request_id": "editor-world-share-account",
+                    "requested_by": "litd-editor-gui",
+                    "state_path": paths.state_path,
+                    "state_id": "editor-world-project-state",
+                    "ledger_path": paths.social_ledger,
+                    "ledger_id": "editor-world-social-ledger",
+                    "social_state_path": paths.social_state,
+                    "social_state_id": "editor-world-social-state",
+                    "multiplayer_state_path": paths.multiplayer_state,
+                    "action": SocialGraphAction::CreateAccountProfile,
+                    "account_id": HOST_ACCOUNT_ID,
+                    "player_id": HOST_PLAYER_ID,
+                    "profile_id": "profile.editor_host",
+                    "handle": "editor_host",
+                    "display_name": "Editor Host",
+                    "tags": ["world_editor", "local_first"]
+                }),
+            )?;
+        }
+        let social = read_social_graph_state(&paths.social_state)?;
+        let connection_id = format!("connection.world_{publish_suffix}");
+        if let Some(connection) = social
+            .state
+            .join_connections
+            .iter()
+            .find(|connection| connection.connection_id == connection_id)
+        {
+            if connection.lobby_id != lobby_id
+                || connection.content_address != published.content_address
+                || connection.host != lobby.endpoint.host
+                || connection.port != lobby.endpoint.port
+                || connection.path != lobby.endpoint.path
+            {
+                return Err(delivery_error(
+                    "share.readback",
+                    "existing join connection drifted from hosted lobby",
+                ));
+            }
+            self.world_creation.status = format!("shared:{}", connection.connect_string);
+            self.world_creation.last_error.clear();
+            return Ok(());
+        }
+        let mode = if matches!(
+            lobby.endpoint.host.as_str(),
+            "127.0.0.1" | "localhost" | "::1"
+        ) {
+            JoinConnectionMode::Localhost
+        } else {
+            JoinConnectionMode::Lan
+        };
+        let readback = call_mcp_project_tool(
+            SOCIAL_GRAPH_TOOL,
+            json!({
+                "request_id": "editor-world-share-join-link",
+                "requested_by": "litd-editor-gui",
+                "state_path": paths.state_path,
+                "state_id": "editor-world-project-state",
+                "ledger_path": paths.social_ledger,
+                "ledger_id": "editor-world-social-ledger",
+                "social_state_path": paths.social_state,
+                "social_state_id": "editor-world-social-state",
+                "multiplayer_state_path": paths.multiplayer_state,
+                "action": SocialGraphAction::CreateJoinConnection,
+                "account_id": HOST_ACCOUNT_ID,
+                "connection_id": connection_id,
+                "join_connection_mode": mode,
+                "lobby_id": lobby_id,
+                "connect_host": lobby.endpoint.host,
+                "connect_port": lobby.endpoint.port,
+                "connect_path": lobby.endpoint.path
+            }),
+        )?;
+        let connection = readback
+            .result
+            .get("operation")
+            .and_then(|operation| operation.get("join_connection"))
+            .and_then(|connection| connection.get("connect_string"))
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| {
+                delivery_error("share.readback", "join connection readback is missing")
+            })?;
+        let persisted = read_social_graph_state(&paths.social_state)?
+            .state
+            .join_connections
+            .into_iter()
+            .find(|entry| entry.connection_id == format!("connection.world_{publish_suffix}"))
+            .ok_or_else(|| delivery_error("share.readback", "join connection was not persisted"))?;
+        if persisted.content_address != published.content_address || persisted.lobby_id != lobby_id
+        {
+            return Err(delivery_error(
+                "share.readback",
+                "persisted join link identity drifted",
+            ));
+        }
+        self.world_creation.status = format!("shared:{connection}");
+        self.world_creation.last_error.clear();
+        Ok(())
+    }
 }
 
 struct WorldPublishPaths {
@@ -245,6 +404,8 @@ struct WorldPublishPaths {
     install_root: PathBuf,
     hub_state: PathBuf,
     multiplayer_state: PathBuf,
+    social_state: PathBuf,
+    social_ledger: PathBuf,
 }
 
 impl WorldPublishPaths {
@@ -270,9 +431,33 @@ impl WorldPublishPaths {
             install_root: root.join("editor-world-installed"),
             hub_state: root.join("editor-world-hub.json"),
             multiplayer_state: root.join("editor-world-multiplayer.json"),
+            social_state: root.join("editor-world-social.json"),
+            social_ledger: root.join("editor-world-social-ledger.json"),
             root,
         })
     }
+}
+
+fn project_id_for(document_fingerprint: &str) -> String {
+    format!(
+        "project.world_{}",
+        document_fingerprint.chars().take(16).collect::<String>()
+    )
+}
+
+fn configured_host() -> Result<String, EngineError> {
+    let host = env::var("LITD_EDITOR_MULTIPLAYER_HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
+    if host.trim().is_empty()
+        || host
+            .chars()
+            .any(|ch| ch.is_whitespace() || matches!(ch, '/' | '?' | '#' | '&' | '='))
+    {
+        return Err(delivery_error(
+            "host",
+            "LITD_EDITOR_MULTIPLAYER_HOST must be a concrete host without URL delimiters",
+        ));
+    }
+    Ok(host)
 }
 
 fn title_for_hub(title: &str) -> String {

@@ -408,6 +408,11 @@ impl EditorShellRuntime {
             {
                 tracing::error!(error = %err, "world publish and host failed");
             }
+            if ui.button("Share Join Link").clicked()
+                && let Err(err) = self.share_hosted_world_command()
+            {
+                tracing::error!(error = %err, "world join-link sharing failed");
+            }
             if ui.button("Reset").clicked() {
                 self.world_creation.draft.reset_defaults();
             }

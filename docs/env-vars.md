@@ -51,6 +51,7 @@ Conventions:
 | `LITD_EDITOR_WORLD_ASTER` | `litd-editor/src/world_creation_store.rs` | Path to the world Aster (chunked persistence) store. | built-in default |
 | `LITD_EDITOR_WORLD_PROFILE` | `litd-editor/src/main_egui_world_profile.rs` | World-profile selector/path. | built-in default |
 | `LITD_EDITOR_MAP_BUILD_DIR` | `litd-editor/src/main_editor_build.rs` | Output dir for map builds. | built-in default |
+| `LITD_EDITOR_MULTIPLAYER_HOST` | `litd-editor/src/main_editor_world_publish.rs` | Host advertised by the World-panel Publish + Host flow and persisted in shared join links. URL delimiters/whitespace fail loud. | `127.0.0.1` (loopback/local sharing) |
 | `LITD_EDITOR_MINIMAP_PROFILE` | `litd-editor/src/main_egui_minimap.rs` | Minimap profile selector/path. | built-in default |
 | `LITD_EDITOR_VFX_STORE_ROOT` | `litd-editor/src/vfx_editor.rs` | Root dir for the VFX content store. | built-in default |
 | `LITD_EDITOR_FOLIAGE_BRUSH_STATE` | `litd-editor/src/asset_scene_foliage_brush.rs` | Path to foliage-brush state. | built-in default |
