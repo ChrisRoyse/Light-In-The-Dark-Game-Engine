@@ -58,4 +58,41 @@ fn editor_capability_surface_manifest_is_a_valid_golden_path() {
         trigger_tool.readback_tool_name,
         trigger_operation.readback_tool_name
     );
+
+    let object_operation = manifest
+        .registry
+        .operations
+        .iter()
+        .find(|operation| operation.source_module_id == "wc3.object_data")
+        .expect("#802 object data capability operation");
+    assert_eq!(
+        object_operation.operation_id,
+        "editor.objects.upsert_object_data"
+    );
+    assert_eq!(
+        object_operation.gui_route,
+        "egui://editor.objects/upsert_object_data"
+    );
+    assert_eq!(
+        object_operation.mcp_tool_name,
+        "litd.editor.objects.upsert_object_data"
+    );
+    assert_eq!(
+        object_operation.readback_tool_name,
+        "litd.editor.objects.readback"
+    );
+    assert!(object_operation.lowering_boundary);
+    assert!(object_operation.fsv_readback_required);
+
+    let object_tool = manifest
+        .loopback_server
+        .tools
+        .iter()
+        .find(|tool| tool.operation_id == object_operation.operation_id)
+        .expect("#802 object data loopback tool");
+    assert_eq!(object_tool.tool_name, object_operation.mcp_tool_name);
+    assert_eq!(
+        object_tool.readback_tool_name,
+        object_operation.readback_tool_name
+    );
 }
