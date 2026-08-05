@@ -21,4 +21,41 @@ fn editor_capability_surface_manifest_is_a_valid_golden_path() {
     validate_capability_layer_manifest(&manifest, &modules)
         .expect("valid editor capability manifest");
     build_capability_layer_report(&manifest).expect("editor capability manifest report");
+
+    let trigger_operation = manifest
+        .registry
+        .operations
+        .iter()
+        .find(|operation| operation.source_module_id == "wc3.trigger_eca")
+        .expect("#803 trigger ECA capability operation");
+    assert_eq!(
+        trigger_operation.operation_id,
+        "editor.triggers.upsert_trigger_graph"
+    );
+    assert_eq!(
+        trigger_operation.gui_route,
+        "egui://editor.triggers/upsert_trigger_graph"
+    );
+    assert_eq!(
+        trigger_operation.mcp_tool_name,
+        "litd.editor.triggers.upsert_trigger_graph"
+    );
+    assert_eq!(
+        trigger_operation.readback_tool_name,
+        "litd.editor.triggers.readback"
+    );
+    assert!(trigger_operation.lowering_boundary);
+    assert!(trigger_operation.fsv_readback_required);
+
+    let trigger_tool = manifest
+        .loopback_server
+        .tools
+        .iter()
+        .find(|tool| tool.operation_id == trigger_operation.operation_id)
+        .expect("#803 trigger ECA loopback tool");
+    assert_eq!(trigger_tool.tool_name, trigger_operation.mcp_tool_name);
+    assert_eq!(
+        trigger_tool.readback_tool_name,
+        trigger_operation.readback_tool_name
+    );
 }
