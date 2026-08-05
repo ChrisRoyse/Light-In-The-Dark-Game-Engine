@@ -1,5 +1,7 @@
 use egui::RichText;
-use litd_editor::object_manager::{ObjectManagerEntry, find_references, search_entries};
+use litd_editor::object_manager::{
+    ObjectManagerEntry, find_references, rename_object_and_refs, search_entries,
+};
 
 use super::main_editor_frame::panel_width;
 use super::main_editor_object_manager_crossref::{
@@ -12,11 +14,6 @@ impl EditorShellRuntime {
     /// `object_manager_project` so the next draw rebuilds it. O(1) — the actual rebuild is
     /// deferred to the next `object_manager_panel` call (#1461).
     ///
-    /// `object_manager_project` has no edit path in the current editor (it is a fixed
-    /// sample), so this invalidation hook is wired but not yet called — the day an edit
-    /// path is added it must call this, or the panel would serve a stale index. Kept
-    /// `pub(super)` and allowed as the explicit contract for that future mutation site.
-    #[allow(dead_code)]
     pub(super) fn mark_object_manager_dirty(&mut self) {
         self.object_manager_generation = self.object_manager_generation.wrapping_add(1);
     }
@@ -110,6 +107,7 @@ impl EditorShellRuntime {
             format!("Orphans: {}", index.orphan_ids.join(","))
         };
         ui.label(RichText::new(orphan_text).size(10.0).color(TEXT_DIM));
+        rename_control(ui, self);
         // #835 / #736: trigger cross-reference for the selected entry, recomputed
         // from the project's trigger graphs (no side index; #1348). A trigger row
         // lists the objects it points at; an object row lists the triggers that
@@ -190,6 +188,55 @@ impl EditorShellRuntime {
             }
         }
     }
+}
+
+fn rename_control(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
+    ui.separator();
+    ui.label(
+        RichText::new("Rename selected object")
+            .size(11.0)
+            .strong()
+            .color(GOLD),
+    );
+    if runtime.object_manager_rename_id != runtime.object_manager_selected_id {
+        runtime.object_manager_rename_id = runtime.object_manager_selected_id.clone();
+        runtime.object_manager_rename_new_id.clear();
+    }
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("From").size(10.0).color(TEXT_DIM));
+        ui.add_enabled(
+            false,
+            egui::TextEdit::singleline(&mut runtime.object_manager_rename_id),
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("To").size(10.0).color(TEXT_DIM));
+        ui.text_edit_singleline(&mut runtime.object_manager_rename_new_id);
+    });
+    if ui.button("Apply rename + references").clicked() {
+        let old_id = runtime.object_manager_rename_id.clone();
+        let new_id = runtime.object_manager_rename_new_id.trim().to_string();
+        match rename_object_and_refs(&runtime.object_manager_project, &old_id, &new_id) {
+            Ok(project) => {
+                runtime.object_manager_project = project;
+                runtime.object_manager_selected_id = new_id.clone();
+                runtime.object_manager_rename_id = new_id.clone();
+                runtime.object_manager_rename_new_id.clear();
+                runtime.mark_object_manager_dirty();
+                runtime.object_manager_last_action =
+                    format!("renamed {old_id} -> {new_id}; references updated");
+            }
+            Err(error) => {
+                runtime.object_manager_last_action = error.to_string();
+                tracing::error!(old_id, new_id, error = %error, "object manager rename failed");
+            }
+        }
+    }
+    ui.label(
+        RichText::new(format!("Action: {}", runtime.object_manager_last_action))
+            .size(10.0)
+            .color(TEXT_DIM),
+    );
 }
 
 fn results(entries: &[ObjectManagerEntry], query: &str) -> Vec<ObjectManagerEntry> {
