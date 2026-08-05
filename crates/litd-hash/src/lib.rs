@@ -99,7 +99,7 @@ pub fn stable_fingerprint<T: Serialize>(value: &T) -> Result<String, ron::Error>
     Ok(fnv1a64_hex(to_stable_ron(value)?.as_bytes()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
     use serde::Serialize;

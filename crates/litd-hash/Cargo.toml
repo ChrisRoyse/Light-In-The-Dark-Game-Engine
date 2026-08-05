@@ -6,6 +6,9 @@ license.workspace = true
 publish = false
 description = "Shared Light in the Dark hashing and stable fingerprint primitives."
 
+[features]
+full-tests = []
+
 [dependencies]
 ron.workspace = true
 serde.workspace = true

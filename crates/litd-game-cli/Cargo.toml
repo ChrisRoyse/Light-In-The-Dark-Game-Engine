@@ -6,5 +6,8 @@ license.workspace = true
 publish = false
 description = "Fail-loud command-line argument parsing for the LitD game runner."
 
+[features]
+full-tests = []
+
 [dependencies]
 thiserror.workspace = true

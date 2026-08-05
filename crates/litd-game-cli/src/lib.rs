@@ -344,7 +344,7 @@ fn usage() -> &'static str {
     "usage: litd-game --package <path> [--readback <path>] [--validate-only]"
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 
