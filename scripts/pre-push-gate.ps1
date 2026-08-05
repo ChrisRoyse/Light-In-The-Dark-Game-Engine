@@ -57,10 +57,10 @@ param(
     [string]$BaseRef = "origin/main",
 
     # Production golden targets are the short edit-cycle proof. Keep the routine
-    # gate at 30 seconds; allow the push gate 60 seconds because cargo run may
-    # rebuild a production dependency after an integration-test-only edit.
+    # gate at 30 seconds; allow the push gate 120 seconds because cargo run may
+    # rebuild a production dependency after a feature-boundary edit.
     [ValidateRange(1, 3600)]
-    [int]$GoldenBudgetSeconds = 60
+    [int]$GoldenBudgetSeconds = 120
 )
 
 Set-StrictMode -Version Latest
