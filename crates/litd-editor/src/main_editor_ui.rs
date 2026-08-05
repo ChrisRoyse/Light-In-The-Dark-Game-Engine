@@ -98,6 +98,8 @@ mod main_editor_world_delivery;
 mod main_editor_world_layers;
 #[path = "main_editor_world_persistence.rs"]
 mod main_editor_world_persistence;
+#[path = "main_editor_world_terrain.rs"]
+mod main_editor_world_terrain;
 
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};
@@ -119,6 +121,7 @@ use main_editor_test_scenes::{
 };
 use main_editor_world_creation::WorldCreationRuntime;
 use main_editor_world_layers::WorldLayerVisibility;
+use main_editor_world_terrain::WorldTerrainStampDraft;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
@@ -187,6 +190,7 @@ pub struct EditorShellRuntime {
     map_build_status: String,
     map_build_operation_count: u32,
     world_creation: WorldCreationRuntime,
+    world_terrain_stamp: WorldTerrainStampDraft,
     world_validation_report: WorldValidationReport,
     world_validation_run_count: u32,
     command_registry: litd_editor::editor_commands::EditorCommandRegistry,
@@ -328,6 +332,7 @@ impl EditorShellRuntime {
             map_build_status: "idle".to_string(),
             map_build_operation_count: 0,
             world_creation: WorldCreationRuntime::from_env()?,
+            world_terrain_stamp: WorldTerrainStampDraft::default(),
             world_validation_report: WorldValidationReport::ok(WorldValidationUseCase::Edit),
             world_validation_run_count: 0,
             command_registry,
