@@ -117,7 +117,7 @@ pub(super) fn build_runtime_asset_entries(
     {
         build_asset_entries_cached_for_tests(catalog)
     }
-    #[cfg(not(test))]
+    #[cfg(not(all(test, feature = "full-tests")))]
     {
         build_asset_entries(catalog)
     }

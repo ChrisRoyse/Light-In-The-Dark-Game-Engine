@@ -425,7 +425,7 @@ fn camera_approximately_eq(left: WorldViewCameraState, right: WorldViewCameraSta
         && (left.pitch_degrees - right.pitch_degrees).abs() <= EPSILON
 }
 
-#[cfg(not(test))]
+#[cfg(not(all(test, feature = "full-tests")))]
 fn default_state_path_for_build() -> PathBuf {
     workspace_root()
         .join("tmp")

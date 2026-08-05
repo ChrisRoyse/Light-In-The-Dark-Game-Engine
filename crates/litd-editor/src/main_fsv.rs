@@ -9,7 +9,7 @@ use tracing::warn;
 
 use crate::{main_build_identity::BuildIdentity, main_lifecycle::EditorLifecycleEvidence};
 
-#[cfg(not(test))]
+#[cfg(not(all(test, feature = "full-tests")))]
 use crate::main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats};
 
 #[cfg(all(test, feature = "full-tests"))]

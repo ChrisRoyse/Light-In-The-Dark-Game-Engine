@@ -153,7 +153,7 @@ impl WorldCreationRuntime {
         })
     }
 
-    #[cfg(not(test))]
+    #[cfg(not(all(test, feature = "full-tests")))]
     fn new(aster_dir: PathBuf) -> Result<Self, EngineError> {
         Ok(Self {
             aster_dir,
