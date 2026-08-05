@@ -92,6 +92,8 @@ mod main_editor_validation;
 mod main_editor_vfx;
 #[path = "main_editor_world_creation.rs"]
 mod main_editor_world_creation;
+#[path = "main_editor_world_delivery.rs"]
+mod main_editor_world_delivery;
 #[path = "main_editor_world_layers.rs"]
 mod main_editor_world_layers;
 #[path = "main_editor_world_persistence.rs"]

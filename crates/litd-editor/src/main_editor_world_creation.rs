@@ -398,6 +398,11 @@ impl EditorShellRuntime {
             {
                 tracing::error!(error = %err, "world persistence load failed");
             }
+            if ui.button("Package Share").clicked()
+                && let Err(err) = self.package_active_world_command()
+            {
+                tracing::error!(error = %err, "world share packaging failed");
+            }
             if ui.button("Reset").clicked() {
                 self.world_creation.draft.reset_defaults();
             }
