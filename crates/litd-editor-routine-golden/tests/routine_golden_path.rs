@@ -95,4 +95,41 @@ fn editor_capability_surface_manifest_is_a_valid_golden_path() {
         object_tool.readback_tool_name,
         object_operation.readback_tool_name
     );
+
+    let terrain_operation = manifest
+        .registry
+        .operations
+        .iter()
+        .find(|operation| operation.source_module_id == "wc3.terrain_world")
+        .expect("#801 terrain/world capability operation");
+    assert_eq!(
+        terrain_operation.operation_id,
+        "editor.world.apply_terrain_stamp"
+    );
+    assert_eq!(
+        terrain_operation.gui_route,
+        "egui://editor.world/apply_terrain_stamp"
+    );
+    assert_eq!(
+        terrain_operation.mcp_tool_name,
+        "litd.editor.world.apply_terrain_stamp"
+    );
+    assert_eq!(
+        terrain_operation.readback_tool_name,
+        "litd.editor.world.readback"
+    );
+    assert!(terrain_operation.lowering_boundary);
+    assert!(terrain_operation.fsv_readback_required);
+
+    let terrain_tool = manifest
+        .loopback_server
+        .tools
+        .iter()
+        .find(|tool| tool.operation_id == terrain_operation.operation_id)
+        .expect("#801 terrain/world loopback tool");
+    assert_eq!(terrain_tool.tool_name, terrain_operation.mcp_tool_name);
+    assert_eq!(
+        terrain_tool.readback_tool_name,
+        terrain_operation.readback_tool_name
+    );
 }
