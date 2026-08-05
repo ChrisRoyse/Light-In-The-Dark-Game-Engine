@@ -433,7 +433,7 @@ function Invoke-LintStep {
     if ($LintTargetDir) {
         $lintArgs += @("-TargetDir", $LintTargetDir)
     }
-    if ($LintPackages -and $LintPackages.Count -gt 0) {
+    if ($LintPackages -and @($LintPackages).Count -gt 0) {
         # Serialize the array as one comma-delimited token across the child PowerShell process.
         # Passing separate tokens makes the second package look like an unexpected positional
         # argument to lint.ps1's [string[]] parameter.
