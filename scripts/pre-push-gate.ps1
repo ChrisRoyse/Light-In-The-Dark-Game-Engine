@@ -569,7 +569,8 @@ function Invoke-StaticOnlyStep {
         "check-windows-platform.ps1",
         "check-fsv-idioms.ps1",
         "check-doctrine-refs.ps1",
-        "check-doc-refs.ps1"
+        "check-doc-refs.ps1",
+        "check-golden-test-boundary.ps1"
     )
     foreach ($name in $staticScripts) {
         $script = Join-Path $PSScriptRoot $name

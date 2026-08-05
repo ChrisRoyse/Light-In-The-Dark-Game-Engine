@@ -1,0 +1,71 @@
+<#
+.SYNOPSIS
+    Enforces the routine golden-only test boundary for GameEditor packages.
+
+.DESCRIPTION
+    Exhaustive unit-test modules remain available through the explicit full-tests
+    feature, but no bare cfg(test) module may re-enter the routine production path.
+    The two routine golden targets are the only default test entry points checked
+    by the fast verification contract.
+#>
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$packages = @(
+    "litd-editor",
+    "litd-editor-mcp",
+    "litd-engine",
+    "litd-game",
+    "litd-game-cli",
+    "litd-hash"
+)
+
+$bareCfgTest = @(
+    foreach ($package in $packages) {
+        $sourceRoot = Join-Path $repoRoot "crates\$package\src"
+        if (Test-Path -LiteralPath $sourceRoot -PathType Container) {
+            Get-ChildItem -LiteralPath $sourceRoot -Filter *.rs -File -Recurse |
+                Select-String -Pattern '^\s*#\s*\[cfg\(test\)\]' |
+                ForEach-Object { "{0}:{1}:{2}" -f $package, $_.Path, $_.LineNumber }
+        }
+    }
+)
+if ($bareCfgTest.Count -gt 0) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED bare_cfg_test_modules=$($bareCfgTest -join ',')"
+}
+
+$missingFeatures = @(
+    foreach ($package in $packages) {
+        $manifest = Join-Path $repoRoot "crates\$package\Cargo.toml"
+        $text = Get-Content -LiteralPath $manifest -Raw
+        if ($text -notmatch '(?m)^\s*full-tests\s*=\s*\[\s*\]\s*$') {
+            $package
+        }
+    }
+)
+if ($missingFeatures.Count -gt 0) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED missing_full_tests_features=$($missingFeatures -join ',')"
+}
+
+$gateText = Get-Content -LiteralPath (Join-Path $PSScriptRoot "pre-push-gate.ps1") -Raw
+$missingGatePackages = @(
+    foreach ($package in $packages) {
+        if ($gateText -notmatch [regex]::Escape('"' + $package + '"')) {
+            $package
+        }
+    }
+)
+if ($missingGatePackages.Count -gt 0) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED gate_missing_packages=$($missingGatePackages -join ',')"
+}
+
+$editorGolden = Join-Path $repoRoot "crates\litd-editor-routine-golden\tests\routine_golden_path.rs"
+if (-not (Select-String -LiteralPath $editorGolden -Pattern '^\s*#\s*\[test\]' -Quiet)) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED editor_golden_test_missing=$editorGolden"
+}
+
+Write-Host "GOLDEN_TEST_BOUNDARY_OK packages=$($packages.Count) bare_cfg_test_modules=0 editor_golden_tests=1 engine_golden=production-executable"
