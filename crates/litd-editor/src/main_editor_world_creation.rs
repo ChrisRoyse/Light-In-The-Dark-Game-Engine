@@ -403,6 +403,11 @@ impl EditorShellRuntime {
             {
                 tracing::error!(error = %err, "world share packaging failed");
             }
+            if ui.button("Publish + Host").clicked()
+                && let Err(err) = self.publish_and_host_world_command()
+            {
+                tracing::error!(error = %err, "world publish and host failed");
+            }
             if ui.button("Reset").clicked() {
                 self.world_creation.draft.reset_defaults();
             }

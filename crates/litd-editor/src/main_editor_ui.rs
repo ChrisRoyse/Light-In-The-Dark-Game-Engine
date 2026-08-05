@@ -98,6 +98,8 @@ mod main_editor_world_delivery;
 mod main_editor_world_layers;
 #[path = "main_editor_world_persistence.rs"]
 mod main_editor_world_persistence;
+#[path = "main_editor_world_publish.rs"]
+mod main_editor_world_publish;
 #[path = "main_editor_world_region.rs"]
 mod main_editor_world_region;
 #[path = "main_editor_world_scenario.rs"]
@@ -417,7 +419,6 @@ impl EditorShellRuntime {
         }
         Ok(())
     }
-
     pub fn switch_mode(&mut self, mode: EditorMode) -> Result<(), EngineError> {
         if mode != self.plan.active_mode {
             if mode == EditorMode::Vfx {
@@ -429,7 +430,6 @@ impl EditorShellRuntime {
         }
         Ok(())
     }
-
     pub fn accessibility_text_scale(&self) -> f32 {
         self.accessibility_text_scale
     }
