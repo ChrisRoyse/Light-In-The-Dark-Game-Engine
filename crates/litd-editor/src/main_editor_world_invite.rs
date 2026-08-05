@@ -158,7 +158,7 @@ impl EditorShellRuntime {
         Ok(())
     }
 
-    pub(super) fn world_share_link_controls(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn world_share_link_controls(&mut self, ui: &mut egui::Ui) {
         if self.world_creation.last_share_link.is_empty() {
             return;
         }
