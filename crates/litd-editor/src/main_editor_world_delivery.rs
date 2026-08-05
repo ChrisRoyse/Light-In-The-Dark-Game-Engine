@@ -1,7 +1,7 @@
 use std::{env, path::PathBuf};
 
 use litd_editor::quick_share::{
-    QuickShareBuildRequest, QuickShareEndpoint, build_quick_share_package,
+    LITD_RUNTIME_ID, QuickShareBuildRequest, QuickShareEndpoint, build_quick_share_package,
     load_quick_share_package, write_quick_share_package,
 };
 use litd_engine::EngineError;
@@ -42,8 +42,11 @@ impl EditorShellRuntime {
         let package_path = share_package_path();
         let writeback =
             write_quick_share_package(&package_path, &package, MAX_SHARE_PACKAGE_BYTES)?;
-        let client =
-            load_quick_share_package(&package_path, "litd-editor-world-panel.package-readback")?;
+        let client = load_quick_share_package(
+            &package_path,
+            LITD_RUNTIME_ID,
+            "litd-editor-world-panel.package-readback",
+        )?;
         if client.document_fingerprint != record.document_fingerprint
             || !client.world_hash_matches
             || !client.runtime_lock_verified
