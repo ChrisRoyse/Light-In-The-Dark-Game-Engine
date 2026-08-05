@@ -311,6 +311,12 @@ impl EditorShellRuntime {
             &mut self.world_creation.draft.display_name,
             compact,
         );
+        text_field(
+            ui,
+            "Description",
+            &mut self.world_creation.draft.description,
+            compact,
+        );
         numeric_pair(
             ui,
             "Tiles",
@@ -327,6 +333,12 @@ impl EditorShellRuntime {
             ui,
             "Tile",
             &mut self.world_creation.draft.initial_tile_id,
+            compact,
+        );
+        text_field(
+            ui,
+            "Cliff",
+            &mut self.world_creation.draft.initial_cliff_type,
             compact,
         );
         level_pair(
@@ -350,6 +362,12 @@ impl EditorShellRuntime {
             ui,
             "Loading",
             &mut self.world_creation.draft.loading_screen_asset_ref,
+            compact,
+        );
+        text_field(
+            ui,
+            "Preview",
+            &mut self.world_creation.draft.preview_asset_ref,
             compact,
         );
         ui.horizontal(|ui| {
