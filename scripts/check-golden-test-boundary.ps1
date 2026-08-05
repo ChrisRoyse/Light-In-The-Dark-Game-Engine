@@ -38,6 +38,27 @@ if ($bareCfgTest.Count -gt 0) {
     throw "GOLDEN_TEST_BOUNDARY_FAILED bare_cfg_test_modules=$($bareCfgTest -join ',')"
 }
 
+$ungatedIntegrationTests = @(
+    foreach ($package in $packages) {
+        if ($package -eq "litd-editor-routine-golden") {
+            continue
+        }
+        $testRoot = Join-Path $repoRoot "crates\$package\tests"
+        if (Test-Path -LiteralPath $testRoot -PathType Container) {
+            Get-ChildItem -LiteralPath $testRoot -Filter *.rs -File -Recurse |
+                ForEach-Object {
+                    $text = Get-Content -LiteralPath $_.FullName -Raw
+                    if ($text -notmatch '(?m)^\s*#!\s*\[cfg\(') {
+                        "{0}:{1}" -f $package, $_.FullName
+                    }
+                }
+        }
+    }
+)
+if ($ungatedIntegrationTests.Count -gt 0) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED ungated_integration_tests=$($ungatedIntegrationTests -join ',')"
+}
+
 $missingFeatures = @(
     foreach ($package in $packages) {
         $manifest = Join-Path $repoRoot "crates\$package\Cargo.toml"
@@ -68,4 +89,4 @@ if (-not (Select-String -LiteralPath $editorGolden -Pattern '^\s*#\s*\[test\]' -
     throw "GOLDEN_TEST_BOUNDARY_FAILED editor_golden_test_missing=$editorGolden"
 }
 
-Write-Host "GOLDEN_TEST_BOUNDARY_OK packages=$($packages.Count) bare_cfg_test_modules=0 editor_golden_tests=1 engine_golden=production-executable"
+Write-Host "GOLDEN_TEST_BOUNDARY_OK packages=$($packages.Count) bare_cfg_test_modules=0 ungated_integration_tests=0 editor_golden_tests=1 engine_golden=production-executable"

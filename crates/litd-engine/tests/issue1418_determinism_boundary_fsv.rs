@@ -1,3 +1,5 @@
+#![cfg(feature = "full-tests")]
+
 use std::{
     fs,
     path::{Path, PathBuf},
