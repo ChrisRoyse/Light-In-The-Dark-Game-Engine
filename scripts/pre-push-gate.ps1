@@ -56,10 +56,11 @@ param(
     [switch]$ChangedOnly,
     [string]$BaseRef = "origin/main",
 
-    # Production golden targets are the short edit-cycle proof. Keep their
-    # default budget tight; slower hosts/cold caches may override explicitly.
+    # Production golden targets are the short edit-cycle proof. Keep the routine
+    # gate at 30 seconds; allow the push gate 60 seconds because cargo run may
+    # rebuild a production dependency after an integration-test-only edit.
     [ValidateRange(1, 3600)]
-    [int]$GoldenBudgetSeconds = 30
+    [int]$GoldenBudgetSeconds = 60
 )
 
 Set-StrictMode -Version Latest
