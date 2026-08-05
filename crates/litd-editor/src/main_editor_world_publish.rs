@@ -7,7 +7,6 @@ use litd_editor::mcp_project_tools::{
     read_multiplayer_session_state, read_publish_catalog,
 };
 use litd_engine::EngineError;
-use litd_hash::sha256_hex;
 use serde_json::json;
 
 use super::*;
@@ -51,7 +50,7 @@ impl EditorShellRuntime {
                 "ledger_path": paths.project_ledger,
                 "ledger_id": "editor-world-project-ledger",
                 "action": ProjectLifecycleAction::New,
-                "project_id": project_id,
+                "project_id": project_id.clone(),
                 "title": title,
                 "version": "0.1.0",
                 "tags": tags,
@@ -103,8 +102,14 @@ impl EditorShellRuntime {
             .catalog
             .entries
             .iter()
+            .filter(|entry| entry.project_id == project_id)
             .max_by_key(|entry| entry.publish_id.as_str())
-            .ok_or_else(|| delivery_error("publish.readback", "publish catalog has no entry"))?;
+            .ok_or_else(|| {
+                delivery_error(
+                    "publish.readback",
+                    format!("publish catalog has no entry for project {project_id}"),
+                )
+            })?;
         let content_address = published.content_address.clone();
 
         call_mcp_project_tool(
@@ -214,7 +219,7 @@ impl EditorShellRuntime {
             published.content_address,
             server.server_id,
             server.endpoint.host,
-            sha256_hex(published.package_sha256.as_bytes())
+            published.package_sha256
         );
         self.world_creation.last_error.clear();
         Ok(())
