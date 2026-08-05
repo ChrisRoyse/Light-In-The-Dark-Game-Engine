@@ -267,7 +267,7 @@ impl EditorShellRuntime {
                 "hosted lobby failed content-address or runtime readback",
             ));
         }
-        if paths.social_state.is_file() {
+        let host_account_exists = if paths.social_state.is_file() {
             let social = read_social_graph_state(&paths.social_state)?;
             if let Some(account) = social
                 .state
@@ -281,7 +281,15 @@ impl EditorShellRuntime {
                     "host account exists with a different player identity",
                 ));
             }
+            social
+                .state
+                .accounts
+                .iter()
+                .any(|account| account.account_id == HOST_ACCOUNT_ID)
         } else {
+            false
+        };
+        if !host_account_exists {
             call_mcp_project_tool(
                 SOCIAL_GRAPH_TOOL,
                 json!({
