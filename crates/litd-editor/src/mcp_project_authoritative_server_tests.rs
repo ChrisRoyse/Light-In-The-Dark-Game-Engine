@@ -60,6 +60,13 @@ fn issue1038_authoritative_server_hosting_fsv() {
     let mut handshake = vec![0; b"LITD-MULTIPLAYER/1 READY\n".len()];
     connection.read_exact(&mut handshake).unwrap();
     assert_eq!(handshake, b"LITD-MULTIPLAYER/1 READY\n");
+    let package_handshake = format!(
+        "PACKAGE project_id={} package_id={}\n",
+        server.project_id, server.package_id
+    );
+    let mut package_readback = vec![0; package_handshake.len()];
+    connection.read_exact(&mut package_readback).unwrap();
+    assert_eq!(package_readback, package_handshake.as_bytes());
     assert!(server.calyx_agent_fleet_enabled);
     assert_eq!(server.calyx_agent_budget_tier_count, 3);
     assert!(server.calyx_agent_budget_all_tiers_within_budget);
