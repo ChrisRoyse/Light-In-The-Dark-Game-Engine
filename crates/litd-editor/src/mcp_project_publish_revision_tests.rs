@@ -185,3 +185,47 @@ fn issue1903_publish_retry_replays_and_mismatch_preserves_state() {
     assert_eq!(state_after_mismatch.published_count, 1);
     assert_eq!(catalog_after_mismatch.catalog.entry_count, 1);
 }
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn issue1903_missing_project_record_fails_without_publication_state() {
+    let root = test_root("missing-project");
+    clean_dir(&root);
+    let state_path = root.join("project-state.json");
+    let project_path = root.join("missing-project.litdworld.json");
+    let package_path = root.join("missing-project.litdgame.json");
+    let catalog_path = root.join("publish-catalog.json");
+    let thumbnail_path = root.join("thumbnail.png");
+    fs::write(&thumbnail_path, PNG_1X1_RGBA).unwrap();
+    let before = (
+        state_path.exists(),
+        project_path.exists(),
+        package_path.exists(),
+        catalog_path.exists(),
+    );
+
+    let error = call_mcp_project_tool(
+        PUBLISH_LITDGAME_TOOL,
+        publish_args(PublishArgsArgs {
+            state_path: &state_path,
+            root: &root,
+            project_path: &project_path,
+            package_path: &package_path,
+            catalog_path: &catalog_path,
+            thumbnail_path: &thumbnail_path,
+            version: "1.2.3",
+            max_package_bytes: 262_144,
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+
+    let after = (
+        state_path.exists(),
+        project_path.exists(),
+        package_path.exists(),
+        catalog_path.exists(),
+    );
+    assert!(error.contains("project"), "unexpected error: {error}");
+    assert_eq!(before, after);
+}
