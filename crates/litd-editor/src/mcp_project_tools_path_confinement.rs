@@ -115,7 +115,11 @@ pub fn confine_path(field: &str, candidate: &Path, root: &Path) -> Result<PathBu
         ));
     }
     let suffix = absolute.strip_prefix(&existing).unwrap_or(Path::new(""));
-    Ok(canonical_existing.join(suffix))
+    if suffix.as_os_str().is_empty() {
+        Ok(canonical_existing)
+    } else {
+        Ok(canonical_existing.join(suffix))
+    }
 }
 
 /// Confine a batch of tool-supplied paths within the configured project root before any
