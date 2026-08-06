@@ -399,7 +399,8 @@ impl EditorShellRuntime {
             &mut self.world_creation.invite_target_account,
             compact,
         );
-        ui.horizontal(|ui| {
+        ui.label(RichText::new("World actions").strong().color(TEXT_DIM));
+        ui.horizontal_wrapped(|ui| {
             if ui.button("Create World").clicked()
                 && let Err(err) = self.create_world_from_draft_command()
             {
