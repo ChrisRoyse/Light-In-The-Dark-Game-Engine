@@ -1,7 +1,4 @@
-use litd_editor::{
-    history::{EditorTerrainStamp, stable_fingerprint},
-    world_creation::{parse_world_record, validate_world_record, write_world_record},
-};
+use litd_editor::{history::EditorTerrainStamp, world_creation::persist_terrain_stamp};
 use litd_engine::{
     EngineError,
     math::{Transform, Vec3},
@@ -59,27 +56,8 @@ impl EditorShellRuntime {
             draft.height_tiles,
             draft.height_delta,
         );
-        updated.document.upsert_terrain_stamp(stamp)?;
-        updated.document.validate()?;
-        updated.document_fingerprint = stable_fingerprint(&updated.document)?;
-        updated.summary = format!(
-            "{}; terrain_stamps={}",
-            updated.summary,
-            updated.document.terrain_stamps.len(),
-        );
-        validate_world_record(&updated)?;
-
-        let readback = write_world_record(&self.world_creation.aster_dir, &updated)?;
-        let parsed = parse_world_record(&readback.bytes)?;
-        if parsed.document_fingerprint != updated.document_fingerprint {
-            return Err(EngineError::UiRenderInvalidConfig {
-                field: "editor.world.terrain.readback".to_string(),
-                reason: format!(
-                    "terrain stamp readback fingerprint drifted: expected={} actual={}",
-                    updated.document_fingerprint, parsed.document_fingerprint,
-                ),
-            });
-        }
+        let (parsed, readback) =
+            persist_terrain_stamp(&self.world_creation.aster_dir, updated, stamp)?;
         self.world_creation.last_document_id = parsed.spec.calyx_document_id.clone();
         self.world_creation.last_summary = parsed.summary.clone();
         self.world_creation.last_terrain_cell_count = parsed.terrain_cell_count;

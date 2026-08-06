@@ -42,9 +42,10 @@ fn default_toolset_covers_mcp_child_domains() {
     // lower_*/read_lowered_* #829-valve pairs for buffs, upgrades, destructible+doodad types,
     // and the Game Interface record (all readback, non-mutating): 115 -> 123, readback 39 -> 47,
     // mutating unchanged at 76. Derived from the registry at the final rebase:
-    // base 115 / 76 / 39 + 8 readback = 123 / 76 / 47.
-    assert_eq!(report.tool_count, 123);
-    assert_eq!(report.mutating_tool_count, 76);
+    // base 115 / 76 / 39 + 8 readback = 123 / 76 / 47. #1905 added the
+    // executable world-create and terrain-stamp ProjectService mutations: 125 / 78 / 47.
+    assert_eq!(report.tool_count, 125);
+    assert_eq!(report.mutating_tool_count, 78);
     assert_eq!(report.readback_tool_count, 47);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
@@ -52,11 +53,11 @@ fn default_toolset_covers_mcp_child_domains() {
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 10);
-    assert_eq!(report.local_only_count, 123);
-    assert_eq!(report.structured_result_count, 123);
-    assert_eq!(report.lowering_guarded_mutation_count, 76);
-    assert_eq!(report.ward_guarded_mutation_count, 76);
-    assert_eq!(report.ledger_audited_count, 123);
+    assert_eq!(report.local_only_count, 125);
+    assert_eq!(report.structured_result_count, 125);
+    assert_eq!(report.lowering_guarded_mutation_count, 78);
+    assert_eq!(report.ward_guarded_mutation_count, 78);
+    assert_eq!(report.ledger_audited_count, 125);
 }
 
 #[test]
@@ -75,7 +76,7 @@ fn mutations_have_matching_readback_tools() {
         .collect::<Vec<_>>();
     assert_eq!(
         mutating_tools.len(),
-        76,
+        78,
         "mutating tool set must be non-vacuous (#819/#820 added readback-only tools)"
     );
 

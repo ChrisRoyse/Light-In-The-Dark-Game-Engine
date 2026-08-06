@@ -1,15 +1,4 @@
 //! Real terrain/world MCP tool dispatch over the shared editor document layer.
-
-use std::collections::BTreeSet;
-use std::path::Path;
-
-use litd_engine::{
-    EngineError,
-    math::{Quat, Transform, Vec3},
-};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Value, json};
-
 use crate::{
     history::{EditorDocument, EditorObject},
     mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest},
@@ -18,10 +7,21 @@ use crate::{
         adjust_cliff_levels, replace_cliff_type, replace_tiles, reset_height_field,
     },
     terrain_pathing::{paint_pathing_cells, set_global_tile_pathing},
+    world_creation::{persist_editor_world, persist_terrain_stamp, read_world_record},
 };
+use litd_engine::{
+    EngineError,
+    math::{Quat, Transform, Vec3},
+};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::path::Path;
 
 use self::mcp_world_tools_store::load_mcp_world_document_for_mutation;
 
+#[path = "mcp_world_tools_service.rs"]
+mod mcp_world_tools_service;
 #[path = "mcp_world_tools_store.rs"]
 mod mcp_world_tools_store;
 #[path = "mcp_world_tools_types.rs"]
@@ -36,8 +36,9 @@ pub use mcp_world_tools_store::{
     write_mcp_world_tool_ledger,
 };
 pub use mcp_world_tools_types::{
-    BulkEditTerrainArgs, EvaluateRegionTransitionsArgs, PaintTilesArgs, PlaceActorRegionCameraArgs,
-    ReadWorldArgs, SetStartLocationsArgs, WorldBulkEdit, WorldPathingPaint, WorldStartLocation,
+    ApplyTerrainStampArgs, BulkEditTerrainArgs, CreateWorldArgs, EvaluateRegionTransitionsArgs,
+    PaintTilesArgs, PlaceActorRegionCameraArgs, ReadWorldArgs, SetStartLocationsArgs,
+    WorldBulkEdit, WorldPathingPaint, WorldStartLocation,
 };
 pub use mcp_world_tools_validation::sample_issue918_document;
 use mcp_world_tools_validation::{
@@ -51,6 +52,8 @@ pub const PLACE_ACTOR_REGION_CAMERA_TOOL: &str = "litd.editor.world.place_actor_
 pub const SET_START_LOCATIONS_TOOL: &str = "litd.editor.world.set_start_locations";
 pub const READ_WORLD_TOOL: &str = "litd.editor.world.read_world";
 pub const EVALUATE_REGION_TRANSITIONS_TOOL: &str = "litd.editor.world.evaluate_region_transitions";
+pub const CREATE_WORLD_TOOL: &str = "litd.editor.world.create";
+pub const APPLY_TERRAIN_STAMP_TOOL: &str = "litd.editor.world.apply_terrain_stamp";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpWorldToolCallOutput {
@@ -68,6 +71,8 @@ pub fn call_mcp_world_tool(
 ) -> Result<McpWorldToolCallOutput, EngineError> {
     let route = world_route(tool_name)?;
     match tool_name {
+        CREATE_WORLD_TOOL => mcp_world_tools_service::create_world(route, arguments),
+        APPLY_TERRAIN_STAMP_TOOL => mcp_world_tools_service::apply_terrain_stamp(route, arguments),
         PAINT_TILES_TOOL => paint_tiles(route, arguments),
         BULK_EDIT_TERRAIN_TOOL => bulk_edit_terrain(route, arguments),
         PLACE_ACTOR_REGION_CAMERA_TOOL => place_actor_region_camera(route, arguments),

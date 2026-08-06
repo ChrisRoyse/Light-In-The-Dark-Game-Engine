@@ -1,6 +1,6 @@
 //! New-world creation records and deterministic initial terrain generation.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path};
 
 use litd_engine::{
     EngineError,
@@ -259,6 +259,58 @@ pub fn create_editor_world_record(
         playable_region_id: "playable_bounds".to_string(),
         summary,
     })
+}
+
+/// Shared ProjectService boundary used by both the GUI and the production MCP dispatcher.
+/// The returned record is parsed from the Aster write, so callers never accept an
+/// in-memory mutation as the source of truth.
+pub fn persist_editor_world(
+    aster_dir: &Path,
+    spec: EditorWorldCreationSpec,
+) -> Result<(EditorWorldRecord, WorldAsterReadback), EngineError> {
+    let record = create_editor_world_record(spec)?;
+    let readback = write_world_record(aster_dir, &record)?;
+    let parsed = parse_world_record(&readback.bytes)?;
+    if parsed.document_fingerprint != record.document_fingerprint {
+        return Err(invalid_world_creation(
+            "service.readback",
+            "world creation Aster readback fingerprint drifted",
+        ));
+    }
+    Ok((parsed, readback))
+}
+
+/// Shared ProjectService boundary for the GUI terrain-stamp command and MCP.
+pub fn persist_terrain_stamp(
+    aster_dir: &Path,
+    mut record: EditorWorldRecord,
+    stamp: crate::history::EditorTerrainStamp,
+) -> Result<(EditorWorldRecord, WorldAsterReadback), EngineError> {
+    record.document.upsert_terrain_stamp(stamp)?;
+    record.document.validate()?;
+    record.document_fingerprint = stable_fingerprint(&record.document)?;
+    record.terrain_cell_count = record.document.terrain_cells.len();
+    record.default_tile_count = record
+        .document
+        .terrain_cells
+        .values()
+        .filter(|cell| cell.tile_id == record.spec.properties.initial_tile_id)
+        .count();
+    record.summary = format!(
+        "{}; terrain_stamps={}",
+        record.summary,
+        record.document.terrain_stamps.len()
+    );
+    validate_world_record(&record)?;
+    let readback = write_world_record(aster_dir, &record)?;
+    let parsed = parse_world_record(&readback.bytes)?;
+    if parsed.document_fingerprint != record.document_fingerprint {
+        return Err(invalid_world_creation(
+            "service.readback",
+            "terrain stamp Aster readback fingerprint drifted",
+        ));
+    }
+    Ok((parsed, readback))
 }
 
 pub fn project_id_for_document_id(document_id: &str) -> Result<String, EngineError> {

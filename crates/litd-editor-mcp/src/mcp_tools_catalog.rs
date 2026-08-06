@@ -34,6 +34,18 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
             ],
             tools: vec![
                 mut_tool(
+                    "editor.world.create",
+                    "Create a world through the shared GUI/MCP ProjectService",
+                    "egui://editor.world/create",
+                    "litd.editor.world.read_world",
+                ),
+                mut_tool(
+                    "editor.world.apply_terrain_stamp",
+                    "Apply and persist a terrain stamp through the shared ProjectService",
+                    "egui://editor.world/apply_terrain_stamp",
+                    "litd.editor.world.read_world",
+                ),
+                mut_tool(
                     "editor.world.paint_tiles",
                     "Paint tiles, cliffs, water, and pathing",
                     "egui://editor.world/paint_tiles",

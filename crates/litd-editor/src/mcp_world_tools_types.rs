@@ -9,7 +9,27 @@ use crate::{
     terrain_advanced_tools::TerrainBrushSpec,
     terrain_bulk_ops::{TerrainBulkCatalog, TerrainBulkScope},
     terrain_pathing::{TerrainPathingFlags, TerrainPathingPaintMode},
+    world_creation::EditorWorldCreationSpec,
 };
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreateWorldArgs {
+    pub aster_dir: PathBuf,
+    pub request_id: String,
+    pub requested_by: String,
+    pub idempotency_key: String,
+    pub spec: EditorWorldCreationSpec,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ApplyTerrainStampArgs {
+    pub aster_dir: PathBuf,
+    pub request_id: String,
+    pub requested_by: String,
+    pub idempotency_key: String,
+    pub document_id: String,
+    pub stamp: crate::history::EditorTerrainStamp,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PaintTilesArgs {

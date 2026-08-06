@@ -76,9 +76,9 @@ use crate::{
         call_mcp_vfx_tool,
     },
     mcp_world_tools::{
-        BULK_EDIT_TERRAIN_TOOL, EVALUATE_REGION_TRANSITIONS_TOOL, PAINT_TILES_TOOL,
-        PLACE_ACTOR_REGION_CAMERA_TOOL, READ_WORLD_TOOL, SET_START_LOCATIONS_TOOL,
-        call_mcp_world_tool,
+        APPLY_TERRAIN_STAMP_TOOL, BULK_EDIT_TERRAIN_TOOL, CREATE_WORLD_TOOL,
+        EVALUATE_REGION_TRANSITIONS_TOOL, PAINT_TILES_TOOL, PLACE_ACTOR_REGION_CAMERA_TOOL,
+        READ_WORLD_TOOL, SET_START_LOCATIONS_TOOL, call_mcp_world_tool,
     },
 };
 
@@ -211,6 +211,8 @@ pub fn validate_mcp_tool_dispatch_surface(
 
 pub fn implemented_mcp_tool_names() -> Vec<String> {
     [
+        CREATE_WORLD_TOOL,
+        APPLY_TERRAIN_STAMP_TOOL,
         PAINT_TILES_TOOL,
         BULK_EDIT_TERRAIN_TOOL,
         PLACE_ACTOR_REGION_CAMERA_TOOL,

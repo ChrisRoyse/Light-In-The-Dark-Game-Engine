@@ -5,7 +5,7 @@ use litd_editor::{
     asset_placement::{AssetPlacementReport, ContentBrowserAssetRef, place_assets_in_world_record},
     world_creation::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
-        WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
+        WorldAsterReadback, aster_dir_from_env, parse_world_record, persist_editor_world,
         write_world_record,
     },
 };
@@ -187,10 +187,8 @@ impl WorldCreationRuntime {
 
     fn create_from_draft(&mut self) -> Result<(), EngineError> {
         let spec = self.draft.to_spec();
-        let record = create_editor_world_record(spec)?;
-        let readback = write_world_record(&self.aster_dir, &record)?;
-        let parsed = parse_world_record(&readback.bytes)?;
-        self.record_success(&parsed, readback);
+        let (record, readback) = persist_editor_world(&self.aster_dir, spec)?;
+        self.record_success(&record, readback);
         Ok(())
     }
 
