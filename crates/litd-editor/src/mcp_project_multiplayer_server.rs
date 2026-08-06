@@ -50,7 +50,7 @@ pub fn start_authoritative_server(
                 == required(args.content_address.as_deref(), "content_address")?
             && existing.host_player_id
                 == required(args.host_player_id.as_deref(), "host_player_id")?
-            && existing.endpoint
+            && &existing.endpoint
                 == args
                     .endpoint
                     .as_ref()
