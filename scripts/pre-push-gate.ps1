@@ -6,8 +6,9 @@
 .DESCRIPTION
     There is no CI at the GameEditor root (permanent decision #284/#447/#689); local
     hooks are the ONLY enforcement. The pre-commit hook runs check-format.ps1 -FormatOnly
-    (rustfmt + ratchets, NO compile) so commits stay fast. Push is the publish boundary
-    where correctness must be PROVEN, so this gate runs on pre-push and fails loud with the
+    plus the changed-package default-feature unit-test gate. Push is the publish boundary
+    where integration and production correctness must be PROVEN, so this gate runs on
+    pre-push and fails loud with the
     exact remediation command:
 
       1. cargo check --lib --bins for the changed-package reverse dependency closure
@@ -89,6 +90,7 @@ $psHost = if ($pwshCmd) { $pwshCmd.Source } else { (Get-Process -Id $PID).Path }
 if (-not $psHost) {
     throw "PRE_PUSH_GATE_FAILED: could not resolve a PowerShell host executable for child gate scripts"
 }
+$script:workspaceMetadata = $null
 $cargo = (Get-Command cargo -ErrorAction Stop).Source
 $goldenOutputRoot = Join-Path $repoRoot "target\fsv\test-gameeditor\pre-push-golden-output"
 New-Item -ItemType Directory -Force -Path $goldenOutputRoot | Out-Null
@@ -389,6 +391,36 @@ cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --t
     Write-Host "PRE_PUSH_GATE_OK step=editor-golden"
 }
 
+function Get-IntegrationTestTargets {
+    param([Parameter(Mandatory = $true)][string]$Package)
+
+    if ($null -eq $script:workspaceMetadata) {
+        Push-Location -LiteralPath $repoRoot
+        try {
+            $metadataJson = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest
+            if ($LASTEXITCODE -ne 0) {
+                throw "PRE_PUSH_GATE_FAILED: integration-target metadata lookup failed exit_code=$LASTEXITCODE"
+            }
+            $script:workspaceMetadata = $metadataJson | ConvertFrom-Json
+        } finally {
+            Pop-Location
+        }
+    }
+
+    $packageRecord = @($script:workspaceMetadata.packages | Where-Object { [string]$_.name -eq $Package })
+    if ($packageRecord.Count -ne 1) {
+        throw "PRE_PUSH_GATE_FAILED: integration-target package metadata missing or ambiguous package=$Package"
+    }
+
+    # Routine pre-push runs only ordinary integration targets. Feature-gated FSV
+    # targets and full-tests unit graphs remain explicit gates, never accidental
+    # additions to the edit loop.
+    return @($packageRecord[0].targets | Where-Object {
+        @($_.kind | Where-Object { $_ -eq "test" }).Count -gt 0 -and
+        @($_.'required-features' | Where-Object { $_ }).Count -eq 0
+    } | ForEach-Object { [string]$_.name } | Sort-Object -Unique)
+}
+
 function Invoke-TestGateStep {
     param([Parameter(Mandatory = $true)][string]$Package)
 
@@ -396,28 +428,40 @@ function Invoke-TestGateStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=test-gate script_not_found=$script"
     }
-    # Routine pushes are production-golden checks. A package test that hangs or
-    # accidentally selects the monolithic cfg(test) graph must fail loudly and
-    # return control to the edit loop; exhaustive validation remains explicit
-    # via -FullTests with the historical 900-second budget.
+    # Routine pushes run only explicit integration targets. A package test that
+    # hangs or accidentally selects the monolithic cfg(test) graph must fail
+    # loudly and return control to the edit loop; exhaustive validation remains
+    # explicit via -FullTests with the historical 900-second budget.
     $testTimeoutSeconds = if ($FullTests) { 900 } else { 120 }
     $fullTestFeatures = if ($FullTests -and $Package -in @("litd-editor", "litd-editor-mcp", "litd-engine", "litd-game", "litd-game-cli", "litd-hash")) { @("full-tests") } else { @() }
-    $featureText = if (@($fullTestFeatures).Count -gt 0) { " -Features $($fullTestFeatures -join ',')" } else { "" }
-    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds$featureText"
-    $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget, "-TestTimeoutSeconds", $testTimeoutSeconds)
-    if (@($fullTestFeatures).Count -gt 0) {
-        $testArgs += @("-Features", ($fullTestFeatures -join ","))
+    $targets = if ($FullTests) { @($null) } else { @(Get-IntegrationTestTargets -Package $Package) }
+    if (-not $FullTests -and $targets.Count -eq 0) {
+        Write-Host "PRE_PUSH_GATE_OK step=test-gate:$Package selection=skipped-no-ordinary-integration-target"
+        return
     }
-    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
-    $code = $LASTEXITCODE
-    if ($code -ne 0) {
-        Write-GateFailure -Step "test-gate:$Package" -Fix @"
-pwsh -File scripts\test-gameeditor.ps1 -Package $Package
-(a test failed or a test binary did not build; exit_code=$code -- see the TEST_GATE_REPORT_READBACK path above for the failing test)
+
+    foreach ($target in $targets) {
+        $featureText = if (@($fullTestFeatures).Count -gt 0) { " -Features $($fullTestFeatures -join ',')" } else { "" }
+        $targetText = if ($target) { " -TestTarget $target" } else { "" }
+        Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package${targetText} command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds$featureText"
+        $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget, "-TestTimeoutSeconds", $testTimeoutSeconds)
+        if ($target) {
+            $testArgs += @("-TestTarget", $target)
+        }
+        if (@($fullTestFeatures).Count -gt 0) {
+            $testArgs += @("-Features", ($fullTestFeatures -join ","))
+        }
+        & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
+        $code = $LASTEXITCODE
+        if ($code -ne 0) {
+            Write-GateFailure -Step "test-gate:$Package${targetText}" -Fix @"
+pwsh -File scripts\test-gameeditor.ps1 -Package $Package$targetText
+(an integration test failed or its binary did not build; exit_code=$code -- see the TEST_GATE_REPORT_READBACK path above)
 "@
-        throw "PRE_PUSH_GATE_FAILED: step=test-gate:$Package exit_code=$code"
+            throw "PRE_PUSH_GATE_FAILED: step=test-gate:$Package${targetText} exit_code=$code"
+        }
+        Write-Host "PRE_PUSH_GATE_OK step=test-gate:$Package${targetText}"
     }
-    Write-Host "PRE_PUSH_GATE_OK step=test-gate:$Package"
 }
 
 function Invoke-LintStep {
@@ -686,12 +730,10 @@ try {
     }
 
     # #1895: litd-engine's production golden executable is run separately without its monolithic
-    # cfg(test) graph; the routine path also keeps litd-game and the editor lib test target out
-    # of the package test graph because they rebuild the full engine/editor graph for little
-    # editor/Calyx test graph and hit its 900-second gate timeout. The nominal editor MCP golden
-    # targets also pull the ML-heavy calyx-surface graph (tokenizers/candle) and are not routine
-    # feedback-loop checks. Production lib/bin compilation remains above; all these test targets
-    # stay available via -FullTests.
+    # cfg(test) graph; the routine path keeps the large editor/game/engine unit-test targets out
+    # of the package test graph. Routine package testing is integration-target-only, while the
+    # editor MCP integration target remains eligible. Production lib/bin compilation remains
+    # above; exhaustive unit suites stay available via -FullTests.
     $testGateExcludedPackages = if ($FullTests) {
         # These are explicitly production-verified above; retaining them here avoids
         # compiling duplicate cfg(test) targets even in an exhaustive suite run.
@@ -700,7 +742,6 @@ try {
         @(
             "litd-game",
             "litd-editor",
-            "litd-editor-mcp",
             "litd-editor-routine-golden",
             "litd-engine-routine-golden",
             "litd-engine"
@@ -717,7 +758,7 @@ try {
 
     Write-Host "PRE_PUSH_GATE_SOURCE_OF_TRUTH repo_root=$repoRoot warm_target=$warmTarget"
     Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
-    $testPlan = if ($FullTests) { "full-cfg-test-suites" } else { "production-golden-targets-where-defined" }
+    $testPlan = if ($FullTests) { "full-cfg-test-suites" } else { "ordinary-integration-targets-only" }
     Write-Host "PRE_PUSH_GATE_TEST_PLAN mode=$testPlan"
     $exclusionReason = if ($FullTests) { "production-check-and-golden-executable" } else { "routine-production-golden-selection" }
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"

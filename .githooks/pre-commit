@@ -1,12 +1,15 @@
 #!/bin/sh
-# #1528: block commits that are not rustfmt-clean.
+# #1528: block commits that are not rustfmt-clean. The changed-package default
+# unit-test gate below keeps unit regressions at the commit boundary without
+# compiling the exhaustive full-tests/integration graph.
 #
 # There is no CI at the GameEditor root - local gates are the enforcement
 # mechanism (AGENTS.md, #800). Nothing previously ran the format gate before a
 # commit, so 122 unformatted files silently accumulated and the gate went red on
 # main. This hook runs the repo format gate in staged-change FormatOnly mode
-# (rustfmt for changed owning packages plus relevant static ratchets) on every commit and
-# fails loud, rejecting the commit with the exact command to fix it. No silent skip, no fallback.
+# (rustfmt for changed owning packages plus relevant static ratchets), then runs
+# default-feature unit tests for affected packages. It fails loud, rejecting the
+# commit with the exact command to fix it. No silent skip, no fallback.
 #
 # Install once per clone: powershell -File scripts/install-git-hooks.ps1
 #   (or: git config core.hooksPath .githooks)
@@ -37,6 +40,22 @@ if [ "$status" -ne 0 ]; then
   echo "PRE_COMMIT_FORMAT_GATE_FAILED: commit blocked - the workspace is not rustfmt-clean." >&2
   echo "  Fix:  powershell -File scripts/check-format.ps1 -Write   (writes cargo fmt)" >&2
   echo "  Then re-stage and commit." >&2
+  exit "$status"
+fi
+
+unit_gate="$repo_root/scripts/test-unit-commit.ps1"
+if [ ! -f "$unit_gate" ]; then
+  echo "PRE_COMMIT_UNIT_GATE_FAILED: unit gate not found at $unit_gate" >&2
+  exit 1
+fi
+
+echo "== pre-commit: default-feature unit tests for staged packages =="
+"$ps" -NoProfile -ExecutionPolicy Bypass -File "$unit_gate"
+status=$?
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "PRE_COMMIT_UNIT_GATE_FAILED: staged default-feature unit tests failed." >&2
+  echo "  Re-run: powershell -File scripts/test-unit-commit.ps1" >&2
   exit "$status"
 fi
 
