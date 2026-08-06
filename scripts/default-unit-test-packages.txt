@@ -1,0 +1,4 @@
+# Packages whose default-feature unit tests run at commit time.
+# Exhaustive edge-case suites are gated behind the full-tests feature.
+litd-editor-mcp
+litd-game

@@ -613,6 +613,7 @@ function Invoke-StaticOnlyStep {
         "check-ascii-gate-scripts.ps1",
         "check-windows-platform.ps1",
         "check-fsv-idioms.ps1",
+        "check-unit-test-boundary.ps1",
         "check-doctrine-refs.ps1",
         "check-doc-refs.ps1",
         "check-golden-test-boundary.ps1"
