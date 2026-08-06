@@ -16,7 +16,12 @@ use litd_engine::{
     },
 };
 use tracing::{info, warn};
-use winit::{dpi::PhysicalSize, event::WindowEvent, window::Window};
+use winit::{
+    dpi::PhysicalSize,
+    event::WindowEvent,
+    event_loop::{ActiveEventLoop, EventLoopProxy},
+    window::Window,
+};
 
 use crate::main_editor_ui::{
     EditorShellRuntime, EditorShellRuntimeEvidence, logical_surface_size_from_physical,
@@ -27,7 +32,7 @@ use crate::main_egui_renderer_foliage::reload_editor_world_scene;
 use crate::main_egui_renderer_info::SurfaceRendererInfo;
 use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor_for_window, non_zero_size};
 use crate::main_egui_style::apply_editor_style;
-use crate::main_egui_surface::{color_array, preferred_egui_surface_format};
+use crate::main_egui_surface::{CLEAR_COLOR, color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
 use crate::main_egui_world_profile::load_editor_world_profile_with_foliage_brush_path;
 
@@ -36,12 +41,6 @@ mod main_egui_renderer_accessibility;
 #[path = "main_egui_renderer_sync.rs"]
 mod main_egui_renderer_sync;
 
-const CLEAR_COLOR: wgpu::Color = wgpu::Color {
-    r: 0.022,
-    g: 0.030,
-    b: 0.044,
-    a: 1.0,
-};
 pub struct EguiEditorRenderer {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -70,14 +69,14 @@ pub struct EguiEditorRenderer {
     gpu_validation_each_frame: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SurfaceResizeState {
-    Drawable { width: u32, height: u32 },
-    Suspended { width: u32, height: u32 },
-}
+pub use crate::main_egui_surface::SurfaceResizeState;
 
 impl EguiEditorRenderer {
-    pub async fn new(window: Arc<Window>) -> Result<Self, EngineError> {
+    pub async fn new(
+        window: Arc<Window>,
+        event_loop: &ActiveEventLoop,
+        event_loop_proxy: EventLoopProxy<egui_winit::accesskit_winit::Event>,
+    ) -> Result<Self, EngineError> {
         let size = non_zero_size(window.inner_size())?;
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
@@ -117,13 +116,12 @@ impl EguiEditorRenderer {
             accessibility_text_scale,
         )?;
         egui_ctx.set_zoom_factor(chrome_zoom_factor);
-        let egui_state = egui_winit::State::new(
+        let egui_state = main_egui_renderer_accessibility::create_egui_state(
             egui_ctx.clone(),
-            egui::ViewportId::ROOT,
-            window.as_ref(),
-            Some(window.scale_factor() as f32),
-            window.theme(),
-            Some(context.device().limits().max_texture_dimension_2d as usize),
+            &window,
+            context.device().limits().max_texture_dimension_2d as usize,
+            event_loop,
+            event_loop_proxy,
         );
         let pixels_per_point = target_pixels_per_point(window.as_ref(), chrome_zoom_factor)?;
         let (logical_width, logical_height) =

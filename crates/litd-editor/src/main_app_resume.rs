@@ -13,7 +13,7 @@ use crate::main_lifecycle::EditorExitReason;
 use super::{EditorApp, WINDOW_TITLE};
 
 impl EditorApp {
-    /// Create the titled window, show it immediately, then load the renderer/world profile.
+    /// Create the titled window, load the renderer/world profile, then show it.
     pub(super) fn handle_resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.renderer.is_some() {
             return;
@@ -36,19 +36,12 @@ impl EditorApp {
             }
         };
         let visible_window = window.clone();
-        // #1878/#1790: show titled window BEFORE heavy world-profile load so Synapse/FSV
-        // and operators can bind HWND + title during composition (no silent multi-minute
-        // invisible hang). Title is already WINDOW_TITLE on create.
-        visible_window.set_visible(true);
-        visible_window.request_redraw();
-        info!(
-            window_title = WINDOW_TITLE,
-            "editor window shown before renderer readiness (world profile load may follow)"
-        );
-
-        match pollster::block_on(EguiEditorRenderer::new(window)) {
+        match pollster::block_on(EguiEditorRenderer::new(
+            window,
+            event_loop,
+            self.accesskit_event_loop_proxy.clone(),
+        )) {
             Ok(mut renderer) => {
-                renderer.init_accesskit(event_loop, self.accesskit_event_loop_proxy.clone());
                 let info = renderer.info();
                 let shell_evidence = match renderer.shell_evidence() {
                     Ok(evidence) => evidence,
@@ -83,6 +76,15 @@ impl EditorApp {
                 if !self.start_runtime(event_loop) {
                     return;
                 }
+                // #1878/#1790: show the titled window after renderer and accessibility
+                // initialization, so Synapse can bind a live HWND without an AccessKit
+                // adapter panic.
+                visible_window.set_visible(true);
+                visible_window.request_redraw();
+                info!(
+                    window_title = WINDOW_TITLE,
+                    "editor window shown after renderer and accessibility readiness"
+                );
                 info!("editor window remains visible after renderer readiness");
                 renderer.request_redraw();
                 self.renderer = Some(renderer);

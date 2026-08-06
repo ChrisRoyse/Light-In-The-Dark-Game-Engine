@@ -1,5 +1,18 @@
 use litd_engine::EngineError;
 
+pub const CLEAR_COLOR: wgpu::Color = wgpu::Color {
+    r: 0.022,
+    g: 0.030,
+    b: 0.044,
+    a: 1.0,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurfaceResizeState {
+    Drawable { width: u32, height: u32 },
+    Suspended { width: u32, height: u32 },
+}
+
 pub fn preferred_egui_surface_format(
     surface: &wgpu::Surface<'_>,
     adapter: &wgpu::Adapter,
