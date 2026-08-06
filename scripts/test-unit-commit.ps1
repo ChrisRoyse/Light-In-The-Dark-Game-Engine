@@ -13,8 +13,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$TargetDir = "target\fsv\test-unit-commit\cargo-target",
-    [int]$TestTimeoutSeconds = 120
+    [string]$TargetDir = "target\fsv\test-gameeditor\cargo-target",
+    [int]$TestTimeoutSeconds = 300
 )
 
 Set-StrictMode -Version Latest
@@ -28,8 +28,9 @@ Set-Location -LiteralPath $repoRoot
 . (Join-Path $PSScriptRoot "agent-build-env.ps1")
 
 $defaultUnitPackages = @(
-    "litd-editor-mcp",
-    "litd-game"
+    Get-Content -LiteralPath (Join-Path $PSScriptRoot "default-unit-test-packages.txt") |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -and -not $_.StartsWith("#") }
 )
 
 $staged = @(

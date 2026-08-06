@@ -34,9 +34,11 @@ if ($unknown.Count -gt 0) {
 }
 
 $defaultPackages = New-Object System.Collections.Generic.List[string]
-foreach ($package in $workspaceNames) {
+foreach ($package in $registered) {
     $sourceRoot = Join-Path $repoRoot "crates\$package\src"
-    if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) { continue }
+    if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) {
+        throw "UNIT_TEST_BOUNDARY_FAILED: registered package source root missing package=$package"
+    }
     $testFiles = @(
         Get-ChildItem -LiteralPath $sourceRoot -Recurse -Filter *.rs -File |
             Where-Object {
@@ -44,15 +46,10 @@ foreach ($package in $workspaceNames) {
                 $text -match '#\[(?:test|tokio::test)\]' -and $text -notmatch 'full-tests'
             }
     )
-    if ($testFiles.Count -gt 0) {
-        [void]$defaultPackages.Add($package)
+    if ($testFiles.Count -eq 0) {
+        throw "UNIT_TEST_BOUNDARY_FAILED: registered package has no direct default-feature unit tests package=$package"
     }
-}
-
-$missing = @($defaultPackages | Where-Object { $registered -notcontains $_ })
-$stale = @($registered | Where-Object { $defaultPackages -notcontains $_ })
-if ($missing.Count -gt 0 -or $stale.Count -gt 0) {
-    throw "UNIT_TEST_BOUNDARY_FAILED: missing=$($missing -join ',') stale=$($stale -join ',') registry=$registryPath"
+    [void]$defaultPackages.Add($package)
 }
 
 Write-Host "UNIT_TEST_BOUNDARY_OK packages=$($registered -join ',') default_unit_packages=$($defaultPackages.Count)"

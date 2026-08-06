@@ -10,7 +10,7 @@ description = "Light in the Dark lightweight editor MCP manifest and tool-surfac
 default = []
 # Manifest and transport unit tests are exhaustive and opt-in; routine stability is
 # provided by the lightweight editor capability golden path.
-full-tests = []
+full-tests = ["dep:litd-engine"]
 calyx-surface = ["dep:calyx-mcp", "dep:serde_json", "dep:tracing"]
 calyx-live-calls = ["calyx-surface", "dep:calyx-core"]
 # Child-process stdio JSON-RPC transport to the installed calyx-mcp addon (#1792/#1790).
@@ -22,6 +22,7 @@ fsv = ["calyx-sidecar"]
 [dependencies]
 calyx-core = { path = "../../Calyx/crates/calyx-core", optional = true }
 calyx-mcp = { path = "../../Calyx/crates/calyx-mcp", default-features = false, optional = true }
+litd-engine = { workspace = true, optional = true }
 ron.workspace = true
 serde.workspace = true
 litd-hash.workspace = true
@@ -30,7 +31,6 @@ thiserror.workspace = true
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
-litd-engine.workspace = true
 serde_json.workspace = true
 
 # FSV harness for the calyx-mcp stdio sidecar (#1792). Gated behind fsv + calyx-surface so a
