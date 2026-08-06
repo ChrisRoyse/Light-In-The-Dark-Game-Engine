@@ -306,7 +306,7 @@ fn publish_args(args: PublishArgsArgs<'_>) -> Value {
         "project_path": project_path,
         "package_path": package_path,
         "catalog_path": catalog_path,
-        "share_id": "issue1156-share",
+        "share_id": format!("issue1156-share-{version}"),
         "created_by": "agent.project.publisher",
         "host_port": 19560,
         "max_package_bytes": max_package_bytes,
