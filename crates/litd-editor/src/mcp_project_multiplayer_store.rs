@@ -56,11 +56,13 @@ pub fn load_or_create_multiplayer_session_state(
             ticket_count: 0,
             server_count: 0,
             running_server_count: 0,
+            operation_count: 0,
             lobbies: Vec::new(),
             servers: Vec::new(),
             parties: Vec::new(),
             joins: Vec::new(),
             tickets: Vec::new(),
+            operations: Vec::new(),
         };
         validate_multiplayer_state(&state)?;
         Ok(state)

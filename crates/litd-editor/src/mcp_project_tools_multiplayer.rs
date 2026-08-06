@@ -11,6 +11,10 @@ use crate::mcp_tools::McpDomainTool;
 
 #[path = "mcp_project_multiplayer_join.rs"]
 mod mcp_project_multiplayer_join;
+#[path = "mcp_project_multiplayer_operation.rs"]
+mod mcp_project_multiplayer_operation;
+#[path = "mcp_project_multiplayer_operation_validation.rs"]
+mod mcp_project_multiplayer_operation_validation;
 #[path = "mcp_project_multiplayer_server.rs"]
 mod mcp_project_multiplayer_server;
 #[path = "mcp_project_multiplayer_server_validation.rs"]
@@ -28,8 +32,8 @@ pub use self::{
         AuthoritativeServerRecord, AuthoritativeServerStatus, MULTIPLAYER_SESSION_STATE_SCHEMA,
         MULTIPLAYER_SESSION_TOOL, MatchTicketRecord, MatchTicketStatus, MultiplayerAction,
         MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbySlotRecord,
-        MultiplayerLobbyStatus, MultiplayerSessionState, MultiplayerSessionStateReadback,
-        MultiplayerTransport, PartyRecord, ServerAuthorityMode,
+        MultiplayerLobbyStatus, MultiplayerOperationRecord, MultiplayerSessionState,
+        MultiplayerSessionStateReadback, MultiplayerTransport, PartyRecord, ServerAuthorityMode,
     },
 };
 
@@ -87,15 +91,18 @@ pub(super) fn manage_multiplayer_session(
         &args.hub_state_path,
         &args.install_manifest_path,
     )?;
-    let result = match args.action {
-        MultiplayerAction::HostLobby => host_lobby(&args, &mut multiplayer_state)?,
-        MultiplayerAction::StartAuthoritativeServer => {
-            start_authoritative_server(&args, &mut multiplayer_state)?
-        }
-        MultiplayerAction::JoinLobby => join_lobby(&args, &mut multiplayer_state)?,
-        MultiplayerAction::CreateParty => create_party(&args, &mut multiplayer_state)?,
-        MultiplayerAction::Matchmake => matchmake(&args, &mut multiplayer_state)?,
-    };
+    let result =
+        mcp_project_multiplayer_operation::run_operation(&args, &mut multiplayer_state, |state| {
+            match args.action {
+                MultiplayerAction::HostLobby => host_lobby(&args, state),
+                MultiplayerAction::StartAuthoritativeServer => {
+                    start_authoritative_server(&args, state)
+                }
+                MultiplayerAction::JoinLobby => join_lobby(&args, state),
+                MultiplayerAction::CreateParty => create_party(&args, state),
+                MultiplayerAction::Matchmake => matchmake(&args, state),
+            }
+        })?;
     refresh_counts(&mut multiplayer_state);
     let multiplayer_readback =
         write_multiplayer_session_state(&args.multiplayer_state_path, &multiplayer_state)?;

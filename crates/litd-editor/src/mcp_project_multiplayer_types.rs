@@ -1,5 +1,6 @@
 use litd_engine::net_authority::NetAuthorityProof;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 pub const MULTIPLAYER_SESSION_TOOL: &str = "litd.editor.project.manage_multiplayer_session";
 pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v4";
@@ -221,6 +222,18 @@ pub struct MatchTicketRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MultiplayerOperationRecord {
+    pub operation_id: String,
+    pub action: MultiplayerAction,
+    pub parameter_fingerprint: String,
+    pub status: String,
+    #[serde(default)]
+    pub result: Option<Value>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MultiplayerSessionState {
     pub schema: String,
     pub issue: u32,
@@ -234,11 +247,15 @@ pub struct MultiplayerSessionState {
     pub ticket_count: usize,
     pub server_count: usize,
     pub running_server_count: usize,
+    #[serde(default)]
+    pub operation_count: usize,
     pub lobbies: Vec<MultiplayerLobbyRecord>,
     pub servers: Vec<AuthoritativeServerRecord>,
     pub parties: Vec<PartyRecord>,
     pub joins: Vec<JoinRecord>,
     pub tickets: Vec<MatchTicketRecord>,
+    #[serde(default)]
+    pub operations: Vec<MultiplayerOperationRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

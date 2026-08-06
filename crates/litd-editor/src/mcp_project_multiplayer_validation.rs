@@ -147,6 +147,7 @@ pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(),
         || state.join_count != state.joins.len()
         || state.ticket_count != state.tickets.len()
         || state.server_count != state.servers.len()
+        || state.operation_count != state.operations.len()
         || state.running_server_count != running_server_count(state)
     {
         return Err(multiplayer_error(
@@ -154,6 +155,7 @@ pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(),
             "schema, identity, source, paths, and counts are invalid",
         ));
     }
+    super::mcp_project_multiplayer_operation_validation::validate_operations(&state.operations)?;
     let mut lobby_ids = BTreeSet::new();
     for lobby in &state.lobbies {
         validate_lobby_record(lobby)?;
