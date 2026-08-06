@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
-use litd_editor::world_creation::{parse_world_record, read_world_record};
+use litd_editor::{
+    history::EditorTerrainStamp,
+    mcp_world_tools::{APPLY_TERRAIN_STAMP_TOOL, call_mcp_world_tool},
+    world_creation::{parse_world_record, read_world_record},
+};
 
 use super::*;
 
@@ -90,6 +94,57 @@ fn invalid_runtime_world_settings_do_not_write_state() {
     assert!(after.world_creation_status.starts_with("error:"));
     assert!(!state_path.exists());
     assert!(!aster_dir.exists());
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn gui_created_world_is_mutated_by_the_same_mcp_project_service() {
+    let (_temp_root, _state_path, aster_dir) = test_paths("gui-mcp-parity");
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    runtime.world_creation = WorldCreationRuntime::new(aster_dir.clone()).unwrap();
+    runtime.create_world_from_draft_command().unwrap();
+    let document_id = runtime.world_creation.draft.calyx_document_id.clone();
+    let stamp = EditorTerrainStamp::new(
+        "gui-mcp-parity-stamp",
+        "raise",
+        litd_engine::math::Transform::from_translation(litd_engine::math::Vec3::new(1.0, 0.0, 1.0)),
+        2,
+        2,
+        1.0,
+    );
+
+    let mcp_result = call_mcp_world_tool(
+        APPLY_TERRAIN_STAMP_TOOL,
+        serde_json::json!({
+            "aster_dir": aster_dir,
+            "request_id": "issue1905-gui-mcp-parity",
+            "requested_by": "litd-editor-issue1905-test",
+            "idempotency_key": "issue1905-gui-mcp-parity-key",
+            "document_id": document_id
+                .clone(),
+            "stamp": stamp
+        }),
+    )
+    .unwrap();
+    let readback = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .unwrap();
+    let parsed = parse_world_record(&readback.bytes).unwrap();
+
+    assert_eq!(mcp_result.result["idempotent_replay"], false);
+    assert_eq!(parsed.spec.calyx_document_id, document_id);
+    assert!(
+        parsed
+            .document
+            .terrain_stamps
+            .contains_key("gui-mcp-parity-stamp")
+    );
+    assert_eq!(mcp_result.document_readback, None);
+    assert_eq!(mcp_result.ledger_readback, None);
+    assert_eq!(
+        mcp_result.source_of_truth,
+        "Calyx Aster world record readback"
+    );
 }
 
 // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
