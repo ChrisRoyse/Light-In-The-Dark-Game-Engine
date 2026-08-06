@@ -94,6 +94,21 @@ pub(super) fn publish_litdgame(
     // nothing to reconcile it. (Best practice: commit the derived/visible index last
     // when a true distributed transaction is unavailable.)
     let mut state = load_or_create_mcp_project_state(&args.state_path, &args.state_id)?;
+    let idempotent_replay = if let Some(existing) = state
+        .published_games
+        .iter()
+        .find(|existing| existing.publish_id == publish_record.publish_id)
+    {
+        if existing != &publish_record {
+            return Err(invalid_mcp_project(
+                "publish.retry",
+                "publish_id already exists with mismatched immutable parameters",
+            ));
+        }
+        true
+    } else {
+        false
+    };
     upsert_by(
         &mut state.packages,
         |existing| existing.package_id == package_record.package_id,
@@ -136,6 +151,7 @@ pub(super) fn publish_litdgame(
         json!({
             "package": package_record,
             "published_game": publish_record,
+            "idempotent_replay": idempotent_replay,
             "publish_catalog_readback": catalog_readback
         }),
         state_readback,

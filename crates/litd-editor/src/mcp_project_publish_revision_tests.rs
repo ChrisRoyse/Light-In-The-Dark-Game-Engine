@@ -128,3 +128,60 @@ fn issue1903_publish_revision_a_and_b_preserves_project_identity_and_artifacts()
             .any(|entry| entry.package_sha256 == package_b_sha256)
     );
 }
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn issue1903_publish_retry_replays_and_mismatch_preserves_state() {
+    let root = test_root("retry");
+    clean_dir(&root);
+    let state_path = root.join("project-state.json");
+    let project_path = root.join("ashen-reach.litdworld.json");
+    let package_path = root.join("ashen-reach.litdgame.json");
+    let catalog_path = root.join("publish-catalog.json");
+    let thumbnail_path = root.join("thumbnail.png");
+    fs::write(&thumbnail_path, PNG_1X1_RGBA).unwrap();
+    call_mcp_project_tool(
+        NEW_OPEN_SAVE_TOOL,
+        save_args_with_identity(
+            &state_path,
+            &root,
+            &project_path,
+            fixture_document(),
+            "issue1903-retry-save",
+            "issue1903-retry-ledger",
+        ),
+    )
+    .unwrap();
+
+    let args = publish_args(PublishArgsArgs {
+        state_path: &state_path,
+        root: &root,
+        project_path: &project_path,
+        package_path: &package_path,
+        catalog_path: &catalog_path,
+        thumbnail_path: &thumbnail_path,
+        version: "1.2.3",
+        max_package_bytes: 262_144,
+    });
+    call_mcp_project_tool(PUBLISH_LITDGAME_TOOL, args.clone()).unwrap();
+    let replay = call_mcp_project_tool(PUBLISH_LITDGAME_TOOL, args.clone()).unwrap();
+    assert_eq!(replay.result["idempotent_replay"], true);
+    let state_before_mismatch = read_mcp_project_state(&state_path).unwrap();
+    let catalog_before_mismatch = read_publish_catalog(&catalog_path).unwrap();
+
+    let mut mismatch_args = args;
+    mismatch_args["title"] = json!("Mismatched retry metadata");
+    let mismatch_error = call_mcp_project_tool(PUBLISH_LITDGAME_TOOL, mismatch_args)
+        .unwrap_err()
+        .to_string();
+    let state_after_mismatch = read_mcp_project_state(&state_path).unwrap();
+    let catalog_after_mismatch = read_publish_catalog(&catalog_path).unwrap();
+    assert!(mismatch_error.contains("publish.retry"));
+    assert_eq!(state_after_mismatch.sha256, state_before_mismatch.sha256);
+    assert_eq!(
+        catalog_after_mismatch.sha256,
+        catalog_before_mismatch.sha256
+    );
+    assert_eq!(state_after_mismatch.published_count, 1);
+    assert_eq!(catalog_after_mismatch.catalog.entry_count, 1);
+}
