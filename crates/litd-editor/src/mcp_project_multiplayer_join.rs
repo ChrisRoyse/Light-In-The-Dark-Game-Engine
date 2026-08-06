@@ -57,7 +57,11 @@ pub(super) fn join_lobby(
     }
 
     let lobby = &state.lobbies[lobby_index];
-    super::mcp_project_multiplayer_server::probe_host_listener(&lobby.endpoint)?;
+    super::mcp_project_multiplayer_server::probe_host_listener_for_package(
+        &lobby.endpoint,
+        &lobby.project_id,
+        &lobby.package_id,
+    )?;
     let runtime_report = verify_runtime_package_admission(
         &confined_joining_package_path,
         &lobby.package_id,
