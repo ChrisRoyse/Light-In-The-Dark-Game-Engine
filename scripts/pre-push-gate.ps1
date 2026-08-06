@@ -422,7 +422,7 @@ function Get-IntegrationTestTargets {
             @()
         }
         @($_.kind | Where-Object { $_ -eq "test" }).Count -gt 0 -and
-            $requiredFeatures.Count -eq 0
+            @($requiredFeatures).Count -eq 0
     } | ForEach-Object { [string]$_.name } | Sort-Object -Unique)
 }
 
