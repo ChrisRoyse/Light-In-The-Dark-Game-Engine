@@ -1,4 +1,7 @@
-use litd_editor::world_creation::{parse_world_record, read_world_record};
+use litd_editor::world_creation::{
+    EditorWorldRecord, parse_world_record, project_id_for_document_id, read_world_record,
+    write_world_record,
+};
 use litd_engine::EngineError;
 
 use super::main_editor_world_creation::WorldCreationDraft;
@@ -19,7 +22,7 @@ impl EditorShellRuntime {
                 field: "editor.world_creation.verify.persisted_record".to_string(),
                 reason: format!("Aster has no world record for {document_id}"),
             })?;
-        let parsed = parse_world_record(&readback.bytes)?;
+        let parsed = self.ensure_persisted_project_id(parse_world_record(&readback.bytes)?)?;
         if parsed.document_fingerprint != expected_fingerprint
             || readback.document_fingerprint != expected_fingerprint
         {
@@ -64,7 +67,7 @@ impl EditorShellRuntime {
                     field: "editor.world_creation.load.persisted_record".to_string(),
                     reason: format!("Aster has no world record for {document_id}"),
                 })?;
-            let parsed = parse_world_record(&readback.bytes)?;
+            let parsed = self.ensure_persisted_project_id(parse_world_record(&readback.bytes)?)?;
             if parsed.document_fingerprint != readback.document_fingerprint {
                 return Err(EngineError::UiRenderInvalidConfig {
                     field: "editor.world_creation.load.fingerprint".to_string(),
@@ -90,5 +93,17 @@ impl EditorShellRuntime {
             self.world_creation.record_error(error);
         }
         result
+    }
+
+    fn ensure_persisted_project_id(
+        &self,
+        mut record: EditorWorldRecord,
+    ) -> Result<EditorWorldRecord, EngineError> {
+        if record.project_id.trim().is_empty() {
+            record.project_id = project_id_for_document_id(&record.spec.calyx_document_id)?;
+            let readback = write_world_record(&self.world_creation.aster_dir, &record)?;
+            return parse_world_record(&readback.bytes);
+        }
+        Ok(record)
     }
 }
