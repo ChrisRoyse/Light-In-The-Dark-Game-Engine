@@ -23,6 +23,42 @@ fn project_id_is_stable_when_world_revision_changes() {
 
 #[cfg(feature = "full-tests")]
 #[test]
+fn project_id_persists_across_revisions_in_aster() {
+    let (_temp_root, _legacy_state_path, aster_dir) = test_paths("project-identity-revisions");
+    let mut revision_a = known_spec("calyx://world/project-identity-persisted", 6, 4);
+    revision_a.revision_id = "project-identity-revision-a".to_string();
+    let mut revision_b = revision_a.clone();
+    revision_b.revision_id = "project-identity-revision-b".to_string();
+    revision_b.properties.description = "Persisted revision B".to_string();
+
+    let record_a = create_editor_world_record(revision_a.clone()).unwrap();
+    write_world_record(&aster_dir, &record_a).unwrap();
+    let read_a = parse_world_record(
+        &read_world_record(&aster_dir, &revision_a.calyx_document_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+    )
+    .unwrap();
+
+    let record_b = create_editor_world_record(revision_b.clone()).unwrap();
+    write_world_record(&aster_dir, &record_b).unwrap();
+    let read_b = parse_world_record(
+        &read_world_record(&aster_dir, &revision_b.calyx_document_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+    )
+    .unwrap();
+
+    assert_eq!(read_a.project_id, read_b.project_id);
+    assert_eq!(read_a.spec.revision_id, revision_a.revision_id);
+    assert_eq!(read_b.spec.revision_id, revision_b.revision_id);
+    assert_ne!(read_a.document_fingerprint, read_b.document_fingerprint);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
 fn scenario_options_persist_independently_per_world() {
     let (_temp_root, _legacy_state_path, aster_dir) = test_paths("scenario-per-world");
     let mut first_spec = known_spec("calyx://world/scenario-first", 6, 4);
