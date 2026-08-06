@@ -13,10 +13,12 @@ fn issue1904_host_resolution_failure_retains_package_and_failed_operation() {
         "lan",
     );
     host_args["request_id"] = json!("issue1904-host-failure-lobby");
+    host_args["lobby_id"] = json!("lobby.issue1904.failure");
+    host_args["endpoint"]["path"] = json!("/lobby/lobby.issue1904.failure");
     call_mcp_project_tool(MULTIPLAYER_SESSION_TOOL, host_args).unwrap();
 
     let before = read_multiplayer_session_state(&paths.multiplayer_state_path).unwrap();
-    let lobby = before.state.lobbies.first().unwrap();
+    let lobby = before.state.lobbies.last().unwrap();
     let package_bytes = fs::read(&lobby.installed_package_path).unwrap();
     let package_sha256 = sha256_hex(&package_bytes);
     let start_error = call_mcp_project_tool(
@@ -24,7 +26,7 @@ fn issue1904_host_resolution_failure_retains_package_and_failed_operation() {
         start_server_args_with_endpoint(
             &paths,
             "server.issue1904.failure",
-            "lobby.authoritative.500",
+            "lobby.issue1904.failure",
             "host-does-not-exist.invalid",
             "lan",
         ),
@@ -39,8 +41,8 @@ fn issue1904_host_resolution_failure_retains_package_and_failed_operation() {
         .find(|operation| operation.operation_id == "issue1038-start-server.issue1904.failure")
         .unwrap();
 
-    assert_eq!(before.state.lobby_count, 1);
-    assert_eq!(after.state.lobby_count, 1);
+    assert_eq!(before.state.lobby_count, 2);
+    assert_eq!(after.state.lobby_count, 2);
     assert_eq!(after.state.server_count, 0);
     assert_eq!(operation.status, "failed");
     assert!(operation.error.as_deref().unwrap().contains("listener"));

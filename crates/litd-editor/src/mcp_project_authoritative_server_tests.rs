@@ -354,15 +354,6 @@ fn start_server_args_body(
     })
 }
 
-fn endpoint(host: &str, lobby_id: &str) -> Value {
-    json!({
-        "transport": "loopback",
-        "host": host,
-        "port": 19750,
-        "path": format!("/lobby/{lobby_id}")
-    })
-}
-
 fn server_summary(paths: &FixturePaths) -> Value {
     let multiplayer = read_multiplayer_session_state(&paths.multiplayer_state_path).ok();
     let server = multiplayer
