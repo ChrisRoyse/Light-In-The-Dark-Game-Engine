@@ -244,6 +244,7 @@ fn issue1904_host_failure_persists_failed_operation_and_preserves_package() {
     let blocker_thread = thread::spawn(move || {
         if let Ok((mut stream, _)) = blocker.accept() {
             let _ = stream.write_all(b"NOT-LITD\n");
+            thread::sleep(Duration::from_secs(2));
         }
     });
 
