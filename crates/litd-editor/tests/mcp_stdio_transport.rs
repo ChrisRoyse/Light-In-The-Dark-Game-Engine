@@ -7,6 +7,7 @@ use std::{
 
 use litd_editor::{
     fsv_support::artifact_dir,
+    history::EditorTerrainStamp,
     world_creation::{EditorWorldCreationSpec, parse_world_record, read_world_record},
 };
 use serde_json::{Value, json};
@@ -118,6 +119,14 @@ fn issue1905_stdio_transport_executes_world_service_and_preserves_edges() {
     );
 
     let before_invalid = persisted.bytes;
+    let invalid_stamp = EditorTerrainStamp::new(
+        "issue1905-invalid-document-stamp",
+        "raise",
+        litd_engine::math::Transform::IDENTITY,
+        1,
+        1,
+        1.0,
+    );
     let invalid = request(
         &mut stdin,
         &mut stdout,
@@ -133,7 +142,7 @@ fn issue1905_stdio_transport_executes_world_service_and_preserves_edges() {
                     "requested_by": "issue1905-stdio-test",
                     "idempotency_key": "issue1905-invalid-document-key",
                     "document_id": "calyx://world/does-not-exist",
-                    "stamp": {}
+                    "stamp": invalid_stamp
                 }
             }
         }),
