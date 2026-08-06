@@ -28,9 +28,13 @@ pub(super) fn run_operation(
         }
         match previous.status.as_str() {
             "succeeded" => {
-                return previous.result.clone().ok_or_else(|| {
+                let mut result = previous.result.clone().ok_or_else(|| {
                     multiplayer_error("operation.result", "succeeded operation has no result")
-                });
+                })?;
+                if let Value::Object(object) = &mut result {
+                    object.insert("idempotent_replay".to_string(), Value::Bool(true));
+                }
+                return Ok(result);
             }
             "failed" => {
                 return Err(multiplayer_error(
