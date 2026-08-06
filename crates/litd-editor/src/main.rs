@@ -190,7 +190,7 @@ impl AppModule for EditorRuntimeModule {
 }
 
 #[cfg(not(test))]
-impl ApplicationHandler for EditorApp {
+impl ApplicationHandler<egui_winit::accesskit_winit::Event> for EditorApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.handle_resumed(event_loop);
     }
