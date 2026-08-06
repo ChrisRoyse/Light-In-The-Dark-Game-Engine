@@ -25,7 +25,10 @@ pub(super) fn create_world(
     Ok(output(
         route,
         "Calyx Aster world record readback",
-        json!({ "idempotent_replay": false, "world": record, "aster": readback }),
+        json!({ "idempotent_replay": false, "world": record, "aster": {
+            "seq": readback.seq, "graph_rows": readback.graph_rows,
+            "sha256": readback.sha256, "bytes": readback.bytes.len()
+        } }),
         None,
         None,
     ))
@@ -65,7 +68,10 @@ pub(super) fn apply_terrain_stamp(
     Ok(output(
         route,
         "Calyx Aster world record readback",
-        json!({ "idempotent_replay": false, "world": record, "aster": readback }),
+        json!({ "idempotent_replay": false, "world": record, "aster": {
+            "seq": readback.seq, "graph_rows": readback.graph_rows,
+            "sha256": readback.sha256, "bytes": readback.bytes.len()
+        } }),
         None,
         None,
     ))

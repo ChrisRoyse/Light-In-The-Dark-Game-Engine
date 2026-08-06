@@ -272,10 +272,10 @@ pub fn persist_editor_world(
     let readback = write_world_record(aster_dir, &record)?;
     let parsed = parse_world_record(&readback.bytes)?;
     if parsed.document_fingerprint != record.document_fingerprint {
-        return Err(invalid_world_creation(
+        return invalid_world_creation(
             "service.readback",
             "world creation Aster readback fingerprint drifted",
-        ));
+        );
     }
     Ok((parsed, readback))
 }
@@ -305,10 +305,10 @@ pub fn persist_terrain_stamp(
     let readback = write_world_record(aster_dir, &record)?;
     let parsed = parse_world_record(&readback.bytes)?;
     if parsed.document_fingerprint != record.document_fingerprint {
-        return Err(invalid_world_creation(
+        return invalid_world_creation(
             "service.readback",
             "terrain stamp Aster readback fingerprint drifted",
-        ));
+        );
     }
     Ok((parsed, readback))
 }

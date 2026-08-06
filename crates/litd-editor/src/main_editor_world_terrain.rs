@@ -34,7 +34,7 @@ impl Default for WorldTerrainStampDraft {
 impl EditorShellRuntime {
     pub(crate) fn apply_world_terrain_stamp_command(&mut self) -> Result<(), EngineError> {
         self.verify_created_world_command()?;
-        let mut updated = self
+        let updated = self
             .world_creation
             .active_record
             .as_ref()
@@ -68,7 +68,7 @@ impl EditorShellRuntime {
         self.world_creation.status = format!(
             "terrain:{}:{}",
             draft.id.trim(),
-            updated.document_fingerprint,
+            parsed.document_fingerprint,
         );
         self.world_creation.last_error.clear();
         Ok(())
