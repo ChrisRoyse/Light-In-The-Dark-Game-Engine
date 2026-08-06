@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, io::Read, net::TcpStream, time::Duration};
 
 use litd_hash::sha256_hex;
 
@@ -51,6 +51,15 @@ fn issue1038_authoritative_server_hosting_fsv() {
     assert_eq!(server.installed_package_bytes, installed_bytes.len());
     assert!(server.runtime_lock_verified);
     assert!(server.playable_on_litd_runtime);
+    assert_eq!(server.protocol, "LITD-MULTIPLAYER/1");
+    assert!(server.listener_ready);
+    assert!(server.accepting_connections);
+    let mut connection =
+        TcpStream::connect_timeout(&"127.0.0.1:19750".parse().unwrap(), Duration::from_secs(2))
+            .unwrap();
+    let mut handshake = vec![0; b"LITD-MULTIPLAYER/1 READY\n".len()];
+    connection.read_exact(&mut handshake).unwrap();
+    assert_eq!(handshake, b"LITD-MULTIPLAYER/1 READY\n");
     assert!(server.calyx_agent_fleet_enabled);
     assert_eq!(server.calyx_agent_budget_tier_count, 3);
     assert!(server.calyx_agent_budget_all_tiers_within_budget);
