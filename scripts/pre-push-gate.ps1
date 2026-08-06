@@ -416,8 +416,13 @@ function Get-IntegrationTestTargets {
     # targets and full-tests unit graphs remain explicit gates, never accidental
     # additions to the edit loop.
     return @($packageRecord[0].targets | Where-Object {
+        $requiredFeatures = if ($_.PSObject.Properties.Name -contains "required-features") {
+            @($_.'required-features' | Where-Object { $_ })
+        } else {
+            @()
+        }
         @($_.kind | Where-Object { $_ -eq "test" }).Count -gt 0 -and
-        @($_.'required-features' | Where-Object { $_ }).Count -eq 0
+            $requiredFeatures.Count -eq 0
     } | ForEach-Object { [string]$_.name } | Sort-Object -Unique)
 }
 
