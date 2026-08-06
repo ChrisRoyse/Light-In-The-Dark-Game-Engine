@@ -1,4 +1,4 @@
-use litd_hash::sha256_hex;
+use litd_hash::{sha256_hex, stable_fingerprint};
 use std::{fs, path::Path, path::PathBuf};
 
 use serde_json::{Value, json};
@@ -13,6 +13,9 @@ use crate::{
     },
 };
 use litd_engine::math::{Transform, Vec3};
+
+#[path = "mcp_project_publish_revision_tests.rs"]
+mod revision_tests;
 
 const PNG_1X1_RGBA: &[u8] = &[
     137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0,
@@ -235,13 +238,31 @@ fn save_args(
     project_path: &Path,
     document: EditorDocument,
 ) -> Value {
+    save_args_with_identity(
+        state_path,
+        root,
+        project_path,
+        document,
+        "issue1156-save",
+        "issue1156-project-ledger",
+    )
+}
+
+fn save_args_with_identity(
+    state_path: &Path,
+    root: &Path,
+    project_path: &Path,
+    document: EditorDocument,
+    request_id: &str,
+    ledger_id: &str,
+) -> Value {
     json!({
-        "request_id": "issue1156-save",
+        "request_id": request_id,
         "requested_by": "litd-editor-issue1156-test",
         "state_path": state_path,
         "state_id": "issue1156-project-state",
         "ledger_path": root.join("project-ledger.json"),
-        "ledger_id": "issue1156-project-ledger",
+        "ledger_id": ledger_id,
         "action": ProjectLifecycleAction::SaveSnapshot,
         "project_id": "project.ashen_reach_issue1156",
         "title": "Ashen Reach Issue 1156",
