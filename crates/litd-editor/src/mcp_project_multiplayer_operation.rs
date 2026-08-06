@@ -54,8 +54,8 @@ pub(super) fn run_operation(
             }
         }
     } else {
-        Ok(false)
-    }?;
+        false
+    };
     if !pending_replay {
         state.operations.push(MultiplayerOperationRecord {
             operation_id: args.request_id.clone(),
