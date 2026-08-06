@@ -24,7 +24,7 @@ impl EditorShellRuntime {
             .ok_or_else(|| delivery_error("invite.active_world", "no active world record"))?
             .clone();
         let paths = WorldPublishPaths::from_env()?;
-        let project_id = project_id_for(&record.document_fingerprint);
+        let project_id = record.project_id.clone();
         let catalog = read_publish_catalog(&paths.catalog_path)?;
         let published = catalog
             .catalog
