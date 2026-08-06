@@ -49,11 +49,11 @@ impl EditorShellRuntime {
         let draft = &self.world_scenario;
         let world_info = ScenarioDialogDraft {
             metadata: MapDescription {
-                name: record.spec.properties.display_name.clone(),
+                name: current.spec.properties.display_name.clone(),
                 suggested_players_min: draft.suggested_players_min,
                 suggested_players_max: draft.suggested_players_max,
                 author: "Light in the Dark editor".to_string(),
-                description: record.spec.properties.description.clone(),
+                description: current.spec.properties.description.clone(),
                 recommended_players: format!(
                     "{}-{} players",
                     draft.suggested_players_min, draft.suggested_players_max
