@@ -70,7 +70,7 @@ use tracing::{debug, error, info, warn};
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     window::WindowId,
 };
 
@@ -91,11 +91,15 @@ struct EditorApp {
     // previously blocked the UI thread with thread::sleep each wait, queuing input behind it
     // (~16 ms added latency, stutter under load). Mirrors litd-game runtime_host (#1460).
     next_frame_at: Instant,
+    accesskit_event_loop_proxy: EventLoopProxy<egui_winit::accesskit_winit::Event>,
 }
 
 #[cfg(not(test))]
 impl EditorApp {
-    fn new(build_identity: BuildIdentity) -> Result<Self, EngineError> {
+    fn new(
+        build_identity: BuildIdentity,
+        accesskit_event_loop_proxy: EventLoopProxy<egui_winit::accesskit_winit::Event>,
+    ) -> Result<Self, EngineError> {
         let mut runtime = AppRuntime::default();
         runtime.modules_mut().register(EditorRuntimeModule)?;
         Ok(Self {
@@ -108,6 +112,7 @@ impl EditorApp {
             last_snapshot: None,
             failed: false,
             next_frame_at: Instant::now(),
+            accesskit_event_loop_proxy,
         })
     }
 
@@ -396,7 +401,7 @@ fn main() -> ExitCode {
         };
     event_loop.set_control_flow(ControlFlow::Poll);
 
-    let mut app = match EditorApp::new(build_identity) {
+    let mut app = match EditorApp::new(build_identity, event_loop.create_proxy()) {
         Ok(app) => app,
         Err(err) => {
             log_engine_error("editor_app_init", &err);

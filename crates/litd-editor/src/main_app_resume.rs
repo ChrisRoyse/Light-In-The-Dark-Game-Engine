@@ -48,7 +48,7 @@ impl EditorApp {
 
         match pollster::block_on(EguiEditorRenderer::new(window)) {
             Ok(mut renderer) => {
-                renderer.init_accesskit(event_loop, event_loop.create_proxy());
+                renderer.init_accesskit(event_loop, self.accesskit_event_loop_proxy.clone());
                 let info = renderer.info();
                 let shell_evidence = match renderer.shell_evidence() {
                     Ok(evidence) => evidence,
