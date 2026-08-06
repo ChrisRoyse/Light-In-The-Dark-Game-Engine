@@ -46,6 +46,39 @@ fn issue805_guest_join_persists_exact_package_runtime_proof() {
     assert!(join.runtime_lock_verified);
 }
 
+fn start_server_args(
+    paths: &super::multiplayer_tests::FixturePaths,
+    content_address: &str,
+) -> serde_json::Value {
+    json!({
+        "request_id": "issue805-start-server",
+        "requested_by": "litd-editor-issue805-test",
+        "state_path": paths.state_path,
+        "state_id": "issue1159-project-state",
+        "ledger_path": paths.root.join("multiplayer-ledger.json"),
+        "ledger_id": "issue1159-multiplayer-ledger",
+        "hub_state_path": paths.hub_state_path,
+        "install_manifest_path": paths.install_manifest_path,
+        "multiplayer_state_path": paths.multiplayer_state_path,
+        "multiplayer_state_id": "issue1159-multiplayer-state",
+        "action": "start_authoritative_server",
+        "server_id": "server.issue805",
+        "lobby_id": "lobby.issue805",
+        "content_address": content_address,
+        "host_player_id": "player.host",
+        "max_players": 4,
+        "endpoint": {
+            "transport": "loopback",
+            "host": "localhost",
+            "port": 19690,
+            "path": "/lobby/lobby.issue805"
+        },
+        "deterministic_tick_rate_hz": 64,
+        "simulation_probe_ticks": 2,
+        "calyx_agent_count": 1
+    })
+}
+
 #[cfg(feature = "full-tests")]
 #[test]
 fn issue805_guest_join_rejects_corrupt_or_missing_package_without_state_change() {
@@ -95,37 +128,4 @@ fn issue805_guest_join_rejects_corrupt_or_missing_package_without_state_change()
             .to_string()
             .contains("joining package path is required")
     );
-}
-
-fn start_server_args(
-    paths: &super::multiplayer_tests::FixturePaths,
-    content_address: &str,
-) -> serde_json::Value {
-    json!({
-        "request_id": "issue805-start-server",
-        "requested_by": "litd-editor-issue805-test",
-        "state_path": paths.state_path,
-        "state_id": "issue1159-project-state",
-        "ledger_path": paths.root.join("multiplayer-ledger.json"),
-        "ledger_id": "issue1159-multiplayer-ledger",
-        "hub_state_path": paths.hub_state_path,
-        "install_manifest_path": paths.install_manifest_path,
-        "multiplayer_state_path": paths.multiplayer_state_path,
-        "multiplayer_state_id": "issue1159-multiplayer-state",
-        "action": "start_authoritative_server",
-        "server_id": "server.issue805",
-        "lobby_id": "lobby.issue805",
-        "content_address": content_address,
-        "host_player_id": "player.host",
-        "max_players": 4,
-        "endpoint": {
-            "transport": "loopback",
-            "host": "localhost",
-            "port": 19690,
-            "path": "/lobby/lobby.issue805"
-        },
-        "deterministic_tick_rate_hz": 64,
-        "simulation_probe_ticks": 2,
-        "calyx_agent_count": 1
-    })
 }

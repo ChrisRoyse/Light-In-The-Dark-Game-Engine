@@ -471,7 +471,7 @@ fn clean_dir(path: &Path) {
 
 pub(super) struct FixturePaths {
     pub(super) root: PathBuf,
-    state_path: PathBuf,
+    pub(super) state_path: PathBuf,
     project_path: PathBuf,
     package_path: PathBuf,
     pub(super) catalog_path: PathBuf,
@@ -480,6 +480,6 @@ pub(super) struct FixturePaths {
     blob_root_path: PathBuf,
     pub(super) install_manifest_path: PathBuf,
     install_root_path: PathBuf,
-    hub_state_path: PathBuf,
+    pub(super) hub_state_path: PathBuf,
     pub(super) multiplayer_state_path: PathBuf,
 }
