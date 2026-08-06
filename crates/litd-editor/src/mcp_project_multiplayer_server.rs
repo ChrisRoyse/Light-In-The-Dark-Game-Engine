@@ -297,7 +297,7 @@ fn ensure_host_listener(
     Ok(())
 }
 
-fn probe_host_listener(
+pub(super) fn probe_host_listener(
     endpoint: &super::mcp_project_multiplayer_types::MultiplayerEndpoint,
 ) -> Result<(), EngineError> {
     let address = (endpoint.host.as_str(), endpoint.port)
