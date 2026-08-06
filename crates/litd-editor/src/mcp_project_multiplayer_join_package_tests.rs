@@ -6,8 +6,7 @@ use super::multiplayer_tests::{
     host_args, join_args, multiplayer_summary, prepare_hub_fixture, published_content_address,
 };
 use crate::mcp_project_tools::{
-    MULTIPLAYER_SESSION_TOOL, call_mcp_project_tool, read_litdgame_install_manifest,
-    read_multiplayer_session_state,
+    MULTIPLAYER_SESSION_TOOL, call_mcp_project_tool, read_multiplayer_session_state,
 };
 
 #[cfg(feature = "full-tests")]
@@ -26,10 +25,8 @@ fn issue805_guest_join_persists_exact_package_runtime_proof() {
     )
     .unwrap();
 
-    let install = read_litdgame_install_manifest(&paths.install_manifest_path).unwrap();
-    let installed_path = &install.manifest.records[0].installed_package_path;
     let guest_path = paths.root.join("guest-package.litdgame.json");
-    fs::copy(installed_path, &guest_path).unwrap();
+    fs::copy(&paths.package_path, &guest_path).unwrap();
     let mut args = join_args(&paths, "lobby.issue805", "player.guest");
     args["joining_package_path"] = json!(guest_path);
     call_mcp_project_tool(MULTIPLAYER_SESSION_TOOL, args).unwrap();
@@ -95,10 +92,8 @@ fn issue805_guest_join_rejects_corrupt_or_missing_package_without_state_change()
     )
     .unwrap();
 
-    let install = read_litdgame_install_manifest(&paths.install_manifest_path).unwrap();
-    let installed_path = &install.manifest.records[0].installed_package_path;
     let corrupt_path = paths.root.join("guest-corrupt.litdgame.json");
-    let mut corrupt_bytes = fs::read(installed_path).unwrap();
+    let mut corrupt_bytes = fs::read(&paths.package_path).unwrap();
     corrupt_bytes[0] ^= 1;
     fs::write(&corrupt_path, corrupt_bytes).unwrap();
 

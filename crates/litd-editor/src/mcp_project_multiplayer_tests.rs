@@ -485,7 +485,7 @@ pub(super) struct FixturePaths {
     pub(super) root: PathBuf,
     pub(super) state_path: PathBuf,
     project_path: PathBuf,
-    package_path: PathBuf,
+    pub(super) package_path: PathBuf,
     pub(super) catalog_path: PathBuf,
     thumbnail_path: PathBuf,
     delivery_manifest_path: PathBuf,
