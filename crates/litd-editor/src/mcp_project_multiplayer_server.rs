@@ -190,31 +190,7 @@ pub fn start_authoritative_server(
     let play_build_fingerprint = stable_fingerprint(&session.build)?;
     let max_elapsed_micros = (budget_readback.max_elapsed_ms * 1000.0).ceil().max(1.0) as u64;
     let bound_endpoint = format!("{}:{}", endpoint.host, endpoint.port);
-    let listener = TcpListener::bind((endpoint.host.as_str(), endpoint.port)).map_err(|error| {
-        multiplayer_error(
-            "server.listener.bind",
-            format!("bind {bound_endpoint}: {error}"),
-        )
-    })?;
-    let listener_thread_id = server_id.to_string();
-    std::thread::Builder::new()
-        .name(format!("litd-host-{listener_thread_id}"))
-        .spawn(move || {
-            for stream in listener.incoming() {
-                match stream {
-                    Ok(mut stream) => {
-                        if let Err(error) = stream.write_all(HOST_PROTOCOL) {
-                            tracing::error!(server_id = %listener_thread_id, %error, "host handshake write failed");
-                        }
-                    }
-                    Err(error) => {
-                        tracing::error!(server_id = %listener_thread_id, %error, "host listener accept failed");
-                        break;
-                    }
-                }
-            }
-        })
-        .map_err(|error| multiplayer_error("server.listener.start", error.to_string()))?;
+    ensure_host_listener(server_id, &endpoint)?;
     probe_host_listener(&endpoint)?;
 
     let server = AuthoritativeServerRecord {
@@ -269,6 +245,56 @@ pub fn start_authoritative_server(
     );
     state.servers.push(server.clone());
     Ok(json!({ "authoritative_server": server }))
+}
+
+pub(super) fn rehydrate_authoritative_servers(
+    state: &mut MultiplayerSessionState,
+) -> Result<(), EngineError> {
+    for server in state
+        .servers
+        .iter()
+        .filter(|server| server.status == AuthoritativeServerStatus::Running)
+    {
+        ensure_host_listener(&server.server_id, &server.endpoint)?;
+        probe_host_listener(&server.endpoint)?;
+    }
+    Ok(())
+}
+
+fn ensure_host_listener(
+    server_id: &str,
+    endpoint: &super::mcp_project_multiplayer_types::MultiplayerEndpoint,
+) -> Result<(), EngineError> {
+    if probe_host_listener(endpoint).is_ok() {
+        return Ok(());
+    }
+    let bound_endpoint = format!("{}:{}", endpoint.host, endpoint.port);
+    let listener = TcpListener::bind((endpoint.host.as_str(), endpoint.port)).map_err(|error| {
+        multiplayer_error(
+            "server.listener.bind",
+            format!("bind {bound_endpoint}: {error}"),
+        )
+    })?;
+    let listener_thread_id = server_id.to_string();
+    std::thread::Builder::new()
+        .name(format!("litd-host-{listener_thread_id}"))
+        .spawn(move || {
+            for stream in listener.incoming() {
+                match stream {
+                    Ok(mut stream) => {
+                        if let Err(error) = stream.write_all(HOST_PROTOCOL) {
+                            tracing::error!(server_id = %listener_thread_id, %error, "host handshake write failed");
+                        }
+                    }
+                    Err(error) => {
+                        tracing::error!(server_id = %listener_thread_id, %error, "host listener accept failed");
+                        break;
+                    }
+                }
+            }
+        })
+        .map_err(|error| multiplayer_error("server.listener.start", error.to_string()))?;
+    Ok(())
 }
 
 fn probe_host_listener(

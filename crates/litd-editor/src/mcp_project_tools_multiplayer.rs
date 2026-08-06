@@ -91,6 +91,7 @@ pub(super) fn manage_multiplayer_session(
         &args.hub_state_path,
         &args.install_manifest_path,
     )?;
+    mcp_project_multiplayer_server::rehydrate_authoritative_servers(&mut multiplayer_state)?;
     let result =
         mcp_project_multiplayer_operation::run_operation(&args, &mut multiplayer_state, |state| {
             match args.action {
