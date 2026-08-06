@@ -6,6 +6,23 @@ use super::*;
 
 #[cfg(feature = "full-tests")]
 #[test]
+fn project_id_is_stable_when_world_revision_changes() {
+    let mut first_spec = known_spec("calyx://world/project-identity", 6, 4);
+    first_spec.revision_id = "project-identity-rev-a".to_string();
+    let mut second_spec = first_spec.clone();
+    second_spec.revision_id = "project-identity-rev-b".to_string();
+    second_spec.properties.description = "A changed authored revision".to_string();
+
+    let first = create_editor_world_record(first_spec).unwrap();
+    let second = create_editor_world_record(second_spec).unwrap();
+
+    assert_eq!(first.project_id, second.project_id);
+    assert!(first.project_id.starts_with(WORLD_PROJECT_ID_PREFIX));
+    assert_ne!(first.document_fingerprint, second.document_fingerprint);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
 fn scenario_options_persist_independently_per_world() {
     let (_temp_root, _legacy_state_path, aster_dir) = test_paths("scenario-per-world");
     let mut first_spec = known_spec("calyx://world/scenario-first", 6, 4);

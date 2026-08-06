@@ -6,7 +6,7 @@ use litd_engine::{
     EngineError,
     math::{Transform, Vec3},
 };
-use litd_hash::{FNV1A64_OFFSET, FNV1A64_PRIME};
+use litd_hash::{FNV1A64_OFFSET, FNV1A64_PRIME, sha256_hex};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -29,6 +29,7 @@ pub const WORLD_CREATION_SCHEMA_VERSION: u32 = 1;
 pub const WORLD_CREATION_SOURCE_ISSUE: u32 = 1210;
 pub const WORLD_RECORD_KIND: &str = "litd.editor.world_record";
 pub const WORLD_CREATE_OPERATION_ID: &str = "editor.world.create";
+pub const WORLD_PROJECT_ID_PREFIX: &str = "project.world.v1.";
 pub const WORLD_READBACK_TOOL_NAME: &str = "litd.editor.world.readback";
 pub const MIN_WORLD_DIMENSION_TILES: u32 = 4;
 pub const MAX_WORLD_DIMENSION_TILES: u32 = 128;
@@ -81,6 +82,8 @@ pub struct EditorWorldRecord {
     pub record_kind: String,
     pub capability_operation_id: String,
     pub readback_tool_name: String,
+    #[serde(default)]
+    pub project_id: String,
     pub spec: EditorWorldCreationSpec,
     pub document: EditorDocument,
     pub document_fingerprint: String,
@@ -247,6 +250,7 @@ pub fn create_editor_world_record(
         record_kind: WORLD_RECORD_KIND.to_string(),
         capability_operation_id: WORLD_CREATE_OPERATION_ID.to_string(),
         readback_tool_name: WORLD_READBACK_TOOL_NAME.to_string(),
+        project_id: project_id_for_document_id(&spec.calyx_document_id)?,
         spec,
         document,
         document_fingerprint,
@@ -255,6 +259,14 @@ pub fn create_editor_world_record(
         playable_region_id: "playable_bounds".to_string(),
         summary,
     })
+}
+
+pub fn project_id_for_document_id(document_id: &str) -> Result<String, EngineError> {
+    if document_id.trim().is_empty() {
+        return invalid_world_creation("project_id", "document id must be non-empty");
+    }
+    let digest = sha256_hex(document_id.as_bytes());
+    Ok(format!("{WORLD_PROJECT_ID_PREFIX}{}", &digest[..32]))
 }
 
 pub fn validate_world_record(record: &EditorWorldRecord) -> Result<(), EngineError> {

@@ -38,7 +38,7 @@ impl EditorShellRuntime {
         validate_document_playability(&record.document)?;
         let paths = WorldPublishPaths::from_env()?;
         fs::create_dir_all(&paths.root).map_err(|error| delivery_error("root", error))?;
-        let project_id = project_id_for(&record.document_fingerprint);
+        let project_id = record.project_id.clone();
         let title = record.spec.properties.display_name.clone();
         let tags = vec!["local_first".to_string(), "world_editor".to_string()];
         call_mcp_project_tool(
@@ -241,7 +241,7 @@ impl EditorShellRuntime {
             .ok_or_else(|| delivery_error("share.active_world", "no active world record"))?
             .clone();
         let paths = WorldPublishPaths::from_env()?;
-        let project_id = project_id_for(&record.document_fingerprint);
+        let project_id = record.project_id.clone();
         let catalog = read_publish_catalog(&paths.catalog_path)?;
         let published = catalog
             .catalog
@@ -454,13 +454,6 @@ impl WorldPublishPaths {
             root,
         })
     }
-}
-
-fn project_id_for(document_fingerprint: &str) -> String {
-    format!(
-        "project.world_{}",
-        document_fingerprint.chars().take(16).collect::<String>()
-    )
 }
 
 fn configured_host() -> Result<String, EngineError> {
