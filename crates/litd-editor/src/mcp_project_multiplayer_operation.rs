@@ -14,7 +14,7 @@ pub(super) fn run_operation(
     execute: impl FnOnce(&mut MultiplayerSessionState) -> Result<Value, EngineError>,
 ) -> Result<Value, EngineError> {
     let parameter_fingerprint = operation_parameter_fingerprint(args)?;
-    if let Some(previous) = state
+    let pending_replay = if let Some(previous) = state
         .operations
         .iter()
         .find(|operation| operation.operation_id == args.request_id)
@@ -26,31 +26,42 @@ pub(super) fn run_operation(
                 "request retry parameters do not match the persisted operation",
             ));
         }
-        return match previous.status.as_str() {
-            "succeeded" => previous.result.clone().ok_or_else(|| {
-                multiplayer_error("operation.result", "succeeded operation has no result")
-            }),
-            "failed" => Err(multiplayer_error(
-                "operation.failed",
-                previous
-                    .error
-                    .as_deref()
-                    .unwrap_or("persisted operation failed"),
-            )),
-            _ => Err(multiplayer_error(
-                "operation.pending",
-                "operation is already pending and requires recovery before retry",
-            )),
-        };
+        match previous.status.as_str() {
+            "succeeded" => {
+                return previous.result.clone().ok_or_else(|| {
+                    multiplayer_error("operation.result", "succeeded operation has no result")
+                });
+            }
+            "failed" => {
+                return Err(multiplayer_error(
+                    "operation.failed",
+                    previous
+                        .error
+                        .as_deref()
+                        .unwrap_or("persisted operation failed"),
+                ));
+            }
+            "pending" => true,
+            _ => {
+                return Err(multiplayer_error(
+                    "operation.status",
+                    "unknown operation status",
+                ));
+            }
+        }
+    } else {
+        Ok(false)
+    }?;
+    if !pending_replay {
+        state.operations.push(MultiplayerOperationRecord {
+            operation_id: args.request_id.clone(),
+            action: args.action,
+            parameter_fingerprint,
+            status: "pending".to_string(),
+            result: None,
+            error: None,
+        });
     }
-    state.operations.push(MultiplayerOperationRecord {
-        operation_id: args.request_id.clone(),
-        action: args.action,
-        parameter_fingerprint,
-        status: "pending".to_string(),
-        result: None,
-        error: None,
-    });
     state.operation_count = state.operations.len();
     write_multiplayer_session_state(&args.multiplayer_state_path, state)?;
     match execute(state) {
