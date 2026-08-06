@@ -152,6 +152,14 @@ pub struct AuthoritativeServerRecord {
     pub installed_package_sha256: String,
     pub installed_package_bytes: usize,
     pub endpoint: MultiplayerEndpoint,
+    #[serde(default)]
+    pub bound_endpoint: String,
+    #[serde(default)]
+    pub protocol: String,
+    #[serde(default)]
+    pub listener_ready: bool,
+    #[serde(default)]
+    pub accepting_connections: bool,
     pub host_player_id: String,
     pub max_players: usize,
     pub status: AuthoritativeServerStatus,

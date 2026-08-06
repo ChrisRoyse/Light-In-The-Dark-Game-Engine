@@ -1,4 +1,9 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    io::{Read, Write},
+    net::{TcpListener, TcpStream, ToSocketAddrs},
+    path::Path,
+};
 
 use litd_engine::{
     EngineError,
@@ -27,6 +32,8 @@ use super::{
     },
     mcp_project_multiplayer_validation::multiplayer_error,
 };
+
+const HOST_PROTOCOL: &[u8] = b"LITD-MULTIPLAYER/1 READY\n";
 
 pub fn start_authoritative_server(
     args: &MultiplayerSessionArgs,
@@ -162,6 +169,33 @@ pub fn start_authoritative_server(
     let budget_readback = &budget_ledger.readback;
     let play_build_fingerprint = stable_fingerprint(&session.build)?;
     let max_elapsed_micros = (budget_readback.max_elapsed_ms * 1000.0).ceil().max(1.0) as u64;
+    let bound_endpoint = format!("{}:{}", endpoint.host, endpoint.port);
+    let listener = TcpListener::bind((endpoint.host.as_str(), endpoint.port)).map_err(|error| {
+        multiplayer_error(
+            "server.listener.bind",
+            format!("bind {bound_endpoint}: {error}"),
+        )
+    })?;
+    let listener_thread_id = server_id.to_string();
+    std::thread::Builder::new()
+        .name(format!("litd-host-{listener_thread_id}"))
+        .spawn(move || {
+            for stream in listener.incoming() {
+                match stream {
+                    Ok(mut stream) => {
+                        if let Err(error) = stream.write_all(HOST_PROTOCOL) {
+                            tracing::error!(server_id = %listener_thread_id, %error, "host handshake write failed");
+                        }
+                    }
+                    Err(error) => {
+                        tracing::error!(server_id = %listener_thread_id, %error, "host listener accept failed");
+                        break;
+                    }
+                }
+            }
+        })
+        .map_err(|error| multiplayer_error("server.listener.start", error.to_string()))?;
+    probe_host_listener(&endpoint)?;
 
     let server = AuthoritativeServerRecord {
         server_id: server_id.to_string(),
@@ -174,6 +208,10 @@ pub fn start_authoritative_server(
         installed_package_path: lobby.installed_package_path.clone(),
         installed_package_sha256: installed_sha,
         installed_package_bytes: installed_bytes.len(),
+        bound_endpoint,
+        protocol: "LITD-MULTIPLAYER/1".to_string(),
+        listener_ready: true,
+        accepting_connections: true,
         endpoint,
         host_player_id: host_player_id.to_string(),
         max_players,
@@ -211,6 +249,34 @@ pub fn start_authoritative_server(
     );
     state.servers.push(server.clone());
     Ok(json!({ "authoritative_server": server }))
+}
+
+fn probe_host_listener(
+    endpoint: &super::mcp_project_multiplayer_types::MultiplayerEndpoint,
+) -> Result<(), EngineError> {
+    let address = (endpoint.host.as_str(), endpoint.port)
+        .to_socket_addrs()
+        .map_err(|error| multiplayer_error("server.listener.resolve", error.to_string()))?
+        .next()
+        .ok_or_else(|| {
+            multiplayer_error("server.listener.resolve", "endpoint resolved to no address")
+        })?;
+    let mut stream = TcpStream::connect_timeout(&address, std::time::Duration::from_secs(2))
+        .map_err(|error| multiplayer_error("server.listener.probe.connect", error.to_string()))?;
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+        .map_err(|error| multiplayer_error("server.listener.probe.timeout", error.to_string()))?;
+    let mut response = vec![0; HOST_PROTOCOL.len()];
+    stream
+        .read_exact(&mut response)
+        .map_err(|error| multiplayer_error("server.listener.probe.read", error.to_string()))?;
+    if response != HOST_PROTOCOL {
+        return Err(multiplayer_error(
+            "server.listener.probe.protocol",
+            "listener readiness response did not match the LitD host protocol",
+        ));
+    }
+    Ok(())
 }
 
 fn agent_budget_request(
