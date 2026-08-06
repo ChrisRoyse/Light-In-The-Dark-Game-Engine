@@ -40,12 +40,32 @@ pub fn start_authoritative_server(
     state: &mut MultiplayerSessionState,
 ) -> Result<Value, EngineError> {
     let server_id = required(args.server_id.as_deref(), "server_id")?;
-    if state
+    if let Some(existing) = state
         .servers
         .iter()
-        .any(|server| server.server_id == server_id)
+        .find(|server| server.server_id == server_id)
     {
-        return Err(multiplayer_error("server_id", "server already exists"));
+        let same_operation = existing.lobby_id == required(args.lobby_id.as_deref(), "lobby_id")?
+            && existing.content_address
+                == required(args.content_address.as_deref(), "content_address")?
+            && existing.host_player_id
+                == required(args.host_player_id.as_deref(), "host_player_id")?
+            && existing.endpoint
+                == args
+                    .endpoint
+                    .as_ref()
+                    .ok_or_else(|| multiplayer_error("server.endpoint", "endpoint is required"))?
+            && existing.max_players == required_usize(args.max_players, "max_players")?;
+        if same_operation {
+            return Ok(json!({
+                "authoritative_server": existing,
+                "idempotent_replay": true
+            }));
+        }
+        return Err(multiplayer_error(
+            "server_id",
+            "server retry parameters do not match the persisted operation",
+        ));
     }
     let lobby_id = required(args.lobby_id.as_deref(), "lobby_id")?;
     if state.servers.iter().any(|server| {

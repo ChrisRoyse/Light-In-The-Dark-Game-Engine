@@ -183,7 +183,7 @@ fn issue1038_authoritative_server_edges_fail_closed_without_state_drift() {
     )
     .unwrap();
     let duplicate_before = server_summary(&duplicate_paths);
-    let duplicate_error = call_mcp_project_tool(
+    let duplicate_readback = call_mcp_project_tool(
         MULTIPLAYER_SESSION_TOOL,
         start_server_args(
             &duplicate_paths,
@@ -191,13 +191,34 @@ fn issue1038_authoritative_server_edges_fail_closed_without_state_drift() {
             "lobby.authoritative.500",
         ),
     )
-    .unwrap_err()
-    .to_string();
+    .unwrap();
     let duplicate_after = server_summary(&duplicate_paths);
     assert_eq!(duplicate_before, duplicate_after);
+    assert_eq!(
+        duplicate_readback.result["operation"]["idempotent_replay"],
+        true
+    );
+    let mismatch_before = server_summary(&duplicate_paths);
+    let mismatch_error = call_mcp_project_tool(
+        MULTIPLAYER_SESSION_TOOL,
+        start_server_args_with_capacity(
+            &duplicate_paths,
+            "server.duplicate",
+            "lobby.authoritative.500",
+            501,
+        ),
+    )
+    .unwrap_err()
+    .to_string();
+    let mismatch_after = server_summary(&duplicate_paths);
+    assert_eq!(mismatch_before, mismatch_after);
     println!(
-        "issue1038 edge duplicate_server before={} after={} error={}",
-        duplicate_before, duplicate_after, duplicate_error
+        "issue1038 edge duplicate_server before={} after={} replay={} mismatch_after={} error={}",
+        duplicate_before,
+        duplicate_after,
+        duplicate_readback.result["operation"],
+        mismatch_after,
+        mismatch_error
     );
 }
 

@@ -145,8 +145,28 @@ fn host_lobby(
     state: &mut MultiplayerSessionState,
 ) -> Result<Value, EngineError> {
     let lobby_id = required(args.lobby_id.as_deref(), "lobby_id")?;
-    if state.lobbies.iter().any(|lobby| lobby.lobby_id == lobby_id) {
-        return Err(multiplayer_error("lobby_id", "lobby already exists"));
+    if let Some(existing) = state
+        .lobbies
+        .iter()
+        .find(|lobby| lobby.lobby_id == lobby_id)
+    {
+        let endpoint = args
+            .endpoint
+            .as_ref()
+            .ok_or_else(|| multiplayer_error("host.endpoint", "endpoint is required"))?;
+        let same_operation = existing.content_address
+            == required(args.content_address.as_deref(), "content_address")?
+            && existing.host_player_id
+                == required(args.host_player_id.as_deref(), "host_player_id")?
+            && existing.endpoint == *endpoint
+            && existing.max_players == args.max_players.unwrap_or_default();
+        if same_operation {
+            return Ok(json!({ "hosted_lobby": existing, "idempotent_replay": true }));
+        }
+        return Err(multiplayer_error(
+            "lobby_id",
+            "lobby retry parameters do not match the persisted operation",
+        ));
     }
     let content_address = required(args.content_address.as_deref(), "content_address")?;
     let host_player_id = required(args.host_player_id.as_deref(), "host_player_id")?;
