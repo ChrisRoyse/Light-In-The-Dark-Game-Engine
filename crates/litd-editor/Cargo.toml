@@ -44,7 +44,7 @@ calyx-sextant = { path = "../../Calyx/crates/calyx-sextant" }
 litd-editor-mcp = { path = "../litd-editor-mcp", features = ["calyx-live-calls"] }
 egui.workspace = true
 egui-wgpu.workspace = true
-egui-winit.workspace = true
+egui-winit = { workspace = true, features = ["accesskit"] }
 basis-universal.workspace = true
 gltf.workspace = true
 hound.workspace = true
