@@ -1,6 +1,63 @@
 use std::path::PathBuf;
 
+use crate::scenario::{DayNightCycle, MapOptions, MapRuleset, StartLocationPolicy};
+
 use super::*;
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn scenario_options_persist_independently_per_world() {
+    let (_temp_root, _legacy_state_path, aster_dir) = test_paths("scenario-per-world");
+    let mut first_spec = known_spec("calyx://world/scenario-first", 6, 4);
+    first_spec.properties.scenario_options = Some(MapOptions::default());
+    let mut second_spec = known_spec("calyx://world/scenario-second", 6, 4);
+    second_spec.properties.scenario_options = Some(MapOptions {
+        ruleset: MapRuleset::Melee,
+        start_locations: StartLocationPolicy::Random,
+        allow_observers: false,
+        hide_minimap_preview: true,
+        mask_partial_vision: false,
+        fixed_player_settings: false,
+        fixed_forces: false,
+        water_waves_cliff_shores: false,
+        water_waves_rolling_shores: true,
+        terrain_fog_enabled: false,
+        day_night_cycle: DayNightCycle::Disabled,
+    });
+
+    let first = create_editor_world_record(first_spec.clone()).unwrap();
+    let second = create_editor_world_record(second_spec.clone()).unwrap();
+    write_world_record(&aster_dir, &first).unwrap();
+    write_world_record(&aster_dir, &second).unwrap();
+
+    let first_readback = parse_world_record(
+        &read_world_record(&aster_dir, &first_spec.calyx_document_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+    )
+    .unwrap();
+    let second_readback = parse_world_record(
+        &read_world_record(&aster_dir, &second_spec.calyx_document_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+    )
+    .unwrap();
+
+    assert_eq!(
+        first_readback.spec.properties.scenario_options,
+        first_spec.properties.scenario_options
+    );
+    assert_eq!(
+        second_readback.spec.properties.scenario_options,
+        second_spec.properties.scenario_options
+    );
+    assert_ne!(
+        first_readback.document_fingerprint,
+        second_readback.document_fingerprint
+    );
+}
 
 #[cfg(feature = "full-tests")]
 #[test]

@@ -4,6 +4,7 @@ use crate::{
     asset_products::{MODEL_SOURCE_SHA256_PROPERTY, assign_vault_model_to_unit},
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, stable_fingerprint},
+    scenario::MapOptions,
 };
 use litd_engine::math::{Transform, Vec3};
 
@@ -12,7 +13,8 @@ use super::*;
 #[cfg(feature = "full-tests")]
 #[test]
 fn issue1187_quick_share_source_of_truth_fsv() {
-    let document = fixture_document();
+    let mut document = fixture_document();
+    document.world_properties.scenario_options = Some(MapOptions::default());
     let root = test_root("source-of-truth");
     fs::create_dir_all(&root).unwrap();
     let package_path = root.join("ember-quick-share.litdgame.json");
@@ -67,6 +69,10 @@ fn issue1187_quick_share_source_of_truth_fsv() {
     assert_eq!(
         package.document["schema"],
         litd_engine::game_package::LITD_LOWERED_DOCUMENT_SCHEMA
+    );
+    assert_eq!(
+        package.document["world_properties"]["scenario_options"]["terrain_fog_enabled"],
+        true
     );
     assert_eq!(
         package.source_provenance.source_document_fingerprint,
