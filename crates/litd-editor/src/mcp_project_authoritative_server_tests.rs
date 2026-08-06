@@ -240,7 +240,7 @@ fn issue1038_authoritative_server_edges_fail_closed_without_state_drift() {
 #[test]
 fn issue1904_host_failure_persists_failed_operation_and_preserves_package() {
     let paths = prepare_server_fixture("host-failure");
-    let blocker = TcpListener::bind("127.0.0.1:19750").unwrap();
+    let blocker = TcpListener::bind("0.0.0.0:19750").unwrap();
     let blocker_thread = thread::spawn(move || {
         if let Ok((mut stream, _)) = blocker.accept() {
             let _ = stream.write_all(b"NOT-LITD\n");
