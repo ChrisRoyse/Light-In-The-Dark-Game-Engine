@@ -7,6 +7,7 @@ use litd_editor::mcp_project_tools::{
     SocialGraphAction, call_mcp_project_tool, read_multiplayer_session_state, read_publish_catalog,
     read_social_graph_state,
 };
+use litd_editor::play::validate_document_playability;
 use litd_engine::EngineError;
 use serde_json::json;
 
@@ -34,6 +35,7 @@ impl EditorShellRuntime {
                 reason: "world persistence verification produced no active record".to_string(),
             })?
             .clone();
+        validate_document_playability(&record.document)?;
         let paths = WorldPublishPaths::from_env()?;
         fs::create_dir_all(&paths.root).map_err(|error| delivery_error("root", error))?;
         let project_id = project_id_for(&record.document_fingerprint);

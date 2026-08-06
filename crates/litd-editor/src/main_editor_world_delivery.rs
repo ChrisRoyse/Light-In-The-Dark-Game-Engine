@@ -1,5 +1,6 @@
 use std::{env, path::PathBuf};
 
+use litd_editor::play::validate_document_playability;
 use litd_editor::quick_share::{
     LITD_RUNTIME_ID, QuickShareBuildRequest, QuickShareEndpoint, build_quick_share_package,
     load_quick_share_package, write_quick_share_package,
@@ -23,6 +24,7 @@ impl EditorShellRuntime {
                 reason: "world persistence verification produced no active record".to_string(),
             })?
             .clone();
+        validate_document_playability(&record.document)?;
 
         let share_id = format!(
             "world-{}",

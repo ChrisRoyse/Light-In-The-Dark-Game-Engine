@@ -18,9 +18,10 @@ use crate::{
 
 #[path = "play_runtime.rs"]
 mod play_runtime;
-
+#[path = "play_validation.rs"]
+mod play_validation;
 use play_runtime::{apply_runtime_snapshot_to_build, presentation_readback};
-
+pub use play_validation::validate_document_playability;
 /// Preview-sim body capacity for play builds (#1849). Heap-backed (#1295), so this
 /// generous bound costs one allocation; a document with more Unit-kind objects fails
 /// loud with `EngineError::SimCapacityExceeded` at spawn -- nothing is truncated.

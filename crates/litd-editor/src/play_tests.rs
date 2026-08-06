@@ -48,6 +48,20 @@ fn play_session_builds_sim_snapshot_and_presentation() {
 
 #[cfg(feature = "full-tests")]
 #[test]
+fn fresh_world_delivery_is_blocked_until_an_authored_unit_exists() {
+    let mut document = fixture_document();
+    document.objects.remove("unit_knight");
+
+    let error = validate_document_playability(&document)
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.play.document.units"));
+    assert!(error.contains("at least one authored Unit object"));
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
 fn hot_reload_rebuilds_when_document_fingerprint_changes() {
     let mut document = fixture_document();
     let mut session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();

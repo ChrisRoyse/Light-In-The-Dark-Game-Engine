@@ -17,6 +17,13 @@ use tracing::info;
 use super::main_editor_frame::panel_width;
 use super::*;
 
+#[path = "world_creation_controls.rs"]
+mod world_creation_controls;
+#[path = "world_delivery_readiness.rs"]
+mod world_delivery_readiness;
+
+use world_creation_controls::{level_pair, numeric_pair, text_field};
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct WorldCreationDraft {
     pub(super) calyx_document_id: String,
@@ -410,12 +417,24 @@ impl EditorShellRuntime {
             {
                 tracing::error!(error = %err, "world persistence load failed");
             }
-            if ui.button("Package Share").clicked()
+            let delivery_error = self
+                .world_creation
+                .active_record
+                .as_ref()
+                .and_then(|record| world_delivery_readiness::error_for(&record.document));
+            if ui
+                .add_enabled(delivery_error.is_none(), egui::Button::new("Package Share"))
+                .clicked()
                 && let Err(err) = self.package_active_world_command()
             {
                 tracing::error!(error = %err, "world share packaging failed");
             }
-            if ui.button("Publish + Host").clicked()
+            if ui
+                .add_enabled(
+                    delivery_error.is_none(),
+                    egui::Button::new("Publish + Host"),
+                )
+                .clicked()
                 && let Err(err) = self.publish_and_host_world_command()
             {
                 tracing::error!(error = %err, "world publish and host failed");
@@ -434,6 +453,14 @@ impl EditorShellRuntime {
                 self.world_creation.draft.reset_defaults();
             }
         });
+        if let Some(error) = self
+            .world_creation
+            .active_record
+            .as_ref()
+            .and_then(|record| world_delivery_readiness::error_for(&record.document))
+        {
+            ui.label(RichText::new(format!("Delivery blocked: {error}")).color(ERROR));
+        }
         ui.label(RichText::new(self.world_creation.status.as_str()).color(
             if self.world_creation.status.starts_with("error:") {
                 ERROR
@@ -447,51 +474,6 @@ impl EditorShellRuntime {
         self.world_terrain_controls(ui);
         self.world_share_link_controls(ui);
     }
-}
-
-fn text_field(ui: &mut egui::Ui, label: &str, value: &mut String, compact: bool) {
-    if compact {
-        ui.label(RichText::new(label).color(TEXT_DIM));
-        ui.text_edit_singleline(value);
-    } else {
-        ui.horizontal(|ui| {
-            ui.set_min_width(84.0);
-            ui.label(RichText::new(label).color(TEXT_DIM));
-            ui.text_edit_singleline(value);
-        });
-    }
-}
-
-fn numeric_pair(ui: &mut egui::Ui, label: &str, width: &mut u32, height: &mut u32) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(label).color(TEXT_DIM));
-        ui.add(
-            egui::DragValue::new(width)
-                .speed(1)
-                .range(MIN_WORLD_DIMENSION_TILES..=MAX_WORLD_DIMENSION_TILES),
-        );
-        ui.add(
-            egui::DragValue::new(height)
-                .speed(1)
-                .range(MIN_WORLD_DIMENSION_TILES..=MAX_WORLD_DIMENSION_TILES),
-        );
-    });
-}
-
-fn level_pair(ui: &mut egui::Ui, label: &str, cliff: &mut i16, water: &mut i16) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(label).color(TEXT_DIM));
-        ui.add(
-            egui::DragValue::new(cliff)
-                .speed(1)
-                .range(MIN_WORLD_LEVEL..=MAX_WORLD_LEVEL),
-        );
-        ui.add(
-            egui::DragValue::new(water)
-                .speed(1)
-                .range(MIN_WORLD_LEVEL..=MAX_WORLD_LEVEL),
-        );
-    });
 }
 
 #[cfg(all(test, feature = "full-tests"))]
