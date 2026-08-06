@@ -10,7 +10,7 @@ fn default_manifest_rebases_all_referenced_module_families() {
     assert_eq!(report.module_count, REQUIRED_MODULE_IDS.len());
     assert_eq!(
         report.source_issues,
-        vec![801, 802, 803, 804, 805, 886, 933, 972, 1048]
+        vec![1043, 801, 802, 803, 804, 805, 886, 933, 972, 1048]
     );
     assert_eq!(report.gui_surface_count, report.module_count);
     assert_eq!(report.mcp_tool_group_count, report.module_count);

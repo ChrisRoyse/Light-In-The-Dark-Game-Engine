@@ -62,6 +62,7 @@ $packages = if ($runAll) {
         @($rustRelevant | Where-Object { $_ -match "^crates/$name/" }).Count -gt 0
     })
 }
+$packages = @($packages)
 
 if ($packages.Count -eq 0) {
     Write-Host "UNIT_COMMIT_GATE_OK mode=skipped reason=no-default-unit-test-package"

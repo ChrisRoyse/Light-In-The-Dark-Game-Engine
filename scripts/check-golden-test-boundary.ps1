@@ -23,6 +23,11 @@ $packages = @(
     "litd-game-cli",
     "litd-hash"
 )
+$defaultUnitPackages = @(
+    Get-Content -LiteralPath (Join-Path $PSScriptRoot "default-unit-test-packages.txt") |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -and -not $_.StartsWith("#") }
+)
 
 $bareCfgTest = @(
     foreach ($package in $packages) {
@@ -30,6 +35,7 @@ $bareCfgTest = @(
         if (Test-Path -LiteralPath $sourceRoot -PathType Container) {
             Get-ChildItem -LiteralPath $sourceRoot -Filter *.rs -File -Recurse |
                 Select-String -Pattern '^\s*#\s*\[cfg\(test\)\]' |
+                Where-Object { $defaultUnitPackages -notcontains $package } |
                 ForEach-Object { "{0}:{1}:{2}" -f $package, $_.Path, $_.LineNumber }
         }
     }
@@ -48,6 +54,7 @@ $ungatedTestCfg = @(
         if (Test-Path -LiteralPath $sourceRoot -PathType Container) {
             Get-ChildItem -LiteralPath $sourceRoot -Filter *.rs -File -Recurse |
                 Select-String -Pattern '^\s*#\s*\[cfg\((?!.*full-tests)(?!.*not\(test\))(?!.*feature\s*=\s*"fsv").*\btest\b' |
+                Where-Object { $defaultUnitPackages -notcontains $package } |
                 ForEach-Object { "{0}:{1}:{2}" -f $package, $_.Path, $_.LineNumber }
         }
     }
@@ -81,7 +88,7 @@ $missingFeatures = @(
     foreach ($package in $packages) {
         $manifest = Join-Path $repoRoot "crates\$package\Cargo.toml"
         $text = Get-Content -LiteralPath $manifest -Raw
-        if ($text -notmatch '(?m)^\s*full-tests\s*=\s*\[\s*\]\s*$') {
+        if ($text -notmatch '(?m)^\s*full-tests\s*=') {
             $package
         }
     }

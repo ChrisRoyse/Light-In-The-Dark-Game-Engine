@@ -8,16 +8,16 @@ fn default_capability_layer_maps_modules_to_gui_and_mcp_tools() {
     assert_eq!(report.parent_issue, 1144);
     assert_eq!(report.root_mcp_epic, 1143);
     assert_eq!(report.operation_count, 10);
-    assert_eq!(report.gui_bound_count, 9);
-    assert_eq!(report.mcp_tool_count, 9);
+    assert_eq!(report.gui_bound_count, 10);
+    assert_eq!(report.mcp_tool_count, 10);
     assert_eq!(report.readback_tool_count, 9);
-    assert_eq!(report.calyx_backed_count, 9);
-    assert_eq!(report.lowering_boundary_count, 9);
-    assert_eq!(report.fsv_readback_required_count, 9);
-    assert_eq!(report.module_coverage_count, 9);
+    assert_eq!(report.calyx_backed_count, 10);
+    assert_eq!(report.lowering_boundary_count, 10);
+    assert_eq!(report.fsv_readback_required_count, 10);
+    assert_eq!(report.module_coverage_count, 10);
     assert_eq!(
         report.source_issues,
-        vec![801, 802, 803, 804, 805, 886, 933, 972, 1048]
+        vec![801, 802, 803, 804, 805, 886, 933, 972, 1043, 1048]
     );
 }
 
@@ -26,7 +26,7 @@ fn loopback_server_tools_mirror_operation_metadata() {
     let manifest = default_capability_layer_manifest().unwrap();
 
     assert_eq!(manifest.loopback_server.bind_host, "127.0.0.1");
-    assert_eq!(manifest.loopback_server.tool_count, 9);
+    assert_eq!(manifest.loopback_server.tool_count, 10);
     for operation in &manifest.registry.operations {
         let tool = manifest
             .loopback_server

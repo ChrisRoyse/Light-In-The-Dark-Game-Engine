@@ -51,7 +51,7 @@ fn default_toolset_covers_mcp_child_domains() {
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
-    assert_eq!(report.shared_capability_coverage_count, 9);
+    assert_eq!(report.shared_capability_coverage_count, 10);
     assert_eq!(report.local_only_count, 123);
     assert_eq!(report.structured_result_count, 123);
     assert_eq!(report.lowering_guarded_mutation_count, 76);
