@@ -3,10 +3,15 @@ use std::{fs, path::Path};
 use serde_json::{Value, json};
 
 use crate::{
-    mcp_world_tools::{PAINT_TILES_TOOL, read_mcp_world_document, sample_issue918_document},
+    history::EditorTerrainStamp,
+    mcp_world_tools::{
+        APPLY_TERRAIN_STAMP_TOOL, CREATE_WORLD_TOOL, PAINT_TILES_TOOL, read_mcp_world_document,
+        sample_issue918_document,
+    },
     terrain_advanced_tools::{
         TerrainBrushFalloff, TerrainBrushOperation, TerrainBrushShape, TerrainBrushSpec,
     },
+    world_creation::{EditorWorldCreationSpec, parse_world_record, read_world_record},
 };
 
 use super::*;
@@ -78,6 +83,126 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
     assert_eq!(after["document_exists"], true);
     assert_eq!(after["ledger_exists"], true);
     assert_ne!(before, after);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn issue1905_loopback_world_service_persists_and_replays_golden_path() {
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1905_mcp_world_service", "golden").unwrap();
+    reset_root(&root);
+    let aster_dir = root.join("aster");
+    let spec = EditorWorldCreationSpec::issue1210_default();
+    let document_id = spec.calyx_document_id.clone();
+
+    let create_args = json!({
+        "aster_dir": aster_dir,
+        "request_id": "issue1905-create-1",
+        "requested_by": "issue1905-test",
+        "idempotency_key": "issue1905-create-key",
+        "spec": spec,
+    });
+    let create = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1905-create",
+        "method": TOOLS_CALL_METHOD,
+        "params": { "name": CREATE_WORLD_TOOL, "arguments": create_args }
+    }))
+    .unwrap();
+    assert!(create.error.is_none(), "{create:?}");
+    assert_eq!(
+        create.result.as_ref().unwrap()["structuredContent"]["result"]["idempotent_replay"],
+        false
+    );
+
+    let persisted = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .expect("create route must persist an Aster world row");
+    let record = parse_world_record(&persisted.bytes).unwrap();
+    assert_eq!(record.spec.calyx_document_id, document_id);
+    assert_eq!(record.document.terrain_cells.len(), 16 * 12);
+    let fingerprint_before_stamp = record.document_fingerprint.clone();
+
+    let create_replay = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1905-create-replay",
+        "method": TOOLS_CALL_METHOD,
+        "params": {
+            "name": CREATE_WORLD_TOOL,
+            "arguments": {
+                "aster_dir": aster_dir,
+                "request_id": "issue1905-create-replay",
+                "requested_by": "issue1905-test",
+                "idempotency_key": "issue1905-create-key",
+                "spec": record.spec,
+            }
+        }
+    }))
+    .unwrap();
+    assert!(create_replay.error.is_none(), "{create_replay:?}");
+    assert_eq!(
+        create_replay.result.as_ref().unwrap()["structuredContent"]["result"]["idempotent_replay"],
+        true
+    );
+
+    let stamp = EditorTerrainStamp {
+        id: "issue1905-stamp-1".to_string(),
+        kind: "raise".to_string(),
+        transform: litd_engine::math::Transform::IDENTITY,
+        width_tiles: 2,
+        height_tiles: 2,
+        height_delta: 1.5,
+        properties: std::collections::BTreeMap::new(),
+    };
+    let stamp_args = json!({
+        "aster_dir": aster_dir,
+        "request_id": "issue1905-stamp-1",
+        "requested_by": "issue1905-test",
+        "idempotency_key": "issue1905-stamp-key",
+        "document_id": document_id,
+        "stamp": stamp,
+    });
+    let stamped = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1905-stamp",
+        "method": TOOLS_CALL_METHOD,
+        "params": { "name": APPLY_TERRAIN_STAMP_TOOL, "arguments": stamp_args }
+    }))
+    .unwrap();
+    assert!(stamped.error.is_none(), "{stamped:?}");
+
+    let stamped_persisted = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .expect("terrain route must preserve the Aster world row");
+    let stamped_record = parse_world_record(&stamped_persisted.bytes).unwrap();
+    assert_eq!(stamped_record.document.terrain_stamps.len(), 1);
+    assert_ne!(
+        stamped_record.document_fingerprint,
+        fingerprint_before_stamp
+    );
+
+    let stamp_replay = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1905-stamp-replay",
+        "method": TOOLS_CALL_METHOD,
+        "params": {
+            "name": APPLY_TERRAIN_STAMP_TOOL,
+            "arguments": {
+                "aster_dir": aster_dir,
+                "request_id": "issue1905-stamp-replay",
+                "requested_by": "issue1905-test",
+                "idempotency_key": "issue1905-stamp-key",
+                "document_id": document_id,
+                "stamp": stamped_record.document.terrain_stamps["issue1905-stamp-1"],
+            }
+        }
+    }))
+    .unwrap();
+    assert!(stamp_replay.error.is_none(), "{stamp_replay:?}");
+    assert_eq!(
+        stamp_replay.result.as_ref().unwrap()["structuredContent"]["result"]["idempotent_replay"],
+        true
+    );
 }
 
 #[cfg(feature = "full-tests")]
