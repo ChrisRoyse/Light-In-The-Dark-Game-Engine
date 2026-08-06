@@ -61,6 +61,7 @@ pub enum DayNightCycle {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MapOptions {
     pub ruleset: MapRuleset,
     pub start_locations: StartLocationPolicy,

@@ -77,6 +77,15 @@ fn invalid_metadata_range_and_lengths_fail_loud() {
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
+#[cfg(feature = "full-tests")]
+#[test]
+fn unknown_runtime_option_fails_closed_during_readback() {
+    let mut encoded = serde_json::to_value(fixture_options()).unwrap();
+    encoded["future_runtime_option"] = serde_json::json!(true);
+    let error = serde_json::from_value::<MapOptions>(encoded).unwrap_err();
+    assert!(error.to_string().contains("unknown field"));
+}
+
 fn fixture_world_info() -> ScenarioWorldInfo {
     ScenarioWorldInfo::new(fixture_metadata(), fixture_options()).unwrap()
 }
