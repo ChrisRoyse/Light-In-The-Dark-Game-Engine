@@ -413,6 +413,17 @@ fn fixture_document() -> EditorDocument {
             .with_property("faction", "Dawnward"),
         )
         .unwrap();
+    document
+        .upsert_object(
+            EditorObject::new(
+                "unit_multiplayer_guest",
+                "Unit",
+                Some("world".to_string()),
+                Transform::from_translation(Vec3::new(-10.0, 0.0, 12.0)),
+            )
+            .with_property("faction", "Duskward"),
+        )
+        .unwrap();
     let record = AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
@@ -424,6 +435,7 @@ fn fixture_document() -> EditorDocument {
         .cloned()
         .unwrap();
     assign_vault_model_to_unit(&mut document, "unit_multiplayer_hero", &record).unwrap();
+    assign_vault_model_to_unit(&mut document, "unit_multiplayer_guest", &record).unwrap();
     document
 }
 
