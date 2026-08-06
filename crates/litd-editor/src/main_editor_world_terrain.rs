@@ -64,12 +64,9 @@ impl EditorShellRuntime {
         self.world_creation.last_default_tile_count = parsed.default_tile_count;
         self.world_creation.last_aster_seq = readback.seq;
         self.world_creation.last_aster_graph_rows = readback.graph_rows;
+        let fingerprint = parsed.document_fingerprint.clone();
         self.world_creation.active_record = Some(parsed);
-        self.world_creation.status = format!(
-            "terrain:{}:{}",
-            draft.id.trim(),
-            parsed.document_fingerprint,
-        );
+        self.world_creation.status = format!("terrain:{}:{}", draft.id.trim(), fingerprint,);
         self.world_creation.last_error.clear();
         Ok(())
     }
