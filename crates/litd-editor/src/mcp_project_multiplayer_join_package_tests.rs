@@ -75,7 +75,7 @@ fn start_server_args(
         },
         "deterministic_tick_rate_hz": 64,
         "simulation_probe_ticks": 2,
-        "calyx_agent_count": 1
+        "calyx_agent_count": 2
     })
 }
 
