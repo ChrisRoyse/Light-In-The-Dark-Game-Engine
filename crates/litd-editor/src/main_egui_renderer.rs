@@ -109,6 +109,7 @@ impl EguiEditorRenderer {
         let editor_preferences = preferences_outcome.preferences;
         let accessibility_text_scale = editor_preferences.text_scale;
         let egui_ctx = egui::Context::default();
+        egui_ctx.enable_accesskit();
         apply_editor_style(&egui_ctx);
         let chrome_zoom_factor = editor_chrome_zoom_factor_for_window(
             size,
