@@ -58,6 +58,7 @@ pub(crate) fn lower_document_for_runtime(
         "calyx_document_id": document.calyx_document_id,
         "revision_id": document.revision_id,
         "source_provenance": source_provenance,
+        "world_properties": document.world_properties,
         "play_build_fingerprint": play_build_fingerprint,
         "lowered_artifacts": {
             "camera_rig": session.build.camera_rig,

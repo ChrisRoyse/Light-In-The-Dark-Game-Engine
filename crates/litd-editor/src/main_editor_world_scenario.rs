@@ -1,8 +1,10 @@
 use egui::RichText;
+use litd_editor::history::stable_fingerprint;
 use litd_editor::scenario::{
     DayNightCycle, MapDescription, MapOptions, MapRuleset, ScenarioDialogDraft,
     StartLocationPolicy, load_scenario_world_info, save_scenario_world_info,
 };
+use litd_editor::world_creation::{parse_world_record, write_world_record};
 use litd_engine::EngineError;
 
 use super::*;
@@ -38,7 +40,7 @@ impl Default for WorldScenarioDraft {
 
 impl EditorShellRuntime {
     pub(crate) fn save_world_scenario_command(&mut self) -> Result<(), EngineError> {
-        let record = self.world_creation.active_record.as_ref().ok_or_else(|| {
+        let current = self.world_creation.active_record.as_ref().ok_or_else(|| {
             EngineError::UiRenderInvalidConfig {
                 field: "editor.world.scenario.active_world".to_string(),
                 reason: "create or load a world before saving scenario options".to_string(),
@@ -76,11 +78,26 @@ impl EditorShellRuntime {
             },
         }
         .apply()?;
+        let mut record = current.clone();
+        record.spec.properties.scenario_options = Some(world_info.options.clone());
+        record.document.world_properties.scenario_options = Some(world_info.options.clone());
+        record.document_fingerprint = stable_fingerprint(&record.document)?;
+        let persisted = write_world_record(&self.world_creation.aster_dir, &record)?;
+        let readback = parse_world_record(&persisted.bytes)?;
+        if readback.document_fingerprint != record.document_fingerprint
+            || readback.document.world_properties.scenario_options
+                != Some(world_info.options.clone())
+        {
+            return Err(EngineError::UiRenderInvalidConfig {
+                field: "editor.world.scenario.world_readback".to_string(),
+                reason: "canonical world readback did not preserve scenario options".to_string(),
+            });
+        }
         let scenario_path = self.world_creation.aster_dir.join("scenario-world-info");
         save_scenario_world_info(&scenario_path, &world_info)?;
-        let readback = load_scenario_world_info(&scenario_path)?;
+        let sidecar_readback = load_scenario_world_info(&scenario_path)?;
         let expected = world_info.stable_fingerprint()?;
-        let actual = readback.stable_fingerprint()?;
+        let actual = sidecar_readback.stable_fingerprint()?;
         if expected != actual {
             return Err(EngineError::UiRenderInvalidConfig {
                 field: "editor.world.scenario.readback".to_string(),
@@ -90,6 +107,7 @@ impl EditorShellRuntime {
                 ),
             });
         }
+        self.world_creation.active_record = Some(readback);
         self.world_creation.status = format!("scenario:{actual}");
         self.world_creation.last_error.clear();
         Ok(())

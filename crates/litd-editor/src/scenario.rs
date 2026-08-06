@@ -75,6 +75,24 @@ pub struct MapOptions {
     pub day_night_cycle: DayNightCycle,
 }
 
+impl Default for MapOptions {
+    fn default() -> Self {
+        Self {
+            ruleset: MapRuleset::Custom,
+            start_locations: StartLocationPolicy::Fixed,
+            allow_observers: true,
+            hide_minimap_preview: false,
+            mask_partial_vision: true,
+            fixed_player_settings: false,
+            fixed_forces: false,
+            water_waves_cliff_shores: true,
+            water_waves_rolling_shores: true,
+            terrain_fog_enabled: true,
+            day_night_cycle: DayNightCycle::Enabled,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScenarioDialogDraft {
     pub metadata: MapDescription,

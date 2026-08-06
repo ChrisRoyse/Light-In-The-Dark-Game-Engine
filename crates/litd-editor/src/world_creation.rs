@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     history::{EditorDocument, EditorObject, EditorRegion, stable_fingerprint},
+    scenario::MapOptions,
     terrain_bulk_ops::EditorTerrainCell,
 };
 
@@ -62,6 +63,8 @@ pub struct EditorWorldProperties {
     pub playable_bounds: EditorPlayableBounds,
     pub loading_screen_asset_ref: String,
     pub preview_asset_ref: String,
+    #[serde(default)]
+    pub scenario_options: Option<MapOptions>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -114,6 +117,7 @@ impl Default for EditorWorldProperties {
             playable_bounds: EditorPlayableBounds::default(),
             loading_screen_asset_ref: DEFAULT_WORLD_LOADING_SCREEN.to_string(),
             preview_asset_ref: DEFAULT_WORLD_PREVIEW.to_string(),
+            scenario_options: None,
         }
     }
 }
@@ -206,7 +210,11 @@ impl EditorWorldProperties {
         validate_world_level("initial_cliff_level", self.initial_cliff_level)?;
         validate_world_level("water_level", self.water_level)?;
         self.playable_bounds
-            .validate(self.width_tiles, self.height_tiles)
+            .validate(self.width_tiles, self.height_tiles)?;
+        if let Some(options) = &self.scenario_options {
+            options.validate()?;
+        }
+        Ok(())
     }
 }
 
