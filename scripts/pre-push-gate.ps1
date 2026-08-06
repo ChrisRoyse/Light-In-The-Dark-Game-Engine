@@ -440,6 +440,7 @@ function Invoke-TestGateStep {
     $testTimeoutSeconds = if ($FullTests) { 900 } else { 120 }
     $fullTestFeatures = if ($FullTests -and $Package -in @("litd-editor", "litd-editor-mcp", "litd-engine", "litd-game", "litd-game-cli", "litd-hash")) { @("full-tests") } else { @() }
     $targets = if ($FullTests) { @($null) } else { @(Get-IntegrationTestTargets -Package $Package) }
+    $targets = @($targets)
     if (-not $FullTests -and $targets.Count -eq 0) {
         Write-Host "PRE_PUSH_GATE_OK step=test-gate:$Package selection=skipped-no-ordinary-integration-target"
         return
