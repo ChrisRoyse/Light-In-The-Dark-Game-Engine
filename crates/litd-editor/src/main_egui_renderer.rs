@@ -31,6 +31,8 @@ use crate::main_egui_surface::{color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
 use crate::main_egui_world_profile::load_editor_world_profile_with_foliage_brush_path;
 
+#[path = "main_egui_renderer_accessibility.rs"]
+mod main_egui_renderer_accessibility;
 #[path = "main_egui_renderer_sync.rs"]
 mod main_egui_renderer_sync;
 
@@ -65,7 +67,6 @@ pub struct EguiEditorRenderer {
     // scope nor blocks draining the device — the CPU proceeds without waiting for all submitted
     // GPU work. `poll(wait_indefinitely)` every frame serialized CPU/GPU and capped FPS at one
     // full pipeline latency. Enabled only as a diagnostics aid via LITD_EDITOR_GPU_VALIDATION,
-    // mirroring litd-game's `--gpu-validation` gate (#1460).
     gpu_validation_each_frame: bool,
 }
 

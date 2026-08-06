@@ -386,13 +386,14 @@ fn main() -> ExitCode {
         return exit_code;
     }
 
-    let event_loop = match EventLoop::new() {
-        Ok(event_loop) => event_loop,
-        Err(err) => {
-            error!(error = %err, "failed to create winit event loop");
-            return ExitCode::FAILURE;
-        }
-    };
+    let event_loop =
+        match EventLoop::<egui_winit::accesskit_winit::Event>::with_user_event().build() {
+            Ok(event_loop) => event_loop,
+            Err(err) => {
+                error!(error = %err, "failed to create winit event loop");
+                return ExitCode::FAILURE;
+            }
+        };
     event_loop.set_control_flow(ControlFlow::Poll);
 
     let mut app = match EditorApp::new(build_identity) {
