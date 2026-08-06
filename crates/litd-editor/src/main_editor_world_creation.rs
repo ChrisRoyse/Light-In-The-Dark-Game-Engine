@@ -5,7 +5,6 @@ use litd_editor::{
     asset_placement::{AssetPlacementReport, ContentBrowserAssetRef, place_assets_in_world_record},
     world_creation::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
-        MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
         WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
         write_world_record,
     },

@@ -4,7 +4,7 @@ use litd_editor::world_creation::{
     MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
 };
 
-use super::super::{ERROR, TEXT_DIM};
+use super::super::TEXT_DIM;
 
 pub(super) fn text_field(ui: &mut egui::Ui, label: &str, value: &mut String, compact: bool) {
     if compact {
