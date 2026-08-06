@@ -621,8 +621,7 @@ function Invoke-StaticOnlyStep {
         "check-fsv-idioms.ps1",
         "check-unit-test-boundary.ps1",
         "check-doctrine-refs.ps1",
-        "check-doc-refs.ps1",
-        "check-golden-test-boundary.ps1"
+        "check-doc-refs.ps1"
     )
     foreach ($name in $staticScripts) {
         $script = Join-Path $PSScriptRoot $name
@@ -643,6 +642,20 @@ function Invoke-StaticOnlyStep {
         throw "PRE_PUSH_GATE_FAILED: step=static-only:check-examples exit_code=$LASTEXITCODE"
     }
     Write-Host "PRE_PUSH_GATE_OK step=static-only"
+}
+
+function Invoke-GoldenBoundaryStep {
+    $script = Join-Path $PSScriptRoot "check-golden-test-boundary.ps1"
+    if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
+        throw "PRE_PUSH_GATE_FAILED: step=golden-test-boundary script_not_found=$script"
+    }
+    Write-Host "PRE_PUSH_GATE_START step=golden-test-boundary command=$script"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: step=golden-test-boundary exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=golden-test-boundary"
 }
 
 function Get-WorkspacePackages {
@@ -811,6 +824,11 @@ try {
         Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
         Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_only=$skipLintForRoutineGoldenTestOnly"
     }
+
+    # #1900: boundary enforcement is part of every relevant push classification,
+    # not only the static-only shortcut. This prevents compile-relevant pushes
+    # from bypassing the executable/full-test selection contract.
+    Invoke-GoldenBoundaryStep
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
         Invoke-StaticOnlyStep -CommentOnlyRust:$commentOnlyRust -DeletedTestOnly:$deletedTestOnly
