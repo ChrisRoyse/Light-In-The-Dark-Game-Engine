@@ -1,4 +1,11 @@
-use std::{fs, io::Read, net::TcpStream, time::Duration};
+use std::{
+    fs,
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    path::PathBuf,
+    thread,
+    time::Duration,
+};
 
 use litd_hash::sha256_hex;
 
@@ -226,6 +233,66 @@ fn issue1038_authoritative_server_edges_fail_closed_without_state_drift() {
         duplicate_readback.result["operation"],
         mismatch_after,
         mismatch_error
+    );
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn issue1904_host_failure_persists_failed_operation_and_preserves_package() {
+    let paths = prepare_server_fixture("host-failure");
+    let blocker = TcpListener::bind("127.0.0.1:19750").unwrap();
+    let blocker_thread = thread::spawn(move || {
+        if let Ok((mut stream, _)) = blocker.accept() {
+            let _ = stream.write_all(b"NOT-LITD\n");
+        }
+    });
+
+    let before = read_multiplayer_session_state(&paths.multiplayer_state_path).unwrap();
+    let installed_path = PathBuf::from(
+        &before
+            .state
+            .lobbies
+            .iter()
+            .find(|lobby| lobby.lobby_id == "lobby.authoritative.500")
+            .unwrap()
+            .installed_package_path,
+    );
+    let installed_before = fs::read(&installed_path).unwrap();
+    let error = call_mcp_project_tool(
+        MULTIPLAYER_SESSION_TOOL,
+        start_server_args(&paths, "server.host-failure", "lobby.authoritative.500"),
+    )
+    .unwrap_err()
+    .to_string();
+    blocker_thread.join().unwrap();
+
+    let after = read_multiplayer_session_state(&paths.multiplayer_state_path).unwrap();
+    let failed_operation = after
+        .state
+        .operations
+        .iter()
+        .find(|operation| operation.operation_id == "issue1038-start-server.host-failure")
+        .unwrap();
+    assert_eq!(failed_operation.status, "failed");
+    assert!(
+        failed_operation
+            .error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("listener")
+    );
+    assert_eq!(after.state.server_count, before.state.server_count);
+    assert_eq!(after.state.lobby_count, before.state.lobby_count);
+    assert_eq!(fs::read(&installed_path).unwrap(), installed_before);
+    assert!(
+        error.contains("listener"),
+        "unexpected host failure: {error}"
+    );
+    println!(
+        "issue1904 host_failure operation={} status={} package_sha256={} error={error}",
+        failed_operation.operation_id,
+        failed_operation.status,
+        sha256_hex(&installed_before)
     );
 }
 
