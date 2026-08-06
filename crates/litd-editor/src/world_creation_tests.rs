@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::play::validate_document_playability;
 use crate::scenario::{DayNightCycle, MapOptions, MapRuleset, StartLocationPolicy};
 
 use super::*;
@@ -247,6 +248,45 @@ fn invalid_world_settings_fail_loud_before_persistence() {
     assert!(error.contains("editor.world_creation.properties.playable_bounds.world"));
     assert!(!legacy_state_path.exists());
     assert!(!aster_dir.exists());
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn empty_display_name_fails_loud_before_persistence() {
+    let (_temp_root, legacy_state_path, aster_dir) = test_paths("empty-name");
+    let mut spec = known_spec("calyx://world/issue1901-empty-name", 8, 8);
+    spec.properties.display_name.clear();
+    let before = (legacy_state_path.exists(), aster_dir.exists());
+
+    let error = create_editor_world_record(spec).unwrap_err().to_string();
+
+    let after = (legacy_state_path.exists(), aster_dir.exists());
+    assert!(error.contains("editor.world_creation.properties.required"));
+    assert_eq!(before, after);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn fresh_world_delivery_blocks_without_playable_unit() {
+    let spec = known_spec("calyx://world/issue1901-no-unit", 8, 8);
+    let record = create_editor_world_record(spec).unwrap();
+
+    let error = validate_document_playability(&record.document)
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        error.contains("playable") || error.contains("Unit"),
+        "unexpected error: {error}"
+    );
+    assert!(record.document.objects.contains_key("world"));
+    assert!(
+        record
+            .document
+            .objects
+            .values()
+            .all(|object| object.kind != "Unit")
+    );
 }
 
 #[cfg(feature = "full-tests")]
