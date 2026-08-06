@@ -11,6 +11,9 @@ use crate::mcp_project_tools::{
 
 use crate::mcp_project_social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue};
 
+#[path = "mcp_project_authoritative_server_failure_tests.rs"]
+mod failure_tests;
+
 #[cfg(feature = "full-tests")]
 #[test]
 fn issue1038_authoritative_server_hosting_fsv() {
@@ -241,6 +244,15 @@ fn prepare_server_fixture(label: &str) -> FixturePaths {
 }
 
 fn host_lobby_args(paths: &FixturePaths, content_address: &str) -> Value {
+    host_lobby_args_with_endpoint(paths, content_address, "127.0.0.1", "loopback")
+}
+
+fn host_lobby_args_with_endpoint(
+    paths: &FixturePaths,
+    content_address: &str,
+    host: &str,
+    transport: &str,
+) -> Value {
     json!({
         "request_id": "issue1038-host-lobby-500",
         "requested_by": "litd-editor-issue1038-test",
@@ -257,7 +269,12 @@ fn host_lobby_args(paths: &FixturePaths, content_address: &str) -> Value {
         "content_address": content_address,
         "host_player_id": "player.host",
         "max_players": 500,
-        "endpoint": endpoint("127.0.0.1", "lobby.authoritative.500")
+        "endpoint": {
+            "transport": transport,
+            "host": host,
+            "port": 19750,
+            "path": "/lobby/lobby.authoritative.500"
+        }
     })
 }
 
@@ -271,7 +288,14 @@ fn start_server_args_with_capacity(
     lobby_id: &str,
     max_players: usize,
 ) -> Value {
-    start_server_args_body(paths, server_id, lobby_id, max_players, "127.0.0.1")
+    start_server_args_body(
+        paths,
+        server_id,
+        lobby_id,
+        max_players,
+        "127.0.0.1",
+        "loopback",
+    )
 }
 
 fn start_server_args_with_host(
@@ -280,7 +304,17 @@ fn start_server_args_with_host(
     lobby_id: &str,
     host: &str,
 ) -> Value {
-    start_server_args_body(paths, server_id, lobby_id, 500, host)
+    start_server_args_with_endpoint(paths, server_id, lobby_id, host, "loopback")
+}
+
+fn start_server_args_with_endpoint(
+    paths: &FixturePaths,
+    server_id: &str,
+    lobby_id: &str,
+    host: &str,
+    transport: &str,
+) -> Value {
+    start_server_args_body(paths, server_id, lobby_id, 500, host, transport)
 }
 
 fn start_server_args_body(
@@ -289,6 +323,7 @@ fn start_server_args_body(
     lobby_id: &str,
     max_players: usize,
     host: &str,
+    transport: &str,
 ) -> Value {
     json!({
         "request_id": format!("issue1038-start-{server_id}"),
@@ -307,7 +342,12 @@ fn start_server_args_body(
         "content_address": content_address(paths),
         "host_player_id": "player.host",
         "max_players": max_players,
-        "endpoint": endpoint(host, lobby_id),
+        "endpoint": {
+            "transport": transport,
+            "host": host,
+            "port": 19750,
+            "path": format!("/lobby/{lobby_id}")
+        },
         "deterministic_tick_rate_hz": 64,
         "simulation_probe_ticks": 4,
         "calyx_agent_count": 500
