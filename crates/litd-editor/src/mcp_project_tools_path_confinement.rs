@@ -293,6 +293,7 @@ mod confinement_tests {
         let target = root.join("project-state.json");
         fs::write(&target, b"{}").unwrap();
         let confined = confine_path("state_path", &target, &root).unwrap();
+        assert_eq!(confined, fs::canonicalize(&target).unwrap());
         assert!(
             confined.starts_with(&root),
             "confined {} must stay within root {}",
