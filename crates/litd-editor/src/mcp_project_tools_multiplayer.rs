@@ -32,8 +32,8 @@ pub use self::{
         AuthoritativeServerRecord, AuthoritativeServerStatus, MULTIPLAYER_SESSION_STATE_SCHEMA,
         MULTIPLAYER_SESSION_TOOL, MatchTicketRecord, MatchTicketStatus, MultiplayerAction,
         MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbySlotRecord,
-        MultiplayerLobbyStatus, MultiplayerOperationRecord, MultiplayerSessionState,
-        MultiplayerSessionStateReadback, MultiplayerTransport, PartyRecord, ServerAuthorityMode,
+        MultiplayerLobbyStatus, MultiplayerSessionState, MultiplayerSessionStateReadback,
+        MultiplayerTransport, PartyRecord, ServerAuthorityMode,
     },
 };
 
