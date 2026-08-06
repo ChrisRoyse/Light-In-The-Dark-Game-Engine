@@ -41,7 +41,7 @@ impl EditorApp {
             event_loop,
             self.accesskit_event_loop_proxy.clone(),
         )) {
-            Ok(mut renderer) => {
+            Ok(renderer) => {
                 let info = renderer.info();
                 let shell_evidence = match renderer.shell_evidence() {
                     Ok(evidence) => evidence,
