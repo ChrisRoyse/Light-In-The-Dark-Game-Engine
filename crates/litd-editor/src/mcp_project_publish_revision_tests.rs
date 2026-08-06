@@ -42,7 +42,7 @@ fn issue1903_publish_revision_a_and_b_preserves_project_identity_and_artifacts()
     .unwrap();
     let package_a_sha256 = sha256_hex(&fs::read(&package_a_path).unwrap());
 
-    let mut document_b = document_a;
+    let mut document_b = document_a.clone();
     document_b.revision_id = "issue1156-rev-2".to_string();
     document_b
         .objects
