@@ -200,6 +200,16 @@ impl ApplicationHandler<egui_winit::accesskit_winit::Event> for EditorApp {
         self.handle_resumed(event_loop);
     }
 
+    fn user_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        event: egui_winit::accesskit_winit::Event,
+    ) {
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.handle_accesskit_event(event);
+        }
+    }
+
     fn window_event(
         &mut self,
         event_loop: &ActiveEventLoop,
