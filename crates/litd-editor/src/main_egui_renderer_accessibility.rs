@@ -27,7 +27,7 @@ pub(super) fn create_egui_state(
 use super::EguiEditorRenderer;
 
 impl EguiEditorRenderer {
-    pub(super) fn handle_accesskit_event(&mut self, event: egui_winit::accesskit_winit::Event) {
+    pub(crate) fn handle_accesskit_event(&mut self, event: egui_winit::accesskit_winit::Event) {
         if event.window_id != self.window.id() {
             tracing::warn!(
                 expected_window_id = ?self.window.id(),
