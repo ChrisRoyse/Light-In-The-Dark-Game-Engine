@@ -2,19 +2,25 @@ use super::*;
 
 impl EditorShellRuntime {
     pub(crate) fn world_delivery_controls(&mut self, ui: &mut egui::Ui) {
-        let delivery_error = self
-            .world_creation
-            .active_record
-            .as_ref()
-            .and_then(|record| world_delivery_readiness::error_for(&record.document));
+        let delivery_error = match self.world_creation.active_record.as_ref() {
+            Some(record) => world_delivery_readiness::error_for(&record.document),
+            None => Some(EngineError::UiRenderInvalidConfig {
+                field: "editor.world_delivery.active_world".to_string(),
+                reason: "create or load a persisted world before delivery actions become available"
+                    .to_string(),
+            }),
+        };
         let delivery_ready = delivery_error.is_none();
+        let hosted_ready = self.world_creation.status.starts_with("hosted:")
+            || self.world_creation.status.starts_with("shared:")
+            || self.world_creation.status.starts_with("invited:");
 
         ui.separator();
         ui.label(RichText::new("World delivery").strong().color(TEXT_DIM));
         ui.label(if delivery_ready {
             "Ready: verify, package, publish, and host the active world."
         } else {
-            "Delivery actions are disabled until the active world is playable."
+            "Delivery actions are disabled until a persisted playable world is active."
         });
 
         ui.label(RichText::new("Authoring").strong().color(TEXT_DIM));
@@ -53,12 +59,14 @@ impl EditorShellRuntime {
             {
                 tracing::error!(error = %err, "world publish and host failed");
             }
-            if ui.button("Share Join Link").clicked()
+            let share = ui.add_enabled(hosted_ready, egui::Button::new("Share Join Link"));
+            if share.clicked()
                 && let Err(err) = self.share_hosted_world_command()
             {
                 tracing::error!(error = %err, "world join-link sharing failed");
             }
-            if ui.button("Invite Friend").clicked()
+            let invite = ui.add_enabled(hosted_ready, egui::Button::new("Invite Friend"));
+            if invite.clicked()
                 && let Err(err) = self.invite_friend_to_hosted_world_command()
             {
                 tracing::error!(error = %err, "world friend invite failed");
