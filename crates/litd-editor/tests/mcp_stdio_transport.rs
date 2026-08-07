@@ -118,6 +118,50 @@ fn issue1905_stdio_transport_executes_world_service_and_preserves_edges() {
         true
     );
 
+    let stamp = EditorTerrainStamp::new(
+        "issue1905-valid-terrain-stamp",
+        "raise",
+        litd_engine::math::Transform::IDENTITY,
+        2,
+        2,
+        1.0,
+    );
+    let stamp_response = request(
+        &mut stdin,
+        &mut stdout,
+        json!({
+            "jsonrpc": "2.0",
+            "id": "issue1905-stamp",
+            "method": "tools/call",
+            "params": {
+                "name": "litd.editor.world.apply_terrain_stamp",
+                "arguments": {
+                    "aster_dir": aster_dir,
+                    "request_id": "issue1905-stamp",
+                    "requested_by": "issue1905-stdio-test",
+                    "idempotency_key": "issue1905-stamp-key",
+                    "document_id": document_id,
+                    "stamp": stamp
+                }
+            }
+        }),
+    );
+    assert_eq!(
+        stamp_response["result"]["structuredContent"]["result"]["idempotent_replay"],
+        false
+    );
+    let stamped = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .expect("stdio terrain stamp must persist the updated Aster world row");
+    let stamped_record = parse_world_record(&stamped.bytes).unwrap();
+    assert_eq!(
+        stamped_record
+            .document
+            .terrain_stamps
+            .get("issue1905-valid-terrain-stamp"),
+        Some(&stamp)
+    );
+
     let before_invalid = persisted.bytes;
     let invalid_stamp = EditorTerrainStamp::new(
         "issue1905-invalid-document-stamp",
