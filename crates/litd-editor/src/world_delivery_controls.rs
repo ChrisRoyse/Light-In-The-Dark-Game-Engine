@@ -1,7 +1,7 @@
 use super::*;
 
 impl EditorShellRuntime {
-    pub(super) fn world_delivery_controls(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn world_delivery_controls(&mut self, ui: &mut egui::Ui) {
         let delivery_error = self
             .world_creation
             .active_record
