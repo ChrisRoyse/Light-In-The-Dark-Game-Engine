@@ -162,7 +162,7 @@ fn issue1905_stdio_transport_executes_world_service_and_preserves_edges() {
         Some(&stamp)
     );
 
-    let before_invalid = persisted.bytes;
+    let before_invalid = stamped.bytes;
     let invalid_stamp = EditorTerrainStamp::new(
         "issue1905-invalid-document-stamp",
         "raise",
