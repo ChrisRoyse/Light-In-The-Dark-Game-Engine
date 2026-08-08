@@ -118,7 +118,7 @@ mod tests {
         });
 
         let error = parse_from_lowered_document(&document).unwrap_err();
-        assert_eq!(error.code(), "LITD-GAME-PACKAGE-VALIDATION");
+        assert_eq!(error.code(), "LITD-GAME-PACKAGE-INVALID-CONFIG");
         assert!(error.to_string().contains("future_runtime_option"));
     }
 }
