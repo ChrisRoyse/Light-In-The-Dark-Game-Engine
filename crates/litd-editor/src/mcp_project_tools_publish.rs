@@ -13,7 +13,6 @@ pub(super) use publish_materialize::package_project;
 use publish_materialize::{PublishThumbnailReadback, read_publish_thumbnail};
 
 use crate::{
-    history::stable_fingerprint,
     mcp_tools::McpDomainTool,
     quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package},
 };
@@ -88,7 +87,13 @@ pub(super) fn publish_litdgame(
         );
     }
     let mut state = state_readback.state;
-    let parameter_fingerprint = stable_fingerprint(&parameters)?;
+    let parameter_bytes = serde_json::to_vec(&parameters).map_err(|error| {
+        invalid_mcp_project(
+            "publish.operation.parameters",
+            format!("serialize publish operation parameters: {error}"),
+        )
+    })?;
+    let parameter_fingerprint = sha256_hex(&parameter_bytes);
     let mut resuming_operation = false;
     if let Some(operation) = state
         .publish_operations
