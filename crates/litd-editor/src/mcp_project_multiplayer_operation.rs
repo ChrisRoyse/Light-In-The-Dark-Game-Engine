@@ -83,7 +83,7 @@ pub(super) fn run_operation(
         state.operations.push(MultiplayerOperationRecord {
             operation_id: args.request_id.clone(),
             action: args.action,
-            parameter_fingerprint,
+            parameter_fingerprint: parameter_fingerprint.clone(),
             status: "pending".to_string(),
             result: None,
             error: None,

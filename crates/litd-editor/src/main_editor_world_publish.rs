@@ -16,6 +16,11 @@ use super::*;
 
 #[path = "main_editor_world_invite.rs"]
 mod main_editor_world_invite;
+#[path = "main_editor_world_publish_ids.rs"]
+mod publish_ids;
+use publish_ids::{
+    configured_host, delivery_error, is_loopback_host, publish_id_for_revision, title_for_hub,
+};
 
 const HOST_PORT: u16 = 37_891;
 const MAX_PACKAGE_BYTES: usize = 64 * 1024 * 1024;
@@ -463,46 +468,5 @@ impl WorldPublishPaths {
     fn package_path(&self, publish_id: &str) -> PathBuf {
         self.root
             .join(format!("active_world.{publish_id}.published.litdgame.json"))
-    }
-}
-
-fn publish_id_for_revision(project_id: &str, revision_id: &str) -> String {
-    format!(
-        "publish.world.v1.{}",
-        sha256_hex(format!("{project_id}:{revision_id}").as_bytes())
-    )
-}
-
-fn configured_host() -> Result<String, EngineError> {
-    let host = env::var("LITD_EDITOR_MULTIPLAYER_HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
-    if host.trim().is_empty()
-        || host
-            .chars()
-            .any(|ch| ch.is_whitespace() || matches!(ch, '/' | '?' | '#' | '&' | '='))
-    {
-        return Err(delivery_error(
-            "host",
-            "LITD_EDITOR_MULTIPLAYER_HOST must be a concrete host without URL delimiters",
-        ));
-    }
-    Ok(host)
-}
-
-fn is_loopback_host(host: &str) -> bool {
-    matches!(host, "127.0.0.1" | "localhost" | "::1")
-}
-
-fn title_for_hub(title: &str) -> String {
-    if title.trim().is_empty() {
-        "Untitled World".to_string()
-    } else {
-        title.to_string()
-    }
-}
-
-fn delivery_error(field: &str, reason: impl std::fmt::Display) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.world.publish.{field}"),
-        reason: reason.to_string(),
     }
 }
