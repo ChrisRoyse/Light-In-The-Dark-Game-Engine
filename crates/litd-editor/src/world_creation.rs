@@ -120,7 +120,7 @@ impl Default for EditorWorldProperties {
             playable_bounds: EditorPlayableBounds::default(),
             loading_screen_asset_ref: DEFAULT_WORLD_LOADING_SCREEN.to_string(),
             preview_asset_ref: DEFAULT_WORLD_PREVIEW.to_string(),
-            scenario_options: None,
+            scenario_options: Some(MapOptions::default()),
         }
     }
 }

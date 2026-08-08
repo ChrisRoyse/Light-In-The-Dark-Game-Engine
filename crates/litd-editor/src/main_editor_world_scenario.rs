@@ -1,8 +1,7 @@
 use egui::RichText;
 use litd_editor::history::stable_fingerprint;
 use litd_editor::scenario::{
-    DayNightCycle, MapDescription, MapOptions, MapRuleset, ScenarioDialogDraft,
-    StartLocationPolicy, load_scenario_world_info, save_scenario_world_info,
+    DayNightCycle, MapDescription, MapOptions, MapRuleset, ScenarioDialogDraft, StartLocationPolicy,
 };
 use litd_editor::world_creation::{parse_world_record, write_world_record};
 use litd_engine::EngineError;
@@ -35,6 +34,19 @@ impl Default for WorldScenarioDraft {
             terrain_fog_enabled: true,
             day_night_cycle_enabled: true,
         }
+    }
+}
+
+impl WorldScenarioDraft {
+    pub(super) fn restore_from_options(&mut self, options: Option<&MapOptions>) {
+        let options = options.cloned().unwrap_or_default();
+        self.allow_observers = options.allow_observers;
+        self.hide_minimap_preview = options.hide_minimap_preview;
+        self.mask_partial_vision = options.mask_partial_vision;
+        self.water_waves_cliff_shores = options.water_waves_cliff_shores;
+        self.water_waves_rolling_shores = options.water_waves_rolling_shores;
+        self.terrain_fog_enabled = options.terrain_fog_enabled;
+        self.day_night_cycle_enabled = options.day_night_cycle == DayNightCycle::Enabled;
     }
 }
 
@@ -93,11 +105,24 @@ impl EditorShellRuntime {
                 reason: "canonical world readback did not preserve scenario options".to_string(),
             });
         }
-        let scenario_path = self.world_creation.aster_dir.join("scenario-world-info");
-        save_scenario_world_info(&scenario_path, &world_info)?;
-        let sidecar_readback = load_scenario_world_info(&scenario_path)?;
         let expected = world_info.stable_fingerprint()?;
-        let actual = sidecar_readback.stable_fingerprint()?;
+        let actual = readback
+            .document
+            .world_properties
+            .scenario_options
+            .as_ref()
+            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                field: "editor.world.scenario.readback".to_string(),
+                reason: "canonical world readback omitted scenario options".to_string(),
+            })
+            .and_then(|options| {
+                ScenarioDialogDraft {
+                    metadata: world_info.metadata.clone(),
+                    options: options.clone(),
+                }
+                .apply()
+            })?
+            .stable_fingerprint()?;
         if expected != actual {
             return Err(EngineError::UiRenderInvalidConfig {
                 field: "editor.world.scenario.readback".to_string(),

@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::{
     asset_products::AssetProduct, asset_vault::AssetVaultCatalog, history::EditorDocument,
-    play::PlaySession,
+    play::PlaySession, scenario::MapOptions,
 };
 
 use super::quick_share_types::*;
@@ -53,12 +53,21 @@ pub(crate) fn lower_document_for_runtime(
     let source_provenance =
         build_source_provenance(document, session.build.source_fingerprint.clone())?;
     let lowered_assets = lowered_asset_products(assets)?;
+    let mut world_properties = document.world_properties.clone();
+    // Older persisted documents may omit this field. Normalize that legacy
+    // shape into the canonical package schema before hashing or runtime load.
+    world_properties.scenario_options = Some(
+        world_properties
+            .scenario_options
+            .clone()
+            .unwrap_or_else(MapOptions::default),
+    );
     let lowered = json!({
         "schema": LITD_LOWERED_DOCUMENT_SCHEMA,
         "calyx_document_id": document.calyx_document_id,
         "revision_id": document.revision_id,
         "source_provenance": source_provenance,
-        "world_properties": document.world_properties,
+        "world_properties": world_properties,
         "play_build_fingerprint": play_build_fingerprint,
         "lowered_artifacts": {
             "camera_rig": session.build.camera_rig,

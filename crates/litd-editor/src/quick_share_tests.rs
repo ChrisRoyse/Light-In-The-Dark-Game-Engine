@@ -75,6 +75,14 @@ fn issue1187_quick_share_source_of_truth_fsv() {
         true
     );
     assert_eq!(
+        runtime
+            .scenario_options
+            .as_ref()
+            .unwrap()
+            .terrain_fog_enabled,
+        true
+    );
+    assert_eq!(
         package.source_provenance.source_document_fingerprint,
         stable_fingerprint(&document).unwrap()
     );

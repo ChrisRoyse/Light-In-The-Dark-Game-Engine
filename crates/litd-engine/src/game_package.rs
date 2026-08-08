@@ -12,8 +12,14 @@ use serde_json::Value;
 use crate::EngineError;
 use crate::game_runtime::datasets::{RuntimeDatasetsManifest, validate_runtime_datasets};
 
+#[path = "game_package_scenario.rs"]
+mod game_package_scenario;
 #[path = "game_package_support.rs"]
 mod game_package_support;
+pub use game_package_scenario::{
+    RuntimeDayNightCycle, RuntimeScenarioOptions, RuntimeScenarioRuleset,
+    RuntimeStartLocationPolicy,
+};
 use game_package_support::{
     game_package_error, invalid_game_package, summarize_runtime_document, validate_package_path,
     validate_runtime_package_envelope, validate_token,
@@ -89,6 +95,7 @@ pub struct RuntimePackageReadback {
     pub play_build_fingerprint: String,
     pub manifest_fingerprint: String,
     pub document: Value,
+    pub scenario_options: Option<RuntimeScenarioOptions>,
     pub document_summary: RuntimePackageDocumentSummary,
     pub asset_count: usize,
     pub assets: Vec<RuntimePackageAssetRef>,
@@ -128,6 +135,7 @@ pub struct RuntimeGameRunReport {
     pub document_fingerprint: String,
     pub play_build_fingerprint: String,
     pub document_summary: RuntimePackageDocumentSummary,
+    pub scenario_options: Option<RuntimeScenarioOptions>,
     pub manifest_integrity_verified: bool,
     pub runtime_lock_verified: bool,
     pub playable_on_litd_runtime: bool,
@@ -267,6 +275,7 @@ pub fn inspect_runtime_locked_package_bytes(
         }
     })?;
     validate_runtime_package_envelope(&package, expected_runtime_id)?;
+    let scenario_options = game_package_scenario::parse_from_lowered_document(&package.document)?;
     // #853: a campaign package fails LOUD at package validation for any invalid or
     // missing chapter map reference, tampered embedded map, or corrupted campaign
     // manifest fingerprint — never at play time.
@@ -295,6 +304,7 @@ pub fn inspect_runtime_locked_package_bytes(
         play_build_fingerprint: package.play_build_fingerprint,
         manifest_fingerprint: package.manifest_fingerprint,
         document: package.document,
+        scenario_options,
         document_summary,
         asset_count: package.asset_count,
         assets: package.assets,
@@ -322,6 +332,7 @@ pub fn build_runtime_game_run_report(readback: &RuntimePackageReadback) -> Runti
         document_fingerprint: readback.document_fingerprint.clone(),
         play_build_fingerprint: readback.play_build_fingerprint.clone(),
         document_summary: readback.document_summary.clone(),
+        scenario_options: readback.scenario_options.clone(),
         manifest_integrity_verified: readback.manifest_integrity_verified,
         runtime_lock_verified: readback.runtime_lock_verified,
         playable_on_litd_runtime: readback.playable_on_litd_runtime,
