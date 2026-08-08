@@ -58,6 +58,29 @@ pub(super) fn join_lobby(
 
     let lobby = &state.lobbies[lobby_index];
     validate_lobby_membership(lobby, &[player_id.to_string()])?;
+    let server = state
+        .servers
+        .iter()
+        .find(|server| server.lobby_id == lobby_id)
+        .ok_or_else(|| {
+            multiplayer_error(
+                "join.server",
+                "lobby has no persisted authoritative server with real listener readiness",
+            )
+        })?;
+    if server.status != super::mcp_project_multiplayer_types::AuthoritativeServerStatus::Running
+        || server.project_id != lobby.project_id
+        || server.package_id != lobby.package_id
+        || server.package_sha256 != lobby.package_sha256
+        || server.endpoint != lobby.endpoint
+        || !server.listener_ready
+        || !server.accepting_connections
+    {
+        return Err(multiplayer_error(
+            "join.server",
+            "persisted authoritative server is not package-bound and accepting connections",
+        ));
+    }
     let runtime_report = verify_runtime_package_admission(
         &confined_joining_package_path,
         &lobby.package_id,
@@ -76,6 +99,7 @@ pub(super) fn join_lobby(
         join_id,
         lobby_id: lobby_id.to_string(),
         player_id: player_id.to_string(),
+        server_id: server.server_id.clone(),
         project_id: lobby.project_id.clone(),
         package_id: lobby.package_id.clone(),
         content_address: lobby.content_address.clone(),
@@ -120,6 +144,7 @@ pub(super) fn validate_join_record(record: &JoinRecord) -> Result<(), EngineErro
     validate_id("join.join_id", &record.join_id)?;
     validate_id("join.lobby_id", &record.lobby_id)?;
     validate_id("join.player_id", &record.player_id)?;
+    validate_id("join.server_id", &record.server_id)?;
     validate_id("join.project_id", &record.project_id)?;
     validate_id("join.package_id", &record.package_id)?;
     validate_id("join.content_address", &record.content_address)?;

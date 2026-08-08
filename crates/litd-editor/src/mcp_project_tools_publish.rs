@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::EngineError;
 use litd_hash::sha256_hex;
@@ -14,7 +14,7 @@ use publish_materialize::{PublishThumbnailReadback, read_publish_thumbnail};
 
 use crate::{
     mcp_tools::McpDomainTool,
-    quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package},
+    quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID},
 };
 
 use super::mcp_project_tools_store;
@@ -24,14 +24,18 @@ use super::{
     PublishOperationRecord, PublishedGameRecord, READ_PROJECT_TOOL, call_readback,
     invalid_mcp_project,
     mcp_project_tools_store::{
-        McpProjectState, append_publish_operation, load_or_create_publish_catalog,
-        read_mcp_project_state, read_mcp_project_tool_ledger, read_publish_catalog,
-        write_mcp_project_state, write_publish_catalog,
+        append_publish_operation, load_or_create_publish_catalog, read_mcp_project_state,
+        read_mcp_project_tool_ledger, read_publish_catalog, write_mcp_project_state,
+        write_publish_catalog,
     },
     mcp_project_tools_validation::{
         validate_publish_metadata, validate_published_record, validate_request_identity,
     },
     parse_args, upsert_by, validate_mutating_route,
+};
+use super::mcp_project_publish_operation::{
+    mark_publish_lifecycle_failed, persist_materialized_package,
+    publish_id_from_request_id, reconcile_replayed_publish_state, verify_published_artifact,
 };
 
 const MAX_PUBLISH_THUMBNAIL_BYTES: usize = 8 * 1024 * 1024;
@@ -77,14 +81,16 @@ pub(super) fn publish_litdgame(
                 "publish operation parameters differ from the persisted journal",
             ));
         }
-        return replay_publish(
+        let mut replay = replay_publish(
             &route,
             &args,
             &project,
             thumbnail,
             state_readback,
             operation,
-        );
+        )?;
+        reconcile_replayed_publish_state(&args, &mut replay)?;
+        return Ok(replay);
     }
     let mut state = state_readback.state;
     let parameter_bytes = serde_json::to_vec(&parameters).map_err(|error| {
@@ -107,12 +113,33 @@ pub(super) fn publish_litdgame(
             ));
         }
         match operation.status.as_str() {
-            "pending" => resuming_operation = true,
+            "pending" => {
+                resuming_operation = true;
+                tracing::info!(
+                    target: "litd_editor::mcp_project_tools::publish",
+                    publish_id = %publish_id,
+                    operation_id = %args.request_id,
+                    phase = %operation.phase,
+                    status = "pending",
+                    code = "LITD-PUBLISH-OPERATION-RESUME",
+                    "resuming durable publish operation"
+                );
+            }
             "failed" => {
                 operation.status = "pending".to_string();
                 operation.error = None;
+                let phase = operation.phase.clone();
                 state.update_count = state.update_count.saturating_add(1);
                 write_mcp_project_state(&args.state_path, &state)?;
+                tracing::info!(
+                    target: "litd_editor::mcp_project_tools::publish",
+                    publish_id = %publish_id,
+                    operation_id = %args.request_id,
+                    phase = %phase,
+                    status = "pending",
+                    code = "LITD-PUBLISH-OPERATION-RETRY",
+                    "retrying failed durable publish operation with the same idempotency key"
+                );
                 resuming_operation = true;
             }
             "succeeded" => {
@@ -134,13 +161,28 @@ pub(super) fn publish_litdgame(
             .push(PublishLifecycleOperationRecord {
                 operation_id: args.request_id.clone(),
                 publish_id: publish_id.clone(),
-                parameter_fingerprint,
+                parameter_fingerprint: parameter_fingerprint.clone(),
+                phase: "prepared".to_string(),
                 status: "pending".to_string(),
+                package_id: None,
+                package_sha256: None,
+                package_path: None,
+                package_bytes: None,
                 result: None,
                 error: None,
             });
         state.update_count = state.update_count.saturating_add(1);
         write_mcp_project_state(&args.state_path, &state)?;
+        tracing::info!(
+            target: "litd_editor::mcp_project_tools::publish",
+            publish_id = %publish_id,
+            operation_id = %args.request_id,
+            parameter_fingerprint = %parameter_fingerprint,
+            phase = "prepared",
+            status = "pending",
+            code = "LITD-PUBLISH-OPERATION-PREPARED",
+            "durable publish operation prepared before package materialization"
+        );
     }
     if Path::new(&args.package_path).exists() && !resuming_operation {
         return Err(mark_publish_lifecycle_failed(
@@ -171,7 +213,28 @@ pub(super) fn publish_litdgame(
             ));
         }
     };
-    let publish_record = publish_record(&args, &project, &thumbnail, &package_record, &publish_id)?;
+    if let Err(error) =
+        persist_materialized_package(&args, &mut state, &publish_id, &package_record)
+    {
+        return Err(mark_publish_lifecycle_failed(
+            &args,
+            &mut state,
+            &publish_id,
+            error,
+        ));
+    }
+    let publish_record =
+        match publish_record(&args, &project, &thumbnail, &package_record, &publish_id) {
+            Ok(record) => record,
+            Err(error) => {
+                return Err(mark_publish_lifecycle_failed(
+                    &args,
+                    &mut state,
+                    &publish_id,
+                    error,
+                ));
+            }
+        };
     upsert_by(
         &mut state.packages,
         |existing| existing.package_id == package_record.package_id,
@@ -182,8 +245,15 @@ pub(super) fn publish_litdgame(
         |existing| existing.publish_id == publish_record.publish_id,
         publish_record.clone(),
     );
+    if let Some(operation) = state
+        .publish_operations
+        .iter_mut()
+        .find(|operation| operation.publish_id == publish_record.publish_id)
+    {
+        operation.phase = "state_committed".to_string();
+    }
     state.update_count = state.update_count.saturating_add(1);
-    let (state_readback, _) = match super::write_state_and_ledger(
+    let (mut state_readback, _) = match super::write_state_and_ledger(
         &route,
         &args.state_path,
         &args.ledger_path,
@@ -227,7 +297,18 @@ pub(super) fn publish_litdgame(
             error,
         ));
     }
-    let mut catalog = load_or_create_publish_catalog(&args.catalog_path, "local-litd-ecosystem")?;
+    let mut catalog =
+        match load_or_create_publish_catalog(&args.catalog_path, "local-litd-ecosystem") {
+            Ok(catalog) => catalog,
+            Err(error) => {
+                return Err(mark_publish_lifecycle_failed(
+                    &args,
+                    &mut state,
+                    &publish_record.publish_id,
+                    error,
+                ));
+            }
+        };
     upsert_by(
         &mut catalog.entries,
         |existing| existing.publish_id == publish_record.publish_id,
@@ -235,6 +316,25 @@ pub(super) fn publish_litdgame(
     );
     catalog.entry_count = catalog.entries.len();
     let catalog_readback = match write_publish_catalog(&args.catalog_path, &catalog) {
+        Ok(readback) => readback,
+        Err(error) => {
+            return Err(mark_publish_lifecycle_failed(
+                &args,
+                &mut state,
+                &publish_record.publish_id,
+                error,
+            ));
+        }
+    };
+    if let Some(operation) = state
+        .publish_operations
+        .iter_mut()
+        .find(|operation| operation.publish_id == publish_record.publish_id)
+    {
+        operation.phase = "catalog_committed".to_string();
+    }
+    state.update_count = state.update_count.saturating_add(1);
+    state_readback = match write_mcp_project_state(&args.state_path, &state) {
         Ok(readback) => readback,
         Err(error) => {
             return Err(mark_publish_lifecycle_failed(
@@ -273,10 +373,21 @@ pub(super) fn publish_litdgame(
         .find(|operation| operation.publish_id == publish_record.publish_id)
         .ok_or_else(|| invalid_mcp_project("publish.operation", "pending operation disappeared"))?;
     operation.status = "succeeded".to_string();
+    operation.phase = "completed".to_string();
     operation.result = Some(publish_record.clone());
     operation.error = None;
     state.update_count = state.update_count.saturating_add(1);
     let final_state_readback = write_mcp_project_state(&args.state_path, &state)?;
+    tracing::info!(
+        target: "litd_editor::mcp_project_tools::publish",
+        publish_id = %publish_record.publish_id,
+        package_id = %publish_record.package_id,
+        package_sha256 = %publish_record.package_sha256,
+        phase = "completed",
+        status = "succeeded",
+        code = "LITD-PUBLISH-OPERATION-COMPLETED",
+        "durable package-bound publish operation completed"
+    );
     Ok(publish_readback(
         &route,
         package_record,
@@ -286,32 +397,6 @@ pub(super) fn publish_litdgame(
         final_state_readback,
         ledger_readback,
     ))
-}
-
-fn mark_publish_lifecycle_failed(
-    args: &PublishLitdGameArgs,
-    state: &mut McpProjectState,
-    publish_id: &str,
-    error: EngineError,
-) -> EngineError {
-    let reason = error.to_string();
-    let Some(operation) = state
-        .publish_operations
-        .iter_mut()
-        .find(|operation| operation.publish_id == publish_id)
-    else {
-        return error;
-    };
-    operation.status = "failed".to_string();
-    operation.error = Some(reason.clone());
-    state.update_count = state.update_count.saturating_add(1);
-    match write_mcp_project_state(&args.state_path, state) {
-        Ok(_) => error,
-        Err(persist_error) => invalid_mcp_project(
-            "publish.failure_persist",
-            format!("{reason}; failed to persist failed operation: {persist_error}"),
-        ),
-    }
 }
 
 fn require_durable_project(
@@ -407,28 +492,6 @@ fn publish_record(
     };
     validate_published_record(&record)?;
     Ok(record)
-}
-
-fn verify_published_artifact(package: &LitdGamePackageRecord) -> Result<(), EngineError> {
-    let path = Path::new(&package.package_path);
-    let bytes = fs::read(path).map_err(|error| {
-        invalid_mcp_project(
-            "publish.replay.package",
-            format!("read {}: {error}", path.display()),
-        )
-    })?;
-    if sha256_hex(&bytes) != package.package_sha256 || bytes.len() != package.package_bytes {
-        return Err(invalid_mcp_project(
-            "publish.replay.package",
-            "package bytes or SHA-256 differ from the durable artifact record",
-        ));
-    }
-    load_quick_share_package(path, LITD_RUNTIME_ID, "mcp.project.publish.replay")?;
-    Ok(())
-}
-
-fn publish_id_from_request_id(request_id: &str) -> String {
-    format!("litd.publish.{request_id}")
 }
 
 fn content_address_for_package(package_sha256: &str) -> String {

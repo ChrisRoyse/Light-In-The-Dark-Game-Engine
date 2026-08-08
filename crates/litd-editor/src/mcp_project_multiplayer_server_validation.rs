@@ -39,6 +39,10 @@ pub(super) fn validate_server_record(
         || record.installed_package_sha256 != record.package_sha256
         || record.package_bytes == 0
         || record.installed_package_bytes != record.package_bytes
+        || record.bound_endpoint.trim().is_empty()
+        || record.protocol != "LITD-MULTIPLAYER/1"
+        || !record.listener_ready
+        || !record.accepting_connections
         || !record.runtime_lock_verified
         || !record.playable_on_litd_runtime
         || !record.calyx_agent_fleet_enabled

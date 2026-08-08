@@ -223,11 +223,25 @@ pub struct PublishLifecycleOperationRecord {
     pub operation_id: String,
     pub publish_id: String,
     pub parameter_fingerprint: String,
+    #[serde(default = "default_publish_operation_phase")]
+    pub phase: String,
     pub status: String,
+    #[serde(default)]
+    pub package_id: Option<String>,
+    #[serde(default)]
+    pub package_sha256: Option<String>,
+    #[serde(default)]
+    pub package_path: Option<String>,
+    #[serde(default)]
+    pub package_bytes: Option<usize>,
     #[serde(default)]
     pub result: Option<PublishedGameRecord>,
     #[serde(default)]
     pub error: Option<String>,
+}
+
+fn default_publish_operation_phase() -> String {
+    "prepared".to_string()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

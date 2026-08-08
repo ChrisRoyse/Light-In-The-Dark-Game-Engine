@@ -52,7 +52,11 @@ pub fn start_authoritative_server(
                     .endpoint
                     .as_ref()
                     .ok_or_else(|| multiplayer_error("server.endpoint", "endpoint is required"))?
-            && existing.max_players == required_usize(args.max_players, "max_players")?;
+            && existing.max_players == required_usize(args.max_players, "max_players")?
+            && Some(existing.deterministic_tick_rate_hz) == args.deterministic_tick_rate_hz
+            && Some(existing.simulation_probe_ticks) == args.simulation_probe_ticks
+            && Some(existing.calyx_agent_count) == args.calyx_agent_count
+            && existing.started_by == args.requested_by;
         if same_operation {
             return Ok(json!({
                 "authoritative_server": existing,
@@ -186,8 +190,8 @@ pub fn start_authoritative_server(
     let budget_readback = &budget_ledger.readback;
     let play_build_fingerprint = stable_fingerprint(&session.build)?;
     let max_elapsed_micros = (budget_readback.max_elapsed_ms * 1000.0).ceil().max(1.0) as u64;
-    let bound_endpoint = format!("{}:{}", endpoint.host, endpoint.port);
-    ensure_host_listener(server_id, &endpoint, &lobby.project_id, &lobby.package_id)?;
+    let bound_endpoint =
+        ensure_host_listener(server_id, &endpoint, &lobby.project_id, &lobby.package_id)?;
     probe_host_listener_for_package(&endpoint, &lobby.project_id, &lobby.package_id)?;
 
     let server = AuthoritativeServerRecord {
@@ -268,9 +272,15 @@ fn ensure_host_listener(
     endpoint: &super::mcp_project_multiplayer_types::MultiplayerEndpoint,
     project_id: &str,
     package_id: &str,
-) -> Result<(), EngineError> {
+) -> Result<String, EngineError> {
+    if probe_host_listener_for_package(endpoint, project_id, package_id).is_ok() {
+        return Ok(format!("{}:{}", endpoint.host, endpoint.port));
+    }
     if probe_host_listener(endpoint).is_ok() {
-        return Ok(());
+        return Err(multiplayer_error(
+            "server.listener.package_identity",
+            "an accepting listener already owns the endpoint but serves a different package",
+        ));
     }
     let bound_endpoint = format!("{}:{}", endpoint.host, endpoint.port);
     let listener = TcpListener::bind((endpoint.host.as_str(), endpoint.port)).map_err(|error| {
@@ -279,8 +289,13 @@ fn ensure_host_listener(
             format!("bind {bound_endpoint}: {error}"),
         )
     })?;
+    let bound_endpoint = listener
+        .local_addr()
+        .map_err(|error| multiplayer_error("server.listener.local_addr", error.to_string()))?
+        .to_string();
     let listener_thread_id = server_id.to_string();
     let package_handshake = format!("PACKAGE project_id={project_id} package_id={package_id}\n");
+    let listener_readiness_endpoint = bound_endpoint.clone();
     std::thread::Builder::new()
         .name(format!("litd-host-{listener_thread_id}"))
         .spawn(move || {
@@ -290,6 +305,7 @@ fn ensure_host_listener(
                         if let Err(error) = super::mcp_project_multiplayer_protocol::handle_host_connection(
                             stream,
                             &package_handshake,
+                            &listener_readiness_endpoint,
                             &listener_thread_id,
                         ) {
                             tracing::error!(
@@ -307,7 +323,7 @@ fn ensure_host_listener(
             }
         })
         .map_err(|error| multiplayer_error("server.listener.start", error.to_string()))?;
-    Ok(())
+    Ok(bound_endpoint)
 }
 
 pub(super) fn probe_host_listener(
