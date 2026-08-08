@@ -98,6 +98,19 @@ if ($missingFeatures.Count -gt 0) {
 }
 
 $gateText = Get-Content -LiteralPath (Join-Path $PSScriptRoot "pre-push-gate.ps1") -Raw
+$gameCliBranch = [regex]::Match(
+    $gateText,
+    '(?s)if \(\$ChangedOnly -and -not \$FullTests -and \$changeSet\.Mode -eq "game-cli"\) \{(?<body>.*?)\n\s*\}'
+)
+if (-not $gameCliBranch.Success) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED game_cli_branch_missing"
+}
+$gameCliBody = $gameCliBranch.Groups["body"].Value
+$gameCliBoundaryIndex = $gameCliBody.IndexOf("Invoke-GoldenBoundaryStep", [System.StringComparison]::Ordinal)
+$gameCliFastPathIndex = $gameCliBody.IndexOf("Invoke-GameCliFastPath", [System.StringComparison]::Ordinal)
+if ($gameCliBoundaryIndex -lt 0 -or $gameCliFastPathIndex -lt 0 -or $gameCliBoundaryIndex -gt $gameCliFastPathIndex) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED game_cli_boundary_must_run_before_fast_path"
+}
 $missingGatePackages = @(
     foreach ($package in $packages) {
         if ($gateText -notmatch [regex]::Escape('"' + $package + '"')) {

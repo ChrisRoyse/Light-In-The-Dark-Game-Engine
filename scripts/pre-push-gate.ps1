@@ -709,6 +709,10 @@ try {
     }
 
     if ($ChangedOnly -and -not $FullTests -and $changeSet.Mode -eq "game-cli") {
+        # #1900: this fast path is still a relevant push classification. Run the
+        # boundary contract before returning so game-cli-only changes cannot
+        # bypass executable/full-test coverage enforcement.
+        Invoke-GoldenBoundaryStep
         Invoke-GameCliFastPath
         $overallStopwatch.Stop()
         Write-Host ""
