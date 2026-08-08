@@ -21,6 +21,7 @@ pub enum QuickShareHostMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QuickShareEndpoint {
     pub mode: QuickShareHostMode,
     pub host: String,
@@ -38,6 +39,7 @@ pub struct QuickShareBuildRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QuickShareAssetRef {
     pub product_id: String,
     pub source_relative_path: String,
@@ -46,6 +48,7 @@ pub struct QuickShareAssetRef {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QuickShareSourceProvenance {
     pub calyx_document_id: String,
     pub revision_id: String,
@@ -53,6 +56,7 @@ pub struct QuickShareSourceProvenance {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QuickSharePackage {
     pub schema: String,
     pub share_id: String,

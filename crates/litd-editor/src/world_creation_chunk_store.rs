@@ -6,13 +6,15 @@ use super::{EditorWorldRecord, invalid_world_creation, validate_world_record};
 
 pub(super) const WORLD_ASTER_MANIFEST_COLUMN: &[u8] = b"world_record_manifest_json";
 pub(super) const WORLD_ASTER_CHUNK_COLUMN_PREFIX: &str = "world_record_chunk";
-pub(super) const WORLD_ASTER_CHUNK_SCHEMA: &str = "litd.editor.world_record.chunks.v1";
+pub(super) const WORLD_ASTER_CHUNK_SCHEMA: &str = "litd.editor.world_record.chunks.v2";
 pub(super) const WORLD_ASTER_LEGACY_SCHEMA: &str = "litd.editor.world_record.legacy_single_cell.v1";
 pub(super) const WORLD_ASTER_CHUNK_SIZE: usize = 256 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct WorldRecordChunkManifest {
     pub schema: String,
+    pub project_id: String,
     pub calyx_document_id: String,
     pub document_fingerprint: String,
     pub total_bytes: usize,
@@ -34,6 +36,7 @@ pub(super) fn build_chunk_manifest(
     let chunk_count = bytes.chunks(WORLD_ASTER_CHUNK_SIZE).count();
     let manifest = WorldRecordChunkManifest {
         schema: WORLD_ASTER_CHUNK_SCHEMA.to_string(),
+        project_id: record.project_id.clone(),
         calyx_document_id: record.spec.calyx_document_id.clone(),
         document_fingerprint: record.document_fingerprint.clone(),
         total_bytes: bytes.len(),
@@ -44,7 +47,7 @@ pub(super) fn build_chunk_manifest(
             .map(|index| chunk_column_name(&sha256, index))
             .collect(),
     };
-    manifest.validate(&record.spec.calyx_document_id)?;
+    manifest.validate(&record.project_id, &record.spec.calyx_document_id)?;
     Ok(manifest)
 }
 
@@ -67,7 +70,8 @@ pub(super) fn parse_chunk_manifest(
             reason: format!("parse world chunk manifest: {error}"),
         }
     })?;
-    manifest.validate(calyx_document_id)?;
+    let project_id = super::super::project_id_for_document_id(calyx_document_id)?;
+    manifest.validate(&project_id, calyx_document_id)?;
     Ok(manifest)
 }
 
@@ -144,13 +148,7 @@ pub(super) fn verify_world_record_bytes(
     bytes: &[u8],
     expected_fingerprint: Option<&str>,
 ) -> Result<String, EngineError> {
-    let record = serde_json::from_slice::<EditorWorldRecord>(bytes).map_err(|error| {
-        EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("parse world record readback: {error}"),
-        }
-    })?;
-    validate_world_record(&record)?;
+    let record = super::parse_world_record(bytes)?;
     if record.spec.calyx_document_id != calyx_document_id {
         return invalid_world_creation(
             "aster.readback.document_id",
@@ -175,11 +173,24 @@ pub(super) fn verify_world_record_bytes(
 }
 
 impl WorldRecordChunkManifest {
-    fn validate(&self, requested_document_id: &str) -> Result<(), EngineError> {
+    fn validate(
+        &self,
+        requested_project_id: &str,
+        requested_document_id: &str,
+    ) -> Result<(), EngineError> {
         if self.schema != WORLD_ASTER_CHUNK_SCHEMA {
             return invalid_world_creation(
                 "aster.manifest.schema",
                 format!("unsupported world chunk manifest schema {}", self.schema),
+            );
+        }
+        if self.project_id != requested_project_id {
+            return invalid_world_creation(
+                "aster.manifest.project_id",
+                format!(
+                    "manifest project id {} != requested {}",
+                    self.project_id, requested_project_id
+                ),
             );
         }
         if self.calyx_document_id != requested_document_id {

@@ -174,6 +174,102 @@ fn issue1187_edges_fail_closed() {
     );
 }
 
+#[cfg(feature = "full-tests")]
+#[test]
+fn issue1902_two_world_options_survive_package_and_runtime_readback() {
+    let root = test_root("issue1902-two-worlds");
+    fs::create_dir_all(&root).unwrap();
+    let first_options = MapOptions {
+        terrain_fog_enabled: true,
+        day_night_cycle: crate::scenario::DayNightCycle::Enabled,
+        ..MapOptions::default()
+    };
+    let second_options = MapOptions {
+        allow_observers: false,
+        hide_minimap_preview: true,
+        terrain_fog_enabled: false,
+        day_night_cycle: crate::scenario::DayNightCycle::Disabled,
+        ..MapOptions::default()
+    };
+    let cases = vec![
+        (
+            "issue1902-world-a",
+            fixture_document_for_id("calyx://world/issue1902-world-a", &first_options),
+            first_options,
+        ),
+        (
+            "issue1902-world-b",
+            fixture_document_for_id("calyx://world/issue1902-world-b", &second_options),
+            second_options,
+        ),
+    ];
+    let mut package_proofs = Vec::new();
+    for (label, document, expected_options) in cases {
+        let package = build_quick_share_package(&document, &request(label, 128 * 1024)).unwrap();
+        let package_path = root.join(format!("{label}.litdgame.json"));
+        let writeback = write_quick_share_package(&package_path, &package, 128 * 1024).unwrap();
+        let disk_bytes = fs::read(&package_path).unwrap();
+        let editor_readback = parse_quick_share_package(&disk_bytes).unwrap();
+        let runtime_readback =
+            litd_engine::game_package::load_runtime_locked_package(&package_path, "litd-game-cli")
+                .unwrap();
+        let encoded_options = serde_json::to_value(&expected_options).unwrap();
+
+        println!(
+            "issue1902 package label={} before_write doc={} after_editor doc={} runtime fog={} day_night={:?} bytes={} sha256={} fingerprint={}",
+            label,
+            document.calyx_document_id,
+            editor_readback.document["calyx_document_id"],
+            runtime_readback
+                .scenario_options
+                .as_ref()
+                .unwrap()
+                .terrain_fog_enabled,
+            runtime_readback
+                .scenario_options
+                .as_ref()
+                .unwrap()
+                .day_night_cycle,
+            writeback.bytes,
+            writeback.sha256,
+            runtime_readback.document_fingerprint
+        );
+
+        assert_eq!(
+            editor_readback.document["world_properties"]["scenario_options"],
+            encoded_options
+        );
+        assert_eq!(
+            serde_json::to_value(runtime_readback.scenario_options.as_ref().unwrap()).unwrap(),
+            encoded_options
+        );
+        assert_eq!(
+            runtime_readback.document_fingerprint,
+            package.document_fingerprint
+        );
+        package_proofs.push((package.package_id, writeback.sha256));
+    }
+    assert_ne!(package_proofs[0].0, package_proofs[1].0);
+    assert_ne!(package_proofs[0].1, package_proofs[1].1);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn issue1902_unknown_package_field_fails_closed_during_editor_readback() {
+    let package = build_quick_share_package(
+        &fixture_document(),
+        &request("issue1902-unknown-package", 128 * 1024),
+    )
+    .unwrap();
+    let mut encoded = serde_json::to_value(&package).unwrap();
+    encoded["future_package_field"] = serde_json::json!(true);
+    let error = parse_quick_share_package(&serde_json::to_vec(&encoded).unwrap())
+        .unwrap_err()
+        .to_string();
+    println!("issue1902 package schema before=known_package after={error}");
+    assert!(error.contains("unknown field"));
+}
+
 fn request(share_id: &str, max_package_bytes: usize) -> QuickShareBuildRequest {
     QuickShareBuildRequest::new(
         share_id,
@@ -184,8 +280,15 @@ fn request(share_id: &str, max_package_bytes: usize) -> QuickShareBuildRequest {
 }
 
 fn fixture_document() -> EditorDocument {
-    let mut document =
-        EditorDocument::new("calyx://world/issue1187-quick-share", "issue1187-rev-1").unwrap();
+    fixture_document_for_id(
+        "calyx://world/issue1187-quick-share",
+        &MapOptions::default(),
+    )
+}
+
+fn fixture_document_for_id(document_id: &str, options: &MapOptions) -> EditorDocument {
+    let mut document = EditorDocument::new(document_id, "issue1187-rev-1").unwrap();
+    document.world_properties.scenario_options = Some(options.clone());
     document
         .upsert_object(EditorObject::new(
             "world",

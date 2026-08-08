@@ -107,6 +107,90 @@ fn chunk_sha_mismatch_fails_loud_after_reassembly() {
     assert!(error.contains("editor.world_creation.aster.chunk.sha256"));
 }
 
+#[cfg(feature = "full-tests")]
+#[test]
+fn project_row_address_is_stable_across_world_revisions() {
+    let root = temp_root("project-row-revisions");
+    let aster_dir = root.join("aster");
+    let mut revision_a = known_spec("calyx://world/issue1902-row-stable");
+    revision_a.revision_id = "issue1902-row-revision-a".to_string();
+    let mut revision_b = revision_a.clone();
+    revision_b.revision_id = "issue1902-row-revision-b".to_string();
+    revision_b
+        .properties
+        .scenario_options
+        .as_mut()
+        .unwrap()
+        .terrain_fog_enabled = false;
+
+    let record_a = create_editor_world_record(revision_a.clone()).unwrap();
+    let write_a = write_world_record(&aster_dir, &record_a).unwrap();
+    let read_a = read_world_record(&aster_dir, &revision_a.calyx_document_id)
+        .unwrap()
+        .unwrap();
+    let record_b = create_editor_world_record(revision_b.clone()).unwrap();
+    let write_b = write_world_record(&aster_dir, &record_b).unwrap();
+    let read_b = read_world_record(&aster_dir, &revision_b.calyx_document_id)
+        .unwrap()
+        .unwrap();
+    let expected_row = format!("{WORLD_ASTER_ROW_PREFIX}{}", record_a.project_id);
+
+    println!(
+        "issue1902 row before project_id={} row={} revision={} after project_id={} row={} revision={} fog={}",
+        read_a.project_id,
+        String::from_utf8(row_key(&revision_a.calyx_document_id).unwrap()).unwrap(),
+        revision_a.revision_id,
+        read_b.project_id,
+        String::from_utf8(row_key(&revision_b.calyx_document_id).unwrap()).unwrap(),
+        revision_b.revision_id,
+        parse_world_record(&read_b.bytes)
+            .unwrap()
+            .spec
+            .properties
+            .scenario_options
+            .unwrap()
+            .terrain_fog_enabled
+    );
+
+    assert_eq!(record_a.project_id, record_b.project_id);
+    assert_eq!(read_a.project_id, record_a.project_id);
+    assert_eq!(read_b.project_id, record_b.project_id);
+    assert_eq!(
+        String::from_utf8(row_key(&revision_a.calyx_document_id).unwrap()).unwrap(),
+        expected_row
+    );
+    assert_eq!(
+        row_key(&revision_a.calyx_document_id).unwrap(),
+        row_key(&revision_b.calyx_document_id).unwrap()
+    );
+    assert_ne!(write_a.document_fingerprint, write_b.document_fingerprint);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn unknown_canonical_world_fields_fail_closed_before_readback() {
+    let record = create_editor_world_record(known_spec("calyx://world/issue1902-schema")).unwrap();
+
+    let mut outer = serde_json::to_value(&record).unwrap();
+    outer["future_record_field"] = serde_json::json!(true);
+    let outer_error = parse_world_record(&serde_json::to_vec(&outer).unwrap())
+        .unwrap_err()
+        .to_string();
+
+    let mut nested = serde_json::to_value(&record).unwrap();
+    nested["document"]["world_properties"]["future_runtime_option"] = serde_json::json!(true);
+    let nested_error = parse_world_record(&serde_json::to_vec(&nested).unwrap())
+        .unwrap_err()
+        .to_string();
+
+    println!(
+        "issue1902 schema before=known_record after_outer={} after_nested={}",
+        outer_error, nested_error
+    );
+    assert!(outer_error.contains("schema.unknown_field"));
+    assert!(nested_error.contains("schema.unknown_field"));
+}
+
 fn known_spec(document_id: &str) -> EditorWorldCreationSpec {
     EditorWorldCreationSpec {
         calyx_document_id: document_id.to_string(),

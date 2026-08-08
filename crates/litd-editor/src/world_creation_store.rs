@@ -34,6 +34,7 @@ const WORLD_VAULT_PURPOSE: &[u8] = b"litd-editor-world-creation-issue1210";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldAsterReadback {
     pub bytes: Vec<u8>,
+    pub project_id: String,
     pub seq: u64,
     pub graph_rows: usize,
     pub cell_key: String,
@@ -85,6 +86,7 @@ pub fn read_world_record(
     let column = PlainColumn::new(&vault, WORLD_ASTER_COLLECTION)
         .map_err(|error| world_store_error("aster.column", error))?;
     let seq = vault.latest_seq();
+    let project_id = super::project_id_for_document_id(calyx_document_id)?;
     let row_key = row_key(calyx_document_id)?;
     let manifest = column
         .get(seq, &row_key, WORLD_ASTER_MANIFEST_COLUMN)
@@ -95,6 +97,7 @@ pub fn read_world_record(
             &column,
             seq,
             &row_key,
+            &project_id,
             calyx_document_id,
             &manifest_bytes,
         )
@@ -119,6 +122,7 @@ pub fn read_world_record(
         manifest_bytes: 0,
         chunk_columns: Vec::new(),
         bytes,
+        project_id,
         seq,
         graph_rows: raw.len(),
         cell_key: "loaded".to_string(),
@@ -127,7 +131,14 @@ pub fn read_world_record(
 }
 
 pub fn parse_world_record(bytes: &[u8]) -> Result<EditorWorldRecord, EngineError> {
-    let record = serde_json::from_slice::<EditorWorldRecord>(bytes).map_err(|error| {
+    let value = serde_json::from_slice::<serde_json::Value>(bytes).map_err(|error| {
+        EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("parse world record: {error}"),
+        }
+    })?;
+    reject_unknown_canonical_fields(&value)?;
+    let record = serde_json::from_value::<EditorWorldRecord>(value).map_err(|error| {
         EngineError::SerializationFailed {
             format: "json",
             reason: format!("parse world record: {error}"),
@@ -146,6 +157,7 @@ fn write_aster_record(
     let column = PlainColumn::new(&vault, WORLD_ASTER_COLLECTION)
         .map_err(|error| world_store_error("aster.column", error))?;
     let row_key = row_key(&record.spec.calyx_document_id)?;
+    let project_id = super::project_id_for_document_id(&record.spec.calyx_document_id)?;
     let manifest = build_chunk_manifest(record, bytes)?;
     let mut expected_graph_rows = Vec::new();
     for (index, chunk) in bytes.chunks(WORLD_ASTER_CHUNK_SIZE).enumerate() {
@@ -214,6 +226,7 @@ fn write_aster_record(
         &column,
         commit.seq,
         &row_key,
+        &project_id,
         &record.spec.calyx_document_id,
         &value,
     )
@@ -230,6 +243,7 @@ fn read_chunked_aster_record(
     column: &PlainColumn<SystemClock>,
     seq: u64,
     row_key: &[u8],
+    project_id: &str,
     calyx_document_id: &str,
     manifest_bytes: &[u8],
 ) -> Result<WorldAsterReadback, EngineError> {
@@ -258,6 +272,7 @@ fn read_chunked_aster_record(
         .map_err(|error| world_store_error("aster.graph_scan", error))?;
     Ok(WorldAsterReadback {
         bytes,
+        project_id: project_id.to_string(),
         seq,
         graph_rows: raw.len(),
         cell_key: "manifest".to_string(),
@@ -300,10 +315,116 @@ fn open_aster(dir: &Path) -> Result<AsterVault<SystemClock>, EngineError> {
 }
 
 fn row_key(calyx_document_id: &str) -> Result<Vec<u8>, EngineError> {
-    if calyx_document_id.trim().is_empty() {
-        return invalid_world_creation("aster.row", "calyx_document_id must be non-empty");
+    let project_id = super::project_id_for_document_id(calyx_document_id)?;
+    Ok(format!("{WORLD_ASTER_ROW_PREFIX}{project_id}").into_bytes())
+}
+
+fn reject_unknown_canonical_fields(value: &serde_json::Value) -> Result<(), EngineError> {
+    let record = value
+        .as_object()
+        .ok_or_else(|| EngineError::SerializationFailed {
+            format: "json",
+            reason: "canonical world record must be a JSON object".to_string(),
+        })?;
+    reject_unknown_fields(
+        "record",
+        record,
+        &[
+            "schema_version",
+            "source_issue",
+            "record_kind",
+            "capability_operation_id",
+            "readback_tool_name",
+            "project_id",
+            "idempotency_records",
+            "spec",
+            "document",
+            "document_fingerprint",
+            "terrain_cell_count",
+            "default_tile_count",
+            "playable_region_id",
+            "summary",
+        ],
+    )?;
+    let spec = required_object(record, "spec")?;
+    reject_unknown_fields(
+        "record.spec",
+        spec,
+        &["calyx_document_id", "revision_id", "properties"],
+    )?;
+    let properties = required_object(spec, "properties")?;
+    reject_world_properties_fields("record.spec.properties", properties)?;
+    let document = required_object(record, "document")?;
+    if let Some(document_properties) = document.get("world_properties") {
+        let properties =
+            document_properties
+                .as_object()
+                .ok_or_else(|| EngineError::SerializationFailed {
+                    format: "json",
+                    reason:
+                        "canonical world record document.world_properties must be a JSON object"
+                            .to_string(),
+                })?;
+        reject_world_properties_fields("record.document.world_properties", properties)?;
     }
-    Ok(format!("{WORLD_ASTER_ROW_PREFIX}{calyx_document_id}").into_bytes())
+    Ok(())
+}
+
+fn reject_world_properties_fields(
+    path: &str,
+    properties: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(), EngineError> {
+    reject_unknown_fields(
+        path,
+        properties,
+        &[
+            "display_name",
+            "description",
+            "width_tiles",
+            "height_tiles",
+            "tileset_id",
+            "initial_tile_id",
+            "initial_cliff_type",
+            "initial_cliff_level",
+            "water_level",
+            "random_height_seed",
+            "playable_bounds",
+            "loading_screen_asset_ref",
+            "preview_asset_ref",
+            "initial_playable_unit_model_path",
+            "scenario_options",
+        ],
+    )
+}
+
+fn required_object<'a>(
+    parent: &'a serde_json::Map<String, serde_json::Value>,
+    field: &str,
+) -> Result<&'a serde_json::Map<String, serde_json::Value>, EngineError> {
+    parent
+        .get(field)
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("canonical world record field {field} must be a JSON object"),
+        })
+}
+
+fn reject_unknown_fields(
+    path: &str,
+    object: &serde_json::Map<String, serde_json::Value>,
+    allowed: &[&str],
+) -> Result<(), EngineError> {
+    if let Some(field) = object
+        .keys()
+        .find(|field| !allowed.contains(&field.as_str()))
+    {
+        return invalid_world_creation(
+            "schema.unknown_field",
+            format!("{path} contains unknown field {field}"),
+        );
+    }
+    Ok(())
 }
 
 fn env_path(name: &str, default: PathBuf) -> Result<PathBuf, EngineError> {

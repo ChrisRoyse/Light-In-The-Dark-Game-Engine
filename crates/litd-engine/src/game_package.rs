@@ -49,6 +49,7 @@ pub enum RuntimePackageHostMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RuntimePackageEndpoint {
     pub mode: RuntimePackageHostMode,
     pub host: String,
@@ -57,6 +58,7 @@ pub struct RuntimePackageEndpoint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RuntimePackageAssetRef {
     pub product_id: String,
     pub source_relative_path: String,
