@@ -145,6 +145,34 @@ fn issue1905_loopback_world_service_persists_and_replays_golden_path() {
         true
     );
 
+    let before_conflict = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .unwrap();
+    let mut conflicting_spec = record.spec.clone();
+    conflicting_spec.properties.description = "conflicting idempotency payload".to_string();
+    let conflict = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1905-create-conflict",
+        "method": TOOLS_CALL_METHOD,
+        "params": {
+            "name": CREATE_WORLD_TOOL,
+            "arguments": {
+                "aster_dir": aster_dir,
+                "request_id": "issue1905-create-conflict",
+                "requested_by": "issue1905-test",
+                "idempotency_key": "issue1905-create-key",
+                "spec": conflicting_spec,
+            }
+        }
+    }))
+    .unwrap();
+    assert!(conflict.error.is_some(), "conflict must fail closed");
+    let after_conflict = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(before_conflict.bytes, after_conflict.bytes);
+    assert_eq!(before_conflict.seq, after_conflict.seq);
+
     let stamp = EditorTerrainStamp {
         id: "issue1905-stamp-1".to_string(),
         kind: "raise".to_string(),

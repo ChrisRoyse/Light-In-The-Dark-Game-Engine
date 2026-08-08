@@ -89,6 +89,8 @@ pub struct EditorWorldRecord {
     pub readback_tool_name: String,
     #[serde(default)]
     pub project_id: String,
+    #[serde(default)]
+    pub idempotency_records: BTreeMap<String, String>,
     pub spec: EditorWorldCreationSpec,
     pub document: EditorDocument,
     pub document_fingerprint: String,
@@ -185,6 +187,7 @@ pub fn create_editor_world_record(
         capability_operation_id: WORLD_CREATE_OPERATION_ID.to_string(),
         readback_tool_name: WORLD_READBACK_TOOL_NAME.to_string(),
         project_id: project_id_for_document_id(&spec.calyx_document_id)?,
+        idempotency_records: BTreeMap::new(),
         spec,
         document,
         document_fingerprint,
