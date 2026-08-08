@@ -143,6 +143,7 @@ pub use mcp_project_tools_store::{
     MCP_PROJECT_STATE_SCHEMA, McpProjectToolLedger, read_litdworld_project,
     read_litdworld_project_readback, read_mcp_project_state, read_mcp_project_tool_ledger,
     read_publish_catalog, validate_mcp_project_state, validate_mcp_project_tool_ledger,
+    write_mcp_project_state,
 };
 pub use mcp_project_tools_types::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,

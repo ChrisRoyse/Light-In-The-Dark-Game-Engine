@@ -254,7 +254,9 @@ pub fn project_id_for_document_id(document_id: &str) -> Result<String, EngineErr
     if document_id.trim().is_empty() {
         return invalid_world_creation("project_id", "document id must be non-empty");
     }
-    let digest = sha256_hex(document_id.as_bytes());
+    let mut identity_input = b"project.world.v1\0".to_vec();
+    identity_input.extend_from_slice(document_id.as_bytes());
+    let digest = sha256_hex(&identity_input);
     Ok(format!("{WORLD_PROJECT_ID_PREFIX}{}", &digest[..32]))
 }
 

@@ -27,6 +27,19 @@ pub fn validate_request_identity(request_id: &str, requested_by: &str) -> Result
     validate_id("requested_by", requested_by)
 }
 
+pub const PUBLISH_ID_PREFIX: &str = "publish.world.v1.";
+
+pub fn validate_publish_id(publish_id: &str) -> Result<(), EngineError> {
+    validate_id("publish_id", publish_id)?;
+    if !publish_id.starts_with(PUBLISH_ID_PREFIX) {
+        return Err(invalid_mcp_project(
+            "publish_id",
+            format!("publish id must use the {PUBLISH_ID_PREFIX} domain"),
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_project_file(project: &LitdWorldProject) -> Result<(), EngineError> {
     if project.schema != super::MCP_LITDWORLD_SCHEMA
         || project.issue != 926
@@ -249,7 +262,7 @@ pub fn validate_published_record(record: &PublishedGameRecord) -> Result<(), Eng
 }
 
 pub fn validate_publish_operation(operation: &PublishOperationRecord) -> Result<(), EngineError> {
-    validate_id("publish_operation.publish_id", &operation.publish_id)?;
+    validate_publish_id(&operation.publish_id)?;
     validate_id("publish_operation.package_id", &operation.package_id)?;
     validate_sha256(
         "publish_operation.package_sha256",
@@ -276,6 +289,13 @@ pub fn validate_publish_operation(operation: &PublishOperationRecord) -> Result<
         "publish_operation.revision_id",
         &operation.parameters.revision_id,
     )?;
+    validate_publish_id(&operation.parameters.publish_id)?;
+    if operation.parameters.publish_id != operation.publish_id {
+        return Err(invalid_mcp_project(
+            "publish_operation.publish_id",
+            "journal publish id does not match its parameters",
+        ));
+    }
     validate_single_line(
         "publish_operation.document_fingerprint",
         &operation.parameters.document_fingerprint,

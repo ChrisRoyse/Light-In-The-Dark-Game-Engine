@@ -300,6 +300,7 @@ fn issue1487_delivery_paths_confined_to_project_root() {
 fn publish_args(paths: &FixturePaths, version: &str, max_package_bytes: usize) -> Value {
     json!({
         "request_id": format!("issue1158-publish-{version}-{max_package_bytes}"),
+        "publish_id": format!("publish.world.v1.issue1158-{version}-{max_package_bytes}"),
         "requested_by": "litd-editor-issue1158-test",
         "state_path": paths.state_path,
         "state_id": "issue1158-project-state",

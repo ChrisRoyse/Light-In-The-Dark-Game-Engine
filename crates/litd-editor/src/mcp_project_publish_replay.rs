@@ -113,13 +113,15 @@ pub(super) fn replay_publish(
                 false,
             ),
         )?;
+        let lifecycle_state =
+            super::publish_lifecycle::reconcile_replayed_publish_state(args, &published)?;
         return Ok(publish_readback(
             route,
             package,
             published,
             false,
             catalog_readback,
-            state_readback,
+            lifecycle_state,
             ledger_readback,
         ));
     }
@@ -135,13 +137,15 @@ pub(super) fn replay_publish(
             true,
         ),
     )?;
+    let lifecycle_state =
+        super::publish_lifecycle::reconcile_replayed_publish_state(args, &published)?;
     Ok(publish_readback(
         route,
         package,
         published,
         true,
         catalog_readback,
-        state_readback,
+        lifecycle_state,
         ledger_readback,
     ))
 }

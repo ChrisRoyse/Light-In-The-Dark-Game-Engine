@@ -5,7 +5,8 @@ use litd_hash::sha256_hex;
 
 use crate::quick_share::{
     LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, QuickShareBuildRequest, QuickShareEndpoint,
-    build_quick_share_package, load_quick_share_package, write_quick_share_package,
+    build_quick_share_package, load_quick_share_package, parse_quick_share_package,
+    write_quick_share_package,
 };
 
 use super::{
@@ -17,11 +18,11 @@ use super::{
 
 const MAX_PUBLISH_THUMBNAIL_BYTES: usize = 8 * 1024 * 1024;
 
-pub(super) struct PublishThumbnailReadback {
-    pub(super) path: String,
-    pub(super) sha256: String,
-    pub(super) bytes: usize,
-    pub(super) media_type: String,
+pub(crate) struct PublishThumbnailReadback {
+    pub(crate) path: String,
+    pub(crate) sha256: String,
+    pub(crate) bytes: usize,
+    pub(crate) media_type: String,
 }
 
 pub(crate) fn package_project(
@@ -57,6 +58,66 @@ pub(crate) fn package_project(
         runtime_id: LITD_RUNTIME_ID.to_string(),
         lock_in_policy: LITD_LOCK_IN_POLICY.to_string(),
         host_uri: writeback.host_uri.clone(),
+        document_fingerprint: package.document_fingerprint.clone(),
+        play_build_fingerprint: package.play_build_fingerprint.clone(),
+        world_hash_matches: client.world_hash_matches,
+        runtime_lock_verified: client.runtime_lock_verified,
+        asset_count: package.asset_count,
+    };
+    validate_package_record(&record)?;
+    Ok(record)
+}
+
+pub(super) fn read_existing_package(
+    project: &LitdWorldProject,
+    package_path: &str,
+    share_id: &str,
+    max_package_bytes: usize,
+) -> Result<LitdGamePackageRecord, EngineError> {
+    let path = Path::new(package_path);
+    validate_path("package_path", path)?;
+    let metadata = fs::metadata(path).map_err(|error| {
+        invalid_mcp_project(
+            "publish.package.readback",
+            format!("read metadata for {}: {error}", path.display()),
+        )
+    })?;
+    if metadata.len() == 0 || metadata.len() as usize > max_package_bytes {
+        return Err(invalid_mcp_project(
+            "publish.package.readback",
+            format!(
+                "existing package bytes must be in 1..={max_package_bytes}, got {}",
+                metadata.len()
+            ),
+        ));
+    }
+    let bytes = fs::read(path).map_err(|error| {
+        invalid_mcp_project(
+            "publish.package.readback",
+            format!("read {}: {error}", path.display()),
+        )
+    })?;
+    let package = parse_quick_share_package(&bytes)?;
+    if package.share_id != share_id
+        || package.source_provenance.calyx_document_id != project.document.calyx_document_id
+        || package.source_provenance.revision_id != project.document.revision_id
+    {
+        return Err(invalid_mcp_project(
+            "publish.package.readback",
+            "existing immutable package provenance differs from the requested project revision",
+        ));
+    }
+    let client = load_quick_share_package(path, LITD_RUNTIME_ID, "mcp.project.package.resume")?;
+    let record = LitdGamePackageRecord {
+        project_id: project.project_id.clone(),
+        package_id: package.package_id.clone(),
+        revision_id: project.document.revision_id.clone(),
+        package_path: path.display().to_string(),
+        package_sha256: sha256_hex(&bytes),
+        package_bytes: bytes.len(),
+        runtime_id: LITD_RUNTIME_ID.to_string(),
+        lock_in_policy: LITD_LOCK_IN_POLICY.to_string(),
+        host_uri: package.host_uri.clone(),
         document_fingerprint: package.document_fingerprint.clone(),
         play_build_fingerprint: package.play_build_fingerprint.clone(),
         world_hash_matches: client.world_hash_matches,

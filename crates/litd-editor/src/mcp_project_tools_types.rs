@@ -62,6 +62,7 @@ pub struct PackageLitdGameArgs {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PublishLitdGameArgs {
     pub request_id: String,
+    pub publish_id: String,
     pub requested_by: String,
     pub state_path: String,
     pub state_id: String,
@@ -184,6 +185,7 @@ pub struct PublishOperationParameters {
     pub project_id: String,
     pub revision_id: String,
     pub document_fingerprint: String,
+    pub publish_id: String,
     pub request_id: String,
     pub requested_by: String,
     pub state_path: String,
@@ -224,10 +226,24 @@ pub struct PublishLifecycleOperationRecord {
     pub publish_id: String,
     pub parameter_fingerprint: String,
     pub status: String,
+    #[serde(default = "default_publish_lifecycle_phase")]
+    pub phase: String,
+    #[serde(default)]
+    pub package_id: Option<String>,
+    #[serde(default)]
+    pub package_sha256: Option<String>,
+    #[serde(default)]
+    pub package_path: Option<String>,
+    #[serde(default)]
+    pub package_bytes: Option<usize>,
     #[serde(default)]
     pub result: Option<PublishedGameRecord>,
     #[serde(default)]
     pub error: Option<String>,
+}
+
+fn default_publish_lifecycle_phase() -> String {
+    "prepared".to_string()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

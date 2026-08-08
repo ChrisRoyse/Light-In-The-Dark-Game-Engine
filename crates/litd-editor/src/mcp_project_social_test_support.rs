@@ -311,6 +311,7 @@ fn social_args(paths: &FixturePaths, fields: Value) -> Value {
 fn publish_args(paths: &FixturePaths) -> Value {
     json!({
         "request_id": "issue1160-publish",
+        "publish_id": "publish.world.v1.issue1160-publish",
         "requested_by": "litd-editor-issue1160-test",
         "state_path": paths.state_path,
         "state_id": "issue1160-project-state",
