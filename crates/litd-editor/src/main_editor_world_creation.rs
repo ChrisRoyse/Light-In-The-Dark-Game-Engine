@@ -36,6 +36,7 @@ pub(super) struct WorldCreationDraft {
     tileset_id: String,
     initial_tile_id: String,
     initial_cliff_type: String,
+    initial_playable_unit_model_path: String,
     initial_cliff_level: i16,
     water_level: i16,
     random_height_seed_enabled: bool,
@@ -96,6 +97,10 @@ impl WorldCreationDraft {
             tileset_id: properties.tileset_id.clone(),
             initial_tile_id: properties.initial_tile_id.clone(),
             initial_cliff_type: properties.initial_cliff_type.clone(),
+            initial_playable_unit_model_path: properties
+                .initial_playable_unit_model_path
+                .clone()
+                .unwrap_or_default(),
             initial_cliff_level: properties.initial_cliff_level,
             water_level: properties.water_level,
             random_height_seed_enabled: properties.random_height_seed.is_some(),
@@ -117,6 +122,9 @@ impl WorldCreationDraft {
                 tileset_id: self.tileset_id.clone(),
                 initial_tile_id: self.initial_tile_id.clone(),
                 initial_cliff_type: self.initial_cliff_type.clone(),
+                initial_playable_unit_model_path: Some(
+                    self.initial_playable_unit_model_path.clone(),
+                ),
                 initial_cliff_level: self.initial_cliff_level,
                 water_level: self.water_level,
                 random_height_seed: self
@@ -364,6 +372,12 @@ impl EditorShellRuntime {
             ui,
             "Cliff",
             &mut self.world_creation.draft.initial_cliff_type,
+            compact,
+        );
+        text_field(
+            ui,
+            "Player model",
+            &mut self.world_creation.draft.initial_playable_unit_model_path,
             compact,
         );
         level_pair(

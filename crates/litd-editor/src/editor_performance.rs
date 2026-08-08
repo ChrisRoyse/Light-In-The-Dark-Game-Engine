@@ -204,6 +204,9 @@ pub fn build_editor_performance_world_record(
         world_spec.properties.width_tiles as i32;
     world_spec.properties.playable_bounds.max_tile_z_exclusive =
         world_spec.properties.height_tiles as i32;
+    // This benchmark authors its own object fixture below; do not include the default
+    // fresh-world player Unit in the measured object count.
+    world_spec.properties.initial_playable_unit_model_path = None;
     let mut record = create_editor_world_record(world_spec)?;
     record.source_issue = 1214;
 

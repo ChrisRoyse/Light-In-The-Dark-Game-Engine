@@ -21,6 +21,9 @@ mod scenario;
 #[path = "world_creation_validation.rs"]
 mod validation;
 
+#[path = "world_creation_playable.rs"]
+mod playable;
+
 pub use scenario::canonicalize_world_record;
 
 pub use store::{
@@ -45,6 +48,10 @@ pub const DEFAULT_WORLD_TILE_ID: &str = "tile.ashen_grass.default";
 pub const DEFAULT_WORLD_CLIFF_TYPE: &str = "cliff.natural";
 pub const DEFAULT_WORLD_LOADING_SCREEN: &str = "docs/readme/ED01-editor-shell.png";
 pub const DEFAULT_WORLD_PREVIEW: &str = "docs/readme/ED11-world-view.png";
+pub const DEFAULT_WORLD_PLAYABLE_UNIT_ID: &str = "player_start";
+pub const DEFAULT_WORLD_PLAYABLE_UNIT_FACTION: &str = "player_1";
+pub const DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH: &str =
+    "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EditorPlayableBounds {
@@ -69,6 +76,11 @@ pub struct EditorWorldProperties {
     pub playable_bounds: EditorPlayableBounds,
     pub loading_screen_asset_ref: String,
     pub preview_asset_ref: String,
+    /// When present, creation authors this exact vault model onto the initial player Unit.
+    /// `None` remains valid for lower-level terrain-only documents; delivery validation then
+    /// reports the missing authored Unit instead of inventing one later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_playable_unit_model_path: Option<String>,
     #[serde(default)]
     pub scenario_options: Option<MapOptions>,
 }
@@ -127,6 +139,7 @@ impl Default for EditorWorldProperties {
             playable_bounds: EditorPlayableBounds::default(),
             loading_screen_asset_ref: DEFAULT_WORLD_LOADING_SCREEN.to_string(),
             preview_asset_ref: DEFAULT_WORLD_PREVIEW.to_string(),
+            initial_playable_unit_model_path: None,
             scenario_options: Some(MapOptions::default()),
         }
     }
@@ -141,6 +154,9 @@ impl EditorWorldCreationSpec {
                 display_name: "Issue 1210 Ashen Test World".to_string(),
                 description: "Known world creation settings for issue 1210 FSV".to_string(),
                 random_height_seed: Some(1210),
+                initial_playable_unit_model_path: Some(
+                    DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH.to_string(),
+                ),
                 ..EditorWorldProperties::default()
             },
         }
@@ -165,6 +181,11 @@ pub fn create_editor_world_record(
     document.world_properties = spec.properties.clone();
     document.upsert_object(root_world_object(&spec.properties))?;
     document.upsert_region(playable_region(&spec.properties.playable_bounds))?;
+    playable::add_initial_playable_unit(
+        &mut document,
+        spec.properties.initial_playable_unit_model_path.as_deref(),
+        &spec.properties.playable_bounds,
+    )?;
     fill_default_terrain_cells(&mut document, &spec.properties)?;
     document.validate()?;
     let document_fingerprint = stable_fingerprint(&document)?;
@@ -452,3 +473,7 @@ pub(crate) fn invalid_world_creation<T>(
 #[cfg(all(test, feature = "full-tests"))]
 #[path = "world_creation_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "full-tests"))]
+#[path = "world_creation_issue1901_tests.rs"]
+mod issue1901_tests;

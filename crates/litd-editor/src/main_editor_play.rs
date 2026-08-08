@@ -4,13 +4,11 @@ use litd_editor::{
     history::{EditorDocument, EditorObject},
     play::{PlayCameraConfig, PlayCameraPose, PlayCameraRig, PlaySession, PlaySessionState},
     shell::WorldViewCameraState,
+    world_creation::DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH,
 };
 use litd_engine::math::{Transform, Vec3};
 
 use super::*;
-
-const PLAYTEST_UNIT_MODEL_RELATIVE_PATH: &str =
-    "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 pub(super) const PLAY_CAMERA_RIGS: [PlayCameraRig; 4] = [
     PlayCameraRig::TopDown,
@@ -238,13 +236,13 @@ impl EditorShellRuntime {
             .iter()
             .find(|record| {
                 record.source == "quaternius"
-                    && record.relative_path == PLAYTEST_UNIT_MODEL_RELATIVE_PATH
+                    && record.relative_path == DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH
             })
             .ok_or_else(|| EngineError::UiRenderInvalidConfig {
                 field: "editor.shell.runtime.play.asset".to_string(),
                 reason: format!(
                     "required Playtest unit model {} is absent from the real asset vault",
-                    PLAYTEST_UNIT_MODEL_RELATIVE_PATH
+                    DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH
                 ),
             })?;
         let mut document = EditorDocument::new(
