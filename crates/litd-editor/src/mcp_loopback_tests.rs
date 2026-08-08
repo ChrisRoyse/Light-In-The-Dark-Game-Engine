@@ -231,6 +231,38 @@ fn issue1905_loopback_world_service_persists_and_replays_golden_path() {
         stamp_replay.result.as_ref().unwrap()["structuredContent"]["result"]["idempotent_replay"],
         true
     );
+
+    let before_stamp_conflict = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .unwrap();
+    let mut conflicting_stamp = stamped_record.document.terrain_stamps["issue1905-stamp-1"].clone();
+    conflicting_stamp.height_delta = 99.0;
+    let stamp_conflict = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1905-stamp-conflict",
+        "method": TOOLS_CALL_METHOD,
+        "params": {
+            "name": APPLY_TERRAIN_STAMP_TOOL,
+            "arguments": {
+                "aster_dir": aster_dir,
+                "request_id": "issue1905-stamp-conflict",
+                "requested_by": "issue1905-test",
+                "idempotency_key": "issue1905-stamp-key",
+                "document_id": document_id,
+                "stamp": conflicting_stamp,
+            }
+        }
+    }))
+    .unwrap();
+    assert!(
+        stamp_conflict.error.is_some(),
+        "stamp conflict must fail closed"
+    );
+    let after_stamp_conflict = read_world_record(&aster_dir, &document_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(before_stamp_conflict.bytes, after_stamp_conflict.bytes);
+    assert_eq!(before_stamp_conflict.seq, after_stamp_conflict.seq);
 }
 
 #[cfg(feature = "full-tests")]
