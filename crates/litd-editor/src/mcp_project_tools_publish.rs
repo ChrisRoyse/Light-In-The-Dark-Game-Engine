@@ -17,16 +17,14 @@ use crate::{
     quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID},
 };
 
-use super::mcp_project_tools_store;
 use super::{
     LitdGamePackageRecord, LitdWorldProject, McpProjectStateReadback, McpProjectToolCallReadback,
     PublishLifecycleOperationRecord, PublishLitdGameArgs, PublishOperationParameters,
-    PublishOperationRecord, PublishedGameRecord, READ_PROJECT_TOOL, call_readback,
+    PublishedGameRecord, READ_PROJECT_TOOL,
     invalid_mcp_project,
     mcp_project_tools_store::{
         append_publish_operation, load_or_create_publish_catalog, read_mcp_project_state,
-        read_mcp_project_tool_ledger, read_publish_catalog, write_mcp_project_state,
-        write_publish_catalog,
+        read_publish_catalog, write_mcp_project_state, write_publish_catalog,
     },
     mcp_project_tools_validation::{
         validate_publish_metadata, validate_published_record, validate_request_identity,
@@ -37,8 +35,6 @@ use super::mcp_project_publish_operation::{
     mark_publish_lifecycle_failed, persist_materialized_package,
     publish_id_from_request_id, reconcile_replayed_publish_state, verify_published_artifact,
 };
-
-const MAX_PUBLISH_THUMBNAIL_BYTES: usize = 8 * 1024 * 1024;
 
 pub(super) fn publish_litdgame(
     route: McpDomainTool,
