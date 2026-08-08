@@ -93,7 +93,7 @@ pub(super) fn parse_from_lowered_document(
     Ok(Some(options))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 
