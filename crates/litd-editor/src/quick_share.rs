@@ -1,5 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::{
+    fs,
+    io::Write,
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use litd_engine::EngineError;
 
@@ -43,6 +48,7 @@ pub use quick_share_store::{
 /// single-world package (test fixtures are a few hundred KiB) while still bounding the
 /// allocation.
 const MAX_LOADED_PACKAGE_BYTES: u64 = 64 * 1024 * 1024;
+static PACKAGE_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 use quick_share_lowering::{
     build_source_provenance, collect_verified_assets, lower_document_for_runtime,
@@ -103,26 +109,33 @@ pub fn build_quick_share_package(
         campaign: None,
         runtime: None,
     };
-    validate_package(&package)?;
-    let bytes = package_bytes(&package)?;
-    if bytes.len() > request.max_package_bytes {
+    serialize_quick_share_package(&package, request.max_package_bytes)?;
+    Ok(package)
+}
+
+pub fn serialize_quick_share_package(
+    package: &QuickSharePackage,
+    max_package_bytes: usize,
+) -> Result<Vec<u8>, EngineError> {
+    validate_package(package)?;
+    let bytes = package_bytes(package)?;
+    if bytes.len() > max_package_bytes {
         tracing::error!(
-            share_id = %request.share_id,
+            package_id = %package.package_id,
             bytes = bytes.len(),
-            max_package_bytes = request.max_package_bytes,
+            max_package_bytes,
             code = "LITD-QUICK-SHARE-PACKAGE-LIMIT",
             "quick-share package rejected by size limit"
         );
         return invalid_quick_share(
             "package.size",
             format!(
-                "package bytes {} exceed limit {}",
-                bytes.len(),
-                request.max_package_bytes
+                "package bytes {} exceed limit {max_package_bytes}",
+                bytes.len()
             ),
         );
     }
-    Ok(package)
+    Ok(bytes)
 }
 
 pub fn write_quick_share_package(
@@ -130,17 +143,7 @@ pub fn write_quick_share_package(
     package: &QuickSharePackage,
     max_package_bytes: usize,
 ) -> Result<QuickSharePackageWriteback, EngineError> {
-    validate_package(package)?;
-    let bytes = package_bytes(package)?;
-    if bytes.len() > max_package_bytes {
-        return invalid_quick_share(
-            "package.write.size",
-            format!(
-                "package bytes {} exceed limit {max_package_bytes}",
-                bytes.len()
-            ),
-        );
-    }
+    let bytes = serialize_quick_share_package(package, max_package_bytes)?;
     if let Some(parent) = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -152,31 +155,81 @@ pub fn write_quick_share_package(
             )
         })?;
     }
-    let tmp_path = path.with_extension("litdgame.json.tmp");
-    fs::write(&tmp_path, &bytes).map_err(|error| {
+    let sequence = PACKAGE_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let tmp_path = path.with_extension(format!(
+        "litdgame.json.tmp.{}.{}",
+        std::process::id(),
+        sequence
+    ));
+    let mut temp = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp_path)
+        .map_err(|error| {
+            quick_share_error(
+                "package.write_tmp",
+                format!("create {}: {error}", tmp_path.display()),
+            )
+        })?;
+    temp.write_all(&bytes).map_err(|error| {
         quick_share_error(
             "package.write_tmp",
             format!("write {}: {error}", tmp_path.display()),
         )
     })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            quick_share_error(
-                "package.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
+    temp.flush().map_err(|error| {
         quick_share_error(
-            "package.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
+            "package.flush",
+            format!("flush {}: {error}", tmp_path.display()),
         )
     })?;
+    temp.sync_all().map_err(|error| {
+        quick_share_error(
+            "package.sync",
+            format!("sync {}: {error}", tmp_path.display()),
+        )
+    })?;
+    drop(temp);
+    match fs::hard_link(&tmp_path, path) {
+        Ok(()) => {
+            fs::remove_file(&tmp_path).map_err(|error| {
+                quick_share_error(
+                    "package.temp_cleanup",
+                    format!("remove {}: {error}", tmp_path.display()),
+                )
+            })?;
+        }
+        Err(error) if path.exists() => {
+            let existing = fs::read(path).map_err(|read_error| {
+                quick_share_error(
+                    "package.immutable_readback",
+                    format!(
+                        "read existing {} after atomic create failure: {read_error}",
+                        path.display()
+                    ),
+                )
+            })?;
+            fs::remove_file(&tmp_path).map_err(|cleanup_error| {
+                quick_share_error(
+                    "package.temp_cleanup",
+                    format!("remove {}: {cleanup_error}", tmp_path.display()),
+                )
+            })?;
+            if existing != bytes {
+                return invalid_quick_share(
+                    "package.immutable",
+                    "existing package path contains different sealed bytes",
+                );
+            }
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(quick_share_error(
+                "package.atomic_create",
+                format!("create immutable package {}: {error}", path.display()),
+            ));
+        }
+    }
     let readback = fs::read(path).map_err(|error| {
         quick_share_error(
             "package.readback",

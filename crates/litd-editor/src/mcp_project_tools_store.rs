@@ -1,10 +1,12 @@
 use super::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
-    ProjectLifecycleRecord, PublishOperationRecord, PublishedGameRecord,
+    ProjectLifecycleRecord, PublishLifecycleOperationRecord, PublishOperationRecord,
+    PublishedGameRecord,
     mcp_project_aster_store::{
         AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
     },
     mcp_project_tools_litdworld_archive::{inspect_litdworld_archive, write_litdworld_archive},
+    mcp_project_tools_store_validation::validate_publish_catalog,
     mcp_project_tools_validation::{
         reverify_confined_before_write, validate_path, validate_project_file,
         validate_project_state,
@@ -53,6 +55,8 @@ pub struct McpProjectState {
     pub packages: Vec<LitdGamePackageRecord>,
     #[serde(default)]
     pub published_games: Vec<PublishedGameRecord>,
+    #[serde(default)]
+    pub publish_operations: Vec<PublishLifecycleOperationRecord>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectStateReadback {
@@ -130,6 +134,7 @@ impl McpProjectState {
             playtests: Vec::new(),
             packages: Vec::new(),
             published_games: Vec::new(),
+            publish_operations: Vec::new(),
         };
         validate_mcp_project_state(&state)?;
         Ok(state)
@@ -404,7 +409,11 @@ pub fn validate_mcp_project_state(state: &McpProjectState) -> Result<(), EngineE
             "schema, issue, and identity are invalid",
         ));
     }
-    validate_project_state(state)
+    validate_project_state(state)?;
+    super::mcp_project_publish_operation_validation::validate_publish_operations(
+        &state.publish_operations,
+    )?;
+    Ok(())
 }
 pub fn validate_mcp_project_tool_ledger(ledger: &McpProjectToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_PROJECT_LEDGER_SCHEMA
@@ -453,44 +462,6 @@ fn readback_from_state(
         published_count: state.published_games.len(),
         state,
     })
-}
-fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), EngineError> {
-    if catalog.schema != ECOSYSTEM_PUBLISH_CATALOG_SCHEMA
-        || catalog.issue != 1156
-        || catalog.catalog_id.trim().is_empty()
-        || catalog.source_of_truth != ECOSYSTEM_PUBLISH_CATALOG_SOURCE_OF_TRUTH
-        || catalog.entry_count != catalog.entries.len()
-    {
-        return Err(store_error(
-            "publish_catalog",
-            "schema, issue, identity, and count are invalid",
-        ));
-    }
-    let mut publish_ids = std::collections::BTreeSet::new();
-    let mut content_addresses = std::collections::BTreeSet::new();
-    let mut package_paths = std::collections::BTreeSet::new();
-    for entry in &catalog.entries {
-        super::mcp_project_tools_validation::validate_published_record(entry)?;
-        if !publish_ids.insert(entry.publish_id.as_str()) {
-            return Err(store_error(
-                "publish_catalog.entries",
-                "duplicate publish_id",
-            ));
-        }
-        if !content_addresses.insert(entry.content_address.as_str()) {
-            return Err(store_error(
-                "publish_catalog.entries",
-                "duplicate content_address",
-            ));
-        }
-        if !package_paths.insert(entry.package_path.as_str()) {
-            return Err(store_error(
-                "publish_catalog.entries",
-                "duplicate immutable package_path",
-            ));
-        }
-    }
-    Ok(())
 }
 fn store_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
     super::invalid_mcp_project(format!("store.{}", field.into()), reason)

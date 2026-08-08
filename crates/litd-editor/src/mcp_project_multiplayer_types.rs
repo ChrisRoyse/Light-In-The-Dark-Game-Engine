@@ -202,10 +202,18 @@ pub struct JoinRecord {
     pub join_id: String,
     pub lobby_id: String,
     pub player_id: String,
+    #[serde(default)]
+    pub project_id: String,
+    #[serde(default)]
+    pub package_id: String,
     pub content_address: String,
     pub package_sha256: String,
     pub package_bytes: usize,
     pub runtime_lock_verified: bool,
+    #[serde(default)]
+    pub protocol: String,
+    #[serde(default)]
+    pub server_ack: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -219,6 +219,18 @@ pub struct PublishOperationRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublishLifecycleOperationRecord {
+    pub operation_id: String,
+    pub publish_id: String,
+    pub parameter_fingerprint: String,
+    pub status: String,
+    #[serde(default)]
+    pub result: Option<PublishedGameRecord>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EcosystemPublishCatalog {
     pub schema: String,
     pub issue: u32,

@@ -19,6 +19,10 @@ use self::mcp_project_tools_store::{
 
 #[path = "mcp_project_aster_store.rs"]
 mod mcp_project_aster_store;
+#[path = "mcp_project_publish_operation.rs"]
+mod mcp_project_publish_operation;
+#[path = "mcp_project_publish_operation_validation.rs"]
+mod mcp_project_publish_operation_validation;
 #[path = "mcp_project_tools_campaign.rs"]
 mod mcp_project_tools_campaign;
 #[path = "mcp_project_tools_competition.rs"]
@@ -49,6 +53,8 @@ mod mcp_project_tools_server_browser;
 mod mcp_project_tools_social;
 #[path = "mcp_project_tools_store.rs"]
 pub(crate) mod mcp_project_tools_store;
+#[path = "mcp_project_tools_store_validation.rs"]
+mod mcp_project_tools_store_validation;
 #[path = "mcp_project_tools_types.rs"]
 mod mcp_project_tools_types;
 #[path = "mcp_project_tools_updates.rs"]
@@ -141,8 +147,8 @@ pub use mcp_project_tools_store::{
 pub use mcp_project_tools_types::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
     NewOpenSaveProjectArgs, PackageLitdGameArgs, ProjectLifecycleAction, ProjectLifecycleRecord,
-    PublishLitdGameArgs, PublishOperationParameters, PublishOperationRecord, PublishedGameRecord,
-    ReadProjectArgs, RunHeadlessPlaytestArgs,
+    PublishLifecycleOperationRecord, PublishLitdGameArgs, PublishOperationParameters,
+    PublishOperationRecord, PublishedGameRecord, ReadProjectArgs, RunHeadlessPlaytestArgs,
 };
 use mcp_project_tools_updates::manage_game_updates;
 pub use mcp_project_tools_updates::{

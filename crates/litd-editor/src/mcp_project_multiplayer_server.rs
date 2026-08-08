@@ -1,6 +1,5 @@
 use std::{
     fs,
-    io::{Read, Write},
     net::{TcpListener, TcpStream, ToSocketAddrs},
     path::Path,
 };
@@ -32,8 +31,6 @@ use super::{
     },
     mcp_project_multiplayer_validation::multiplayer_error,
 };
-
-const HOST_PROTOCOL: &[u8] = b"LITD-MULTIPLAYER/1 READY\n";
 
 pub fn start_authoritative_server(
     args: &MultiplayerSessionArgs,
@@ -289,11 +286,17 @@ fn ensure_host_listener(
         .spawn(move || {
             for stream in listener.incoming() {
                 match stream {
-                    Ok(mut stream) => {
-                        if let Err(error) = stream.write_all(HOST_PROTOCOL) {
-                            tracing::error!(server_id = %listener_thread_id, %error, "host handshake write failed");
-                        } else if let Err(error) = stream.write_all(package_handshake.as_bytes()) {
-                            tracing::error!(server_id = %listener_thread_id, %error, "host package handshake write failed");
+                    Ok(stream) => {
+                        if let Err(error) = super::mcp_project_multiplayer_protocol::handle_host_connection(
+                            stream,
+                            &package_handshake,
+                            &listener_thread_id,
+                        ) {
+                            tracing::error!(
+                                server_id = %listener_thread_id,
+                                %error,
+                                "host connection protocol failed"
+                            );
                         }
                     }
                     Err(error) => {
@@ -321,6 +324,8 @@ pub(super) fn probe_host_listener_for_package(
     probe_host_listener_internal(endpoint, Some(project_id), Some(package_id))
 }
 
+pub(super) use super::mcp_project_multiplayer_protocol::request_host_join;
+
 fn probe_host_listener_internal(
     endpoint: &super::mcp_project_multiplayer_types::MultiplayerEndpoint,
     expected_project_id: Option<&str>,
@@ -338,42 +343,11 @@ fn probe_host_listener_internal(
     stream
         .set_read_timeout(Some(std::time::Duration::from_secs(2)))
         .map_err(|error| multiplayer_error("server.listener.probe.timeout", error.to_string()))?;
-    let mut response = vec![0; HOST_PROTOCOL.len()];
-    stream
-        .read_exact(&mut response)
-        .map_err(|error| multiplayer_error("server.listener.probe.read", error.to_string()))?;
-    if response != HOST_PROTOCOL {
-        return Err(multiplayer_error(
-            "server.listener.probe.protocol",
-            "listener readiness response did not match the LitD host protocol",
-        ));
-    }
-    if let (Some(project_id), Some(package_id)) = (expected_project_id, expected_package_id) {
-        let mut package_response = Vec::new();
-        let mut byte = [0_u8; 1];
-        loop {
-            stream.read_exact(&mut byte).map_err(|error| {
-                multiplayer_error("server.listener.probe.package_read", error.to_string())
-            })?;
-            package_response.push(byte[0]);
-            if byte[0] == b'\n' {
-                break;
-            }
-            if package_response.len() > 512 {
-                return Err(multiplayer_error(
-                    "server.listener.probe.package_protocol",
-                    "package readiness response exceeded the protocol limit",
-                ));
-            }
-        }
-        let expected = format!("PACKAGE project_id={project_id} package_id={package_id}\n");
-        if package_response != expected.as_bytes() {
-            return Err(multiplayer_error(
-                "server.listener.probe.package_identity",
-                "listener readiness package identity did not match the intended host package",
-            ));
-        }
-    }
+    super::mcp_project_multiplayer_protocol::read_host_readiness(
+        &mut stream,
+        expected_project_id.unwrap_or_default(),
+        expected_package_id.unwrap_or_default(),
+    )?;
     Ok(())
 }
 

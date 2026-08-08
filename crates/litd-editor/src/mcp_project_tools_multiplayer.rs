@@ -15,6 +15,8 @@ mod mcp_project_multiplayer_join;
 mod mcp_project_multiplayer_operation;
 #[path = "mcp_project_multiplayer_operation_validation.rs"]
 mod mcp_project_multiplayer_operation_validation;
+#[path = "mcp_project_multiplayer_protocol.rs"]
+mod mcp_project_multiplayer_protocol;
 #[path = "mcp_project_multiplayer_server.rs"]
 mod mcp_project_multiplayer_server;
 #[path = "mcp_project_multiplayer_server_validation.rs"]
@@ -386,24 +388,7 @@ fn add_members_to_lobby(
     members: &[String],
     team_id: &str,
 ) -> Result<(), EngineError> {
-    if lobby.status == MultiplayerLobbyStatus::Full {
-        return Err(multiplayer_error("lobby.status", "lobby is full"));
-    }
-    if members
-        .iter()
-        .any(|member| lobby.member_ids.iter().any(|existing| existing == member))
-    {
-        return Err(multiplayer_error(
-            "lobby.members",
-            "one or more members already joined the lobby",
-        ));
-    }
-    if lobby.member_ids.len() + members.len() > lobby.max_players {
-        return Err(multiplayer_error(
-            "lobby.capacity",
-            "joining members would exceed lobby capacity",
-        ));
-    }
+    mcp_project_multiplayer_join::validate_lobby_membership(lobby, members)?;
     let first_slot = lobby.slots.len();
     lobby.member_ids.extend_from_slice(members);
     lobby.slots.extend(
