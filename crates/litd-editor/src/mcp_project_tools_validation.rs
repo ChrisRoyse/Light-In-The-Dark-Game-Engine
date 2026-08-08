@@ -27,6 +27,18 @@ pub fn validate_request_identity(request_id: &str, requested_by: &str) -> Result
     validate_id("requested_by", requested_by)
 }
 
+pub fn validate_publish_id(publish_id: &str) -> Result<(), EngineError> {
+    const PREFIX: &str = "publish.world.v1.";
+    validate_id("publish_id", publish_id)?;
+    if !publish_id.starts_with(PREFIX) || publish_id.len() == PREFIX.len() {
+        return Err(invalid_mcp_project(
+            "publish_id",
+            format!("publish id must use the {PREFIX}<token> domain-separated form"),
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_project_file(project: &LitdWorldProject) -> Result<(), EngineError> {
     if project.schema != super::MCP_LITDWORLD_SCHEMA
         || project.issue != 926
@@ -266,6 +278,16 @@ pub fn validate_publish_operation(operation: &PublishOperationRecord) -> Result<
         return Err(invalid_mcp_project(
             "publish_operation.phase",
             "publish journal phase is invalid",
+        ));
+    }
+    validate_id(
+        "publish_operation.parameters.publish_id",
+        &operation.parameters.publish_id,
+    )?;
+    if operation.parameters.publish_id != operation.publish_id {
+        return Err(invalid_mcp_project(
+            "publish_operation.publish_id",
+            "journal publish_id must match persisted operation parameters",
         ));
     }
     validate_id(

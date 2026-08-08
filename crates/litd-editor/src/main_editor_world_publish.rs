@@ -9,6 +9,7 @@ use litd_editor::mcp_project_tools::{
 };
 use litd_editor::play::validate_document_playability;
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 use serde_json::json;
 
 use super::*;
@@ -72,12 +73,14 @@ impl EditorShellRuntime {
         }
         fs::copy(&thumbnail_source, &paths.thumbnail_path)
             .map_err(|error| delivery_error("thumbnail.copy", error))?;
-        let package_path = paths.package_path(&record.document_fingerprint);
+        let publish_id = publish_id_for_revision(&project_id, &record.document.revision_id);
+        let package_path = paths.package_path(&publish_id);
 
         call_mcp_project_tool(
             PUBLISH_LITDGAME_TOOL,
             json!({
-                "request_id": format!("editor-world-publish-package-{}", record.document_fingerprint),
+                "request_id": format!("editor-world-publish-request-{}", publish_id),
+                "publish_id": publish_id,
                 "requested_by": "litd-editor-gui",
                 "state_path": paths.state_path,
                 "state_id": "editor-world-project-state",
@@ -86,7 +89,7 @@ impl EditorShellRuntime {
                 "project_path": paths.project_path,
                 "package_path": package_path,
                 "catalog_path": paths.catalog_path,
-                "share_id": format!("world-{}", record.document_fingerprint.chars().take(16).collect::<String>()),
+                "share_id": format!("share.world.v1.{}", sha256_hex(format!("{}:{}", project_id, record.document.revision_id).as_bytes())),
                 "created_by": "litd-editor-gui",
                 "host_port": HOST_PORT,
                 "max_package_bytes": MAX_PACKAGE_BYTES,
@@ -457,11 +460,17 @@ impl WorldPublishPaths {
 }
 
 impl WorldPublishPaths {
-    fn package_path(&self, document_fingerprint: &str) -> PathBuf {
-        self.root.join(format!(
-            "active_world.{document_fingerprint}.published.litdgame.json"
-        ))
+    fn package_path(&self, publish_id: &str) -> PathBuf {
+        self.root
+            .join(format!("active_world.{publish_id}.published.litdgame.json"))
     }
+}
+
+fn publish_id_for_revision(project_id: &str, revision_id: &str) -> String {
+    format!(
+        "publish.world.v1.{}",
+        sha256_hex(format!("{project_id}:{revision_id}").as_bytes())
+    )
 }
 
 fn configured_host() -> Result<String, EngineError> {

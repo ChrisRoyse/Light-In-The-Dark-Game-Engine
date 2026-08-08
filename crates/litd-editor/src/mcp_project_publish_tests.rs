@@ -298,6 +298,7 @@ fn publish_args(args: PublishArgsArgs<'_>) -> Value {
     } = args;
     json!({
         "request_id": format!("issue1156-publish-{version}-{max_package_bytes}"),
+        "publish_id": format!("publish.world.v1.issue1156-{version}-{max_package_bytes}"),
         "requested_by": "litd-editor-issue1156-test",
         "state_path": state_path,
         "state_id": "issue1156-project-state",

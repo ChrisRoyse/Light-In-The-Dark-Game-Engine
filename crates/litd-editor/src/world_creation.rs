@@ -1,6 +1,6 @@
 //! New-world creation records and deterministic initial terrain generation.
 
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 use litd_engine::{EngineError, math::Transform};
 use litd_hash::{FNV1A64_OFFSET, FNV1A64_PRIME, sha256_hex};
@@ -20,6 +20,9 @@ mod scenario;
 
 #[path = "world_creation_validation.rs"]
 mod validation;
+
+#[path = "world_creation_playable.rs"]
+mod playable;
 
 pub use scenario::canonicalize_world_record;
 
@@ -45,6 +48,10 @@ pub const DEFAULT_WORLD_TILE_ID: &str = "tile.ashen_grass.default";
 pub const DEFAULT_WORLD_CLIFF_TYPE: &str = "cliff.natural";
 pub const DEFAULT_WORLD_LOADING_SCREEN: &str = "docs/readme/ED01-editor-shell.png";
 pub const DEFAULT_WORLD_PREVIEW: &str = "docs/readme/ED11-world-view.png";
+pub const DEFAULT_WORLD_PLAYABLE_UNIT_ID: &str = "player_start";
+pub const DEFAULT_WORLD_PLAYABLE_UNIT_FACTION: &str = "player_1";
+pub const DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH: &str =
+    "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EditorPlayableBounds {
@@ -69,6 +76,11 @@ pub struct EditorWorldProperties {
     pub playable_bounds: EditorPlayableBounds,
     pub loading_screen_asset_ref: String,
     pub preview_asset_ref: String,
+    /// When present, creation authors this exact vault model onto the initial player Unit.
+    /// `None` remains valid for lower-level terrain-only documents; delivery validation then
+    /// reports the missing authored Unit instead of inventing one later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_playable_unit_model_path: Option<String>,
     #[serde(default)]
     pub scenario_options: Option<MapOptions>,
 }
@@ -127,6 +139,7 @@ impl Default for EditorWorldProperties {
             playable_bounds: EditorPlayableBounds::default(),
             loading_screen_asset_ref: DEFAULT_WORLD_LOADING_SCREEN.to_string(),
             preview_asset_ref: DEFAULT_WORLD_PREVIEW.to_string(),
+            initial_playable_unit_model_path: None,
             scenario_options: Some(MapOptions::default()),
         }
     }
@@ -141,6 +154,9 @@ impl EditorWorldCreationSpec {
                 display_name: "Issue 1210 Ashen Test World".to_string(),
                 description: "Known world creation settings for issue 1210 FSV".to_string(),
                 random_height_seed: Some(1210),
+                initial_playable_unit_model_path: Some(
+                    DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH.to_string(),
+                ),
                 ..EditorWorldProperties::default()
             },
         }
@@ -165,6 +181,11 @@ pub fn create_editor_world_record(
     document.world_properties = spec.properties.clone();
     document.upsert_object(root_world_object(&spec.properties))?;
     document.upsert_region(playable_region(&spec.properties.playable_bounds))?;
+    playable::add_initial_playable_unit(
+        &mut document,
+        spec.properties.initial_playable_unit_model_path.as_deref(),
+        &spec.properties.playable_bounds,
+    )?;
     fill_default_terrain_cells(&mut document, &spec.properties)?;
     document.validate()?;
     let document_fingerprint = stable_fingerprint(&document)?;
@@ -196,58 +217,6 @@ pub fn create_editor_world_record(
         playable_region_id: "playable_bounds".to_string(),
         summary,
     })
-}
-
-/// Shared ProjectService boundary used by both the GUI and the production MCP dispatcher.
-/// The returned record is parsed from the Aster write, so callers never accept an
-/// in-memory mutation as the source of truth.
-pub fn persist_editor_world(
-    aster_dir: &Path,
-    spec: EditorWorldCreationSpec,
-) -> Result<(EditorWorldRecord, WorldAsterReadback), EngineError> {
-    let record = create_editor_world_record(spec)?;
-    let readback = write_world_record(aster_dir, &record)?;
-    let parsed = parse_world_record(&readback.bytes)?;
-    if parsed.document_fingerprint != record.document_fingerprint {
-        return invalid_world_creation(
-            "service.readback",
-            "world creation Aster readback fingerprint drifted",
-        );
-    }
-    Ok((parsed, readback))
-}
-
-/// Shared ProjectService boundary for the GUI terrain-stamp command and MCP.
-pub fn persist_terrain_stamp(
-    aster_dir: &Path,
-    mut record: EditorWorldRecord,
-    stamp: crate::history::EditorTerrainStamp,
-) -> Result<(EditorWorldRecord, WorldAsterReadback), EngineError> {
-    record.document.upsert_terrain_stamp(stamp)?;
-    record.document.validate()?;
-    record.document_fingerprint = stable_fingerprint(&record.document)?;
-    record.terrain_cell_count = record.document.terrain_cells.len();
-    record.default_tile_count = record
-        .document
-        .terrain_cells
-        .values()
-        .filter(|cell| cell.tile_id == record.spec.properties.initial_tile_id)
-        .count();
-    record.summary = format!(
-        "{}; terrain_stamps={}",
-        record.summary,
-        record.document.terrain_stamps.len()
-    );
-    validate_world_record(&record)?;
-    let readback = write_world_record(aster_dir, &record)?;
-    let parsed = parse_world_record(&readback.bytes)?;
-    if parsed.document_fingerprint != record.document_fingerprint {
-        return invalid_world_creation(
-            "service.readback",
-            "terrain stamp Aster readback fingerprint drifted",
-        );
-    }
-    Ok((parsed, readback))
 }
 
 pub fn project_id_for_document_id(document_id: &str) -> Result<String, EngineError> {

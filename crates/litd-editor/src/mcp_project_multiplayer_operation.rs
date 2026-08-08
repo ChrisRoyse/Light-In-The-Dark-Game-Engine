@@ -34,16 +34,39 @@ pub(super) fn run_operation(
                 if let Value::Object(object) = &mut result {
                     object.insert("idempotent_replay".to_string(), Value::Bool(true));
                 }
+                tracing::info!(
+                    target: "litd_editor::mcp_project_tools::multiplayer",
+                    operation_id = %args.request_id,
+                    action = ?args.action,
+                    parameter_fingerprint = %parameter_fingerprint,
+                    status = "succeeded",
+                    code = "LITD-MULTIPLAYER-OPERATION-REPLAY",
+                    "replayed completed multiplayer operation from durable state"
+                );
                 return Ok(result);
             }
             "failed" => {
-                return Err(multiplayer_error(
-                    "operation.failed",
-                    previous
-                        .error
-                        .as_deref()
-                        .unwrap_or("persisted operation failed"),
-                ));
+                let operation = state
+                    .operations
+                    .iter_mut()
+                    .find(|operation| operation.operation_id == args.request_id)
+                    .ok_or_else(|| {
+                        multiplayer_error("operation", "failed operation disappeared")
+                    })?;
+                operation.status = "pending".to_string();
+                operation.error = None;
+                state.operation_count = state.operations.len();
+                write_multiplayer_session_state(&args.multiplayer_state_path, state)?;
+                tracing::info!(
+                    target: "litd_editor::mcp_project_tools::multiplayer",
+                    operation_id = %args.request_id,
+                    action = ?args.action,
+                    parameter_fingerprint = %parameter_fingerprint,
+                    status = "pending",
+                    code = "LITD-MULTIPLAYER-OPERATION-RETRY",
+                    "retrying failed multiplayer operation with the same idempotency key"
+                );
+                true
             }
             "pending" => true,
             _ => {
@@ -65,6 +88,15 @@ pub(super) fn run_operation(
             result: None,
             error: None,
         });
+        tracing::info!(
+            target: "litd_editor::mcp_project_tools::multiplayer",
+            operation_id = %args.request_id,
+            action = ?args.action,
+            parameter_fingerprint = %parameter_fingerprint,
+            status = "pending",
+            code = "LITD-MULTIPLAYER-OPERATION-PREPARED",
+            "durable multiplayer operation prepared before external effects"
+        );
     }
     state.operation_count = state.operations.len();
     write_multiplayer_session_state(&args.multiplayer_state_path, state)?;
@@ -73,6 +105,15 @@ pub(super) fn run_operation(
             let operation = find_operation_mut(state, &args.request_id)?;
             operation.status = "succeeded".to_string();
             operation.result = Some(result.clone());
+            tracing::info!(
+                target: "litd_editor::mcp_project_tools::multiplayer",
+                operation_id = %args.request_id,
+                action = ?args.action,
+                parameter_fingerprint = %parameter_fingerprint,
+                status = "succeeded",
+                code = "LITD-MULTIPLAYER-OPERATION-COMPLETED",
+                "multiplayer operation completed with durable result"
+            );
             Ok(result)
         }
         Err(error) => {
@@ -81,6 +122,16 @@ pub(super) fn run_operation(
             operation.error = Some(error.to_string());
             state.operation_count = state.operations.len();
             write_multiplayer_session_state(&args.multiplayer_state_path, state)?;
+            tracing::error!(
+                target: "litd_editor::mcp_project_tools::multiplayer",
+                operation_id = %args.request_id,
+                action = ?args.action,
+                parameter_fingerprint = %parameter_fingerprint,
+                status = "failed",
+                error = %error,
+                code = "LITD-MULTIPLAYER-OPERATION-FAILED",
+                "multiplayer operation failed and was retained for recovery"
+            );
             Err(error)
         }
     }

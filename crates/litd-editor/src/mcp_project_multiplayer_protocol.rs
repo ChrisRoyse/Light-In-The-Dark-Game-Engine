@@ -81,6 +81,17 @@ pub(super) fn read_host_readiness(
                 "listener readiness package identity did not match the intended host package",
             ));
         }
+        let listener_response = read_protocol_line(stream)
+            .map_err(|error| {
+                multiplayer_error("server.listener.probe.listener_read", error.to_string())
+            })?
+            .ok_or_else(|| {
+                multiplayer_error(
+                    "server.listener.probe.listener_read",
+                    "host closed before listener readiness details",
+                )
+            })?;
+        validate_listener_readiness(&listener_response)?;
     }
     Ok(())
 }
@@ -88,6 +99,7 @@ pub(super) fn read_host_readiness(
 pub(super) fn handle_host_connection(
     mut stream: TcpStream,
     package_handshake: &str,
+    bound_endpoint: &str,
     server_id: &str,
 ) -> Result<(), EngineError> {
     stream
@@ -99,6 +111,11 @@ pub(super) fn handle_host_connection(
     stream
         .write_all(package_handshake.as_bytes())
         .map_err(|error| multiplayer_error("server.connection.package", error.to_string()))?;
+    let listener_readiness =
+        format!("LISTENER bound_endpoint={bound_endpoint} accepting_connections=true\n");
+    stream
+        .write_all(listener_readiness.as_bytes())
+        .map_err(|error| multiplayer_error("server.connection.listener", error.to_string()))?;
     let Some(request) = read_protocol_line(&mut stream)
         .map_err(|error| multiplayer_error("server.connection.request", error.to_string()))?
     else {
@@ -212,4 +229,25 @@ fn parse_package_handshake(handshake: &str) -> Option<(&str, &str)> {
         return None;
     }
     Some((project_id, package_id))
+}
+
+fn validate_listener_readiness(response: &[u8]) -> Result<(), EngineError> {
+    let response = std::str::from_utf8(response)
+        .map_err(|error| multiplayer_error("server.listener.probe.listener_protocol", error))?;
+    let body = response
+        .strip_prefix("LISTENER bound_endpoint=")
+        .and_then(|body| body.strip_suffix(" accepting_connections=true\n"))
+        .ok_or_else(|| {
+            multiplayer_error(
+                "server.listener.probe.listener_protocol",
+                "listener readiness response did not prove an accepting bound endpoint",
+            )
+        })?;
+    if body.trim().is_empty() {
+        return Err(multiplayer_error(
+            "server.listener.probe.listener_protocol",
+            "listener readiness response contained an empty bound endpoint",
+        ));
+    }
+    Ok(())
 }

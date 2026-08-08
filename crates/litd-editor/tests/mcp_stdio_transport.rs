@@ -215,7 +215,7 @@ fn issue1905_stdio_transport_executes_world_service_and_preserves_edges() {
     malformed.clear();
     stdout.read_line(&mut malformed).unwrap();
     let malformed: Value = serde_json::from_str(&malformed).unwrap();
-    assert_eq!(malformed["error"]["code"], -32600);
+    assert_eq!(malformed["error"]["code"], -32700);
 
     drop(stdin);
     child.wait().unwrap();

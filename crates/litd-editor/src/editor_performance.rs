@@ -200,6 +200,9 @@ pub fn build_editor_performance_world_record(
     world_spec.properties.display_name = spec.display_name.clone();
     world_spec.properties.width_tiles = spec.grid_width.max(16) as u32;
     world_spec.properties.height_tiles = ((spec.object_count / spec.grid_width) + 2).max(12) as u32;
+    // This benchmark adds its own synthetic object set below; keep the world root terrain-only
+    // so the reported object budget remains exactly the requested fixture size.
+    world_spec.properties.initial_playable_unit_model_path = None;
     world_spec.properties.playable_bounds.max_tile_x_exclusive =
         world_spec.properties.width_tiles as i32;
     world_spec.properties.playable_bounds.max_tile_z_exclusive =

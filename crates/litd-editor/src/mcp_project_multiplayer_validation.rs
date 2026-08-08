@@ -221,10 +221,20 @@ pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(),
                     .iter()
                     .any(|member| member == &join.player_id)
         });
-        if !lobby_matches {
+        let server_matches = state.servers.iter().any(|server| {
+            server.server_id == join.server_id
+                && server.status == AuthoritativeServerStatus::Running
+                && server.lobby_id == join.lobby_id
+                && server.project_id == join.project_id
+                && server.package_id == join.package_id
+                && server.package_sha256 == join.package_sha256
+                && server.listener_ready
+                && server.accepting_connections
+        });
+        if !lobby_matches || !server_matches {
             return Err(multiplayer_error(
                 "join.lobby",
-                "join must reference an existing lobby member and content address",
+                "join must reference an existing package-bound accepting server and lobby member",
             ));
         }
     }

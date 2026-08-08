@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use egui::RichText;
 use litd_editor::{
     asset_placement::{AssetPlacementReport, ContentBrowserAssetRef, place_assets_in_world_record},
+    project_service::{PROJECT_SERVICE_GUI_ACTOR, ProjectService, ProjectServiceCreateRequest},
     world_creation::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
-        WorldAsterReadback, aster_dir_from_env, parse_world_record, persist_editor_world,
-        write_world_record,
+        WorldAsterReadback, aster_dir_from_env, parse_world_record, write_world_record,
     },
 };
 use litd_engine::{EngineError, math::Vec3};
@@ -36,6 +36,7 @@ pub(super) struct WorldCreationDraft {
     tileset_id: String,
     initial_tile_id: String,
     initial_cliff_type: String,
+    initial_playable_unit_model_path: String,
     initial_cliff_level: i16,
     water_level: i16,
     random_height_seed_enabled: bool,
@@ -100,6 +101,10 @@ impl WorldCreationDraft {
             water_level: properties.water_level,
             random_height_seed_enabled: properties.random_height_seed.is_some(),
             random_height_seed: properties.random_height_seed.unwrap_or(1210),
+            initial_playable_unit_model_path: properties
+                .initial_playable_unit_model_path
+                .clone()
+                .unwrap_or_default(),
             loading_screen_asset_ref: properties.loading_screen_asset_ref.clone(),
             preview_asset_ref: properties.preview_asset_ref.clone(),
         }
@@ -122,6 +127,9 @@ impl WorldCreationDraft {
                 random_height_seed: self
                     .random_height_seed_enabled
                     .then_some(self.random_height_seed),
+                initial_playable_unit_model_path: Some(
+                    self.initial_playable_unit_model_path.clone(),
+                ),
                 playable_bounds: EditorPlayableBounds {
                     min_tile_x: 0,
                     min_tile_z: 0,
@@ -189,8 +197,19 @@ impl WorldCreationRuntime {
 
     fn create_from_draft(&mut self) -> Result<(), EngineError> {
         let spec = self.draft.to_spec();
-        let (record, readback) = persist_editor_world(&self.aster_dir, spec)?;
-        self.record_success(&record, readback);
+        let request_identity = format!(
+            "gui-world-create:{}:{}",
+            spec.calyx_document_id, spec.revision_id
+        );
+        let readback = ProjectService::new(self.aster_dir.clone()).create_world(
+            ProjectServiceCreateRequest {
+                request_id: request_identity.clone(),
+                requested_by: PROJECT_SERVICE_GUI_ACTOR.to_string(),
+                idempotency_key: request_identity,
+                spec,
+            },
+        )?;
+        self.record_success(&readback.record, readback.aster);
         Ok(())
     }
 
@@ -364,6 +383,12 @@ impl EditorShellRuntime {
             ui,
             "Cliff",
             &mut self.world_creation.draft.initial_cliff_type,
+            compact,
+        );
+        text_field(
+            ui,
+            "Player model",
+            &mut self.world_creation.draft.initial_playable_unit_model_path,
             compact,
         );
         level_pair(

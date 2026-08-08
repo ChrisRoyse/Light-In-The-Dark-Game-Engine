@@ -59,6 +59,14 @@ impl EditorWorldProperties {
                 "display name, tileset, tile, cliff type, loading screen, and preview are required",
             );
         }
+        if let Some(model_path) = &self.initial_playable_unit_model_path
+            && (model_path.trim().is_empty() || model_path.contains(['\r', '\n', '\t']))
+        {
+            return invalid_world_creation(
+                "properties.initial_playable_unit_model_path",
+                "initial playable Unit model path must be non-empty single-line text when provided",
+            );
+        }
         super::validate_dimension("width_tiles", self.width_tiles)?;
         super::validate_dimension("height_tiles", self.height_tiles)?;
         super::validate_world_level("initial_cliff_level", self.initial_cliff_level)?;

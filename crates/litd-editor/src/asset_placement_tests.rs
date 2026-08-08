@@ -77,7 +77,7 @@ fn invalid_surface_rejects_without_mutating_document() {
 
     assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
     assert_eq!(record.document_fingerprint, before);
-    assert_eq!(record.document.objects.len(), 1);
+    assert_eq!(record.document.objects.len(), 2);
 }
 
 #[cfg(feature = "full-tests")]

@@ -23,16 +23,14 @@ use crate::{
         TriggerEditorUnitType, TriggerEditorVariable, TriggerEditorVariableType,
     },
     world_creation::{
-        EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties,
-        create_editor_world_record,
+        DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH, EditorPlayableBounds, EditorWorldCreationSpec,
+        EditorWorldProperties, create_editor_world_record,
     },
 };
 
 /// Canonical starter unit mesh: Drive-backed Quaternius animatedmech Stan glTF.
 /// Must exist as a download record in the local-asset-vault (fixture for #1543/#858).
 /// Never point at packs not rematerialized on this host (e.g. medievaldungeon).
-const MODEL_PATH: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
-
 pub(super) fn finish(
     kind: StarterTemplateKind,
     document: EditorDocument,
@@ -124,13 +122,13 @@ pub(super) fn assign_models(document: &mut EditorDocument) -> Result<(), EngineE
     let record = AssetVaultCatalog::load_default_cached()?
         .records()
         .iter()
-        .find(|record| record.relative_path == MODEL_PATH)
+        .find(|record| record.relative_path == DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH)
         .cloned()
         .ok_or_else(|| {
             starter_error::<()>(
                 "asset_vault",
                 format!(
-                    "missing starter mesh record relative_path={MODEL_PATH}; \
+                    "missing starter mesh record relative_path={DEFAULT_WORLD_PLAYABLE_UNIT_MODEL_PATH}; \
                      rematerialize Quaternius animatedmech via scripts/assets/intake_cc0_assets.py \
                      --source quaternius --quaternius-pack-slug animatedmech"
                 ),

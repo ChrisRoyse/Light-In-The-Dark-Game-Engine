@@ -274,6 +274,7 @@ fn save_args(
 fn publish_args(paths: &FixturePaths) -> Value {
     json!({
         "request_id": "issue1157-publish",
+        "publish_id": "publish.world.v1.issue1157-publish",
         "requested_by": "litd-editor-issue1157-test",
         "state_path": paths.state_path,
         "state_id": "issue1157-project-state",

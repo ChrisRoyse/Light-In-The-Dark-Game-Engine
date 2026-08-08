@@ -232,6 +232,7 @@ fn publish_args(
 ) -> Value {
     json!({
         "request_id": "issue1490-publish",
+        "publish_id": "publish.world.v1.issue1490-publish",
         "requested_by": "litd-editor-issue1490-test",
         "state_path": state_path,
         "state_id": "issue1490-project-state",

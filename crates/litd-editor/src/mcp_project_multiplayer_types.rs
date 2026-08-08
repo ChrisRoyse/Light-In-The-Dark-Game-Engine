@@ -203,6 +203,8 @@ pub struct JoinRecord {
     pub lobby_id: String,
     pub player_id: String,
     #[serde(default)]
+    pub server_id: String,
+    #[serde(default)]
     pub project_id: String,
     #[serde(default)]
     pub package_id: String,

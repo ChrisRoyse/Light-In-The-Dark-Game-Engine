@@ -217,6 +217,7 @@ fn publish_update_version(paths: &UpdatePaths) -> UpdateAddresses {
         PUBLISH_LITDGAME_TOOL,
         json!({
             "request_id": "issue1162-publish-update",
+            "publish_id": "publish.world.v1.issue1162-publish-update",
             "requested_by": "litd-editor-issue1162-test",
             "state_path": paths.state_path,
             "state_id": "issue1160-project-state",

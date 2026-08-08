@@ -1,4 +1,9 @@
-use litd_editor::{history::EditorTerrainStamp, world_creation::persist_terrain_stamp};
+use litd_editor::{
+    history::EditorTerrainStamp,
+    project_service::{
+        PROJECT_SERVICE_GUI_ACTOR, ProjectService, ProjectServiceTerrainStampRequest,
+    },
+};
 use litd_engine::{
     EngineError,
     math::{Transform, Vec3},
@@ -56,8 +61,19 @@ impl EditorShellRuntime {
             draft.height_tiles,
             draft.height_delta,
         );
-        let (parsed, readback) =
-            persist_terrain_stamp(&self.world_creation.aster_dir, updated, stamp)?;
+        let document_id = updated.spec.calyx_document_id.clone();
+        let stamp_id = stamp.id.clone();
+        let request_identity = format!("gui-terrain-stamp:{document_id}:{stamp_id}");
+        let service_readback = ProjectService::new(self.world_creation.aster_dir.clone())
+            .apply_terrain_stamp(ProjectServiceTerrainStampRequest {
+                request_id: request_identity.clone(),
+                requested_by: PROJECT_SERVICE_GUI_ACTOR.to_string(),
+                idempotency_key: request_identity,
+                document_id,
+                stamp,
+            })?;
+        let parsed = service_readback.record;
+        let readback = service_readback.aster;
         self.world_creation.last_document_id = parsed.spec.calyx_document_id.clone();
         self.world_creation.last_summary = parsed.summary.clone();
         self.world_creation.last_terrain_cell_count = parsed.terrain_cell_count;
