@@ -284,13 +284,12 @@ pub fn validate_world_record(record: &EditorWorldRecord) -> Result<(), EngineErr
     if let (Some(spec_options), Some(document_options)) = (
         record.spec.properties.scenario_options.as_ref(),
         record.document.world_properties.scenario_options.as_ref(),
-    ) {
-        if spec_options != document_options {
-            return invalid_world_creation(
-                "record.scenario_options",
-                "spec and document scenario options disagree",
-            );
-        }
+    ) && spec_options != document_options
+    {
+        return invalid_world_creation(
+            "record.scenario_options",
+            "spec and document scenario options disagree",
+        );
     }
     let fingerprint = stable_fingerprint(&record.document)?;
     if fingerprint != record.document_fingerprint {

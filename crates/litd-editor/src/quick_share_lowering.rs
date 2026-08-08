@@ -60,7 +60,7 @@ pub(crate) fn lower_document_for_runtime(
         world_properties
             .scenario_options
             .clone()
-            .unwrap_or_else(MapOptions::default),
+            .unwrap_or_default(),
     );
     let lowered = json!({
         "schema": LITD_LOWERED_DOCUMENT_SCHEMA,
