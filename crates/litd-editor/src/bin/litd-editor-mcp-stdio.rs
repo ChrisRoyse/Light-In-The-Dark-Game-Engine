@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let response = match serde_json::from_str::<Value>(&line) {
             Ok(value) => handle_mcp_loopback_json(value),
-            Err(error) => Some(invalid_request(format!("parse JSON-RPC line: {error}"))),
+            Err(error) => Some(parse_error(format!("parse JSON-RPC line: {error}"))),
         };
         // A notification (no id) yields None — write nothing, per JSON-RPC 2.0 (#1490).
         if let Some(response) = response {
@@ -38,14 +38,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn invalid_request(reason: String) -> McpLoopbackJsonRpcResponse {
+fn parse_error(reason: String) -> McpLoopbackJsonRpcResponse {
     McpLoopbackJsonRpcResponse {
         jsonrpc: "2.0".to_string(),
         id: Value::Null,
         result: None,
         error: Some(McpLoopbackJsonRpcError {
-            code: -32600,
-            message: "Invalid Request".to_string(),
+            code: -32700,
+            message: "Parse error".to_string(),
             data: json!({ "reason": reason }),
         }),
     }

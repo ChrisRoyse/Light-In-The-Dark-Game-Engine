@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use egui::RichText;
 use litd_editor::{
     asset_placement::{AssetPlacementReport, ContentBrowserAssetRef, place_assets_in_world_record},
+    project_service::{PROJECT_SERVICE_GUI_ACTOR, ProjectService, ProjectServiceCreateRequest},
     world_creation::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
-        WorldAsterReadback, aster_dir_from_env, parse_world_record, persist_editor_world,
-        write_world_record,
+        WorldAsterReadback, aster_dir_from_env, parse_world_record, write_world_record,
     },
 };
 use litd_engine::{EngineError, math::Vec3};
@@ -189,8 +189,19 @@ impl WorldCreationRuntime {
 
     fn create_from_draft(&mut self) -> Result<(), EngineError> {
         let spec = self.draft.to_spec();
-        let (record, readback) = persist_editor_world(&self.aster_dir, spec)?;
-        self.record_success(&record, readback);
+        let request_identity = format!(
+            "gui-world-create:{}:{}",
+            spec.calyx_document_id, spec.revision_id
+        );
+        let readback = ProjectService::new(self.aster_dir.clone()).create_world(
+            ProjectServiceCreateRequest {
+                request_id: request_identity.clone(),
+                requested_by: PROJECT_SERVICE_GUI_ACTOR.to_string(),
+                idempotency_key: request_identity,
+                spec,
+            },
+        )?;
+        self.record_success(&readback.record, readback.aster);
         Ok(())
     }
 

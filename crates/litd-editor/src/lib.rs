@@ -87,6 +87,7 @@ pub mod play;
 pub mod play_responsiveness;
 pub mod play_session_capture;
 pub mod prefabs;
+pub mod project_service;
 pub mod quick_share;
 pub mod region_transitions;
 pub mod render_budget_governance;

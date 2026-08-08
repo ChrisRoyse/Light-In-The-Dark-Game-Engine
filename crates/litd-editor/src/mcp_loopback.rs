@@ -29,10 +29,10 @@ pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpLoopbackJsonRpcRequest {
     pub jsonrpc: String,
-    /// Absent for JSON-RPC notifications. `None` (missing or explicit null) => the
-    /// request gets NO response, per JSON-RPC 2.0 (#1490).
+    /// `None` means a notification. `Some(None)` is an explicit JSON null id,
+    /// which is a request id and therefore receives a response.
     #[serde(default)]
-    pub id: Option<Value>,
+    pub id: Option<Option<Value>>,
     pub method: String,
     #[serde(default)]
     pub params: Value,
@@ -69,7 +69,18 @@ pub fn handle_mcp_loopback_request(
     request: McpLoopbackJsonRpcRequest,
 ) -> Option<McpLoopbackJsonRpcResponse> {
     // No id => notification: accept without replying (JSON-RPC 2.0).
-    let id = request.id.clone()?;
+    let id = match request.id {
+        None => return None,
+        Some(id) => id.unwrap_or(Value::Null),
+    };
+    if !valid_request_id(&id) {
+        return Some(jsonrpc_error(
+            Value::Null,
+            -32600,
+            "Invalid Request",
+            json!({ "reason": "id must be a string, number, or null" }),
+        ));
+    }
     if request.jsonrpc != "2.0" {
         return Some(jsonrpc_error(
             id,
@@ -209,7 +220,11 @@ pub(crate) fn run_tool_dispatch(
             id,
             -32000,
             "Tool execution failed",
-            json!({ "tool_name": tool_name, "error": error.to_string() }),
+            json!({
+                "tool_name": tool_name,
+                "error_code": error.code(),
+                "error": error.to_string()
+            }),
         ),
         Err(panic) => jsonrpc_error(
             id,
@@ -285,6 +300,10 @@ fn jsonrpc_error(
 
 fn default_tool_arguments() -> Value {
     json!({})
+}
+
+fn valid_request_id(id: &Value) -> bool {
+    matches!(id, Value::Null | Value::String(_) | Value::Number(_))
 }
 
 #[cfg(all(test, feature = "full-tests"))]
