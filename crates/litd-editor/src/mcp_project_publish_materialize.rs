@@ -24,7 +24,7 @@ pub(super) struct PublishThumbnailReadback {
     pub(super) media_type: String,
 }
 
-pub(super) fn package_project(
+pub(crate) fn package_project(
     project: &LitdWorldProject,
     package_path: &str,
     share_id: &str,
