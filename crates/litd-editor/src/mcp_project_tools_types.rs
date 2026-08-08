@@ -139,6 +139,7 @@ pub struct HeadlessPlaytestRecord {
 pub struct LitdGamePackageRecord {
     pub project_id: String,
     pub package_id: String,
+    pub revision_id: String,
     pub package_path: String,
     pub package_sha256: String,
     pub package_bytes: usize,
@@ -157,6 +158,8 @@ pub struct PublishedGameRecord {
     pub project_id: String,
     pub package_id: String,
     pub publish_id: String,
+    pub revision_id: String,
+    pub document_fingerprint: String,
     pub content_address: String,
     pub title: String,
     pub version: String,
@@ -174,6 +177,45 @@ pub struct PublishedGameRecord {
     pub lock_in_policy: String,
     pub asset_count: usize,
     pub published_by: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublishOperationParameters {
+    pub project_id: String,
+    pub revision_id: String,
+    pub document_fingerprint: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub state_path: String,
+    pub state_id: String,
+    pub ledger_path: String,
+    pub ledger_id: String,
+    pub project_path: String,
+    pub package_path: String,
+    pub catalog_path: String,
+    pub share_id: String,
+    pub created_by: String,
+    pub host_port: u16,
+    pub max_package_bytes: usize,
+    pub title: String,
+    pub version: String,
+    pub summary: String,
+    pub tags: Vec<String>,
+    pub thumbnail_path: String,
+    pub thumbnail_sha256: String,
+    pub min_spec_tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublishOperationRecord {
+    pub publish_id: String,
+    pub package_id: String,
+    pub package_sha256: String,
+    pub state_sha256: String,
+    pub catalog_sha256: Option<String>,
+    pub phase: String,
+    pub idempotent_replay: bool,
+    pub parameters: PublishOperationParameters,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

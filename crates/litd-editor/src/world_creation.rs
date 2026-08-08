@@ -294,6 +294,14 @@ pub fn validate_world_record(record: &EditorWorldRecord) -> Result<(), EngineErr
             "spec and document scenario options disagree",
         );
     }
+    if !record.project_id.trim().is_empty()
+        && record.project_id != project_id_for_document_id(&record.document.id)?
+    {
+        return invalid_world_creation(
+            "record.project_id",
+            "project identity must be derived from the persisted document id",
+        );
+    }
     let fingerprint = stable_fingerprint(&record.document)?;
     if fingerprint != record.document_fingerprint {
         return invalid_world_creation(

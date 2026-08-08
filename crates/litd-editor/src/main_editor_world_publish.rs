@@ -60,7 +60,6 @@ impl EditorShellRuntime {
                 "document": record.document
             }),
         )?;
-
         let thumbnail_source = PathBuf::from(&record.spec.properties.preview_asset_ref);
         if !thumbnail_source.is_file() {
             return Err(delivery_error(
@@ -73,18 +72,19 @@ impl EditorShellRuntime {
         }
         fs::copy(&thumbnail_source, &paths.thumbnail_path)
             .map_err(|error| delivery_error("thumbnail.copy", error))?;
+        let package_path = paths.package_path(&record.document_fingerprint);
 
         call_mcp_project_tool(
             PUBLISH_LITDGAME_TOOL,
             json!({
-                "request_id": "editor-world-publish-package",
+                "request_id": format!("editor-world-publish-package-{}", record.document_fingerprint),
                 "requested_by": "litd-editor-gui",
                 "state_path": paths.state_path,
                 "state_id": "editor-world-project-state",
                 "ledger_path": paths.publish_ledger,
                 "ledger_id": "editor-world-publish-ledger",
                 "project_path": paths.project_path,
-                "package_path": paths.package_path,
+                "package_path": package_path,
                 "catalog_path": paths.catalog_path,
                 "share_id": format!("world-{}", record.document_fingerprint.chars().take(16).collect::<String>()),
                 "created_by": "litd-editor-gui",
@@ -103,8 +103,11 @@ impl EditorShellRuntime {
             .catalog
             .entries
             .iter()
-            .filter(|entry| entry.project_id == project_id)
-            .max_by_key(|entry| entry.publish_id.as_str())
+            .find(|entry| {
+                entry.project_id == project_id
+                    && entry.revision_id == record.document.revision_id
+                    && entry.document_fingerprint == record.document_fingerprint
+            })
             .ok_or_else(|| {
                 delivery_error(
                     "publish.readback",
@@ -153,7 +156,6 @@ impl EditorShellRuntime {
                 "sort": "title_asc"
             }),
         )?;
-
         let lobby_id = format!(
             "lobby.world_{}",
             &published.publish_id["litd.publish.".len()..]
@@ -190,7 +192,6 @@ impl EditorShellRuntime {
         host_args["ledger_id"] = json!("editor-world-multiplayer-ledger");
         host_args["action"] = json!("host_lobby");
         call_mcp_project_tool(MULTIPLAYER_SESSION_TOOL, host_args)?;
-
         let mut server_args = common;
         server_args["request_id"] = json!("editor-world-start-server");
         server_args["ledger_path"] = json!(paths.server_ledger);
@@ -204,7 +205,6 @@ impl EditorShellRuntime {
         server_args["simulation_probe_ticks"] = json!(PROBE_TICKS);
         server_args["calyx_agent_count"] = json!(1);
         call_mcp_project_tool(MULTIPLAYER_SESSION_TOOL, server_args)?;
-
         let multiplayer = read_multiplayer_session_state(&paths.multiplayer_state)?;
         let server = multiplayer
             .state
@@ -247,8 +247,11 @@ impl EditorShellRuntime {
             .catalog
             .entries
             .iter()
-            .filter(|entry| entry.project_id == project_id)
-            .max_by_key(|entry| entry.publish_id.as_str())
+            .find(|entry| {
+                entry.project_id == project_id
+                    && entry.revision_id == record.document.revision_id
+                    && entry.document_fingerprint == record.document_fingerprint
+            })
             .ok_or_else(|| {
                 delivery_error(
                     "share.publish",
@@ -413,7 +416,6 @@ struct WorldPublishPaths {
     multiplayer_ledger: PathBuf,
     server_ledger: PathBuf,
     project_path: PathBuf,
-    package_path: PathBuf,
     catalog_path: PathBuf,
     thumbnail_path: PathBuf,
     delivery_manifest: PathBuf,
@@ -425,7 +427,6 @@ struct WorldPublishPaths {
     social_state: PathBuf,
     social_ledger: PathBuf,
 }
-
 impl WorldPublishPaths {
     fn from_env() -> Result<Self, EngineError> {
         let root = env::var_os("LITD_EDITOR_MAP_BUILD_DIR")
@@ -440,7 +441,6 @@ impl WorldPublishPaths {
             multiplayer_ledger: root.join("editor-world-multiplayer-ledger.json"),
             server_ledger: root.join("editor-world-server-ledger.json"),
             project_path: root.join("active_world.litdworld"),
-            package_path: root.join("active_world.published.litdgame.json"),
             catalog_path: root.join("editor-world-publish-catalog.json"),
             thumbnail_path: root.join("editor-world-thumbnail.png"),
             delivery_manifest: root.join("editor-world-delivery.json"),
@@ -453,6 +453,14 @@ impl WorldPublishPaths {
             social_ledger: root.join("editor-world-social-ledger.json"),
             root,
         })
+    }
+}
+
+impl WorldPublishPaths {
+    fn package_path(&self, document_fingerprint: &str) -> PathBuf {
+        self.root.join(format!(
+            "active_world.{document_fingerprint}.published.litdgame.json"
+        ))
     }
 }
 

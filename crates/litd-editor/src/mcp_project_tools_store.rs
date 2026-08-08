@@ -1,13 +1,6 @@
-use std::path::Path;
-
-use litd_engine::EngineError;
-use serde::{Deserialize, Serialize};
-
-use crate::history::stable_fingerprint;
-
 use super::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
-    ProjectLifecycleRecord, PublishedGameRecord,
+    ProjectLifecycleRecord, PublishOperationRecord, PublishedGameRecord,
     mcp_project_aster_store::{
         AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
     },
@@ -17,7 +10,10 @@ use super::{
         validate_project_state,
     },
 };
-
+use crate::history::stable_fingerprint;
+use litd_engine::EngineError;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
 pub const MCP_PROJECT_STATE_SCHEMA: &str = "litd.mcp.project_tools.state.v1";
 pub const MCP_PROJECT_LEDGER_SCHEMA: &str = "litd.mcp.project_tools.ledger.v1";
 pub const ECOSYSTEM_PUBLISH_CATALOG_SCHEMA: &str = "litd.ecosystem.publish_catalog.v1";
@@ -45,7 +41,6 @@ const ECOSYSTEM_PUBLISH_CATALOG_SPEC: AsterJsonSpec = AsterJsonSpec {
     column: b"ecosystem_publish_catalog_json",
     format: "litd-publish-catalog-json",
 };
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectState {
     pub schema: String,
@@ -59,7 +54,6 @@ pub struct McpProjectState {
     #[serde(default)]
     pub published_games: Vec<PublishedGameRecord>,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectStateReadback {
     pub path: String,
@@ -73,7 +67,6 @@ pub struct McpProjectStateReadback {
     #[serde(default)]
     pub published_count: usize,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectToolLedger {
     pub schema: String,
@@ -82,8 +75,9 @@ pub struct McpProjectToolLedger {
     pub source_of_truth: String,
     pub record_count: usize,
     pub records: Vec<McpProjectToolRecord>,
+    #[serde(default)]
+    pub publish_operations: Vec<PublishOperationRecord>,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectToolRecord {
     pub request_id: String,
@@ -101,7 +95,6 @@ pub struct McpProjectToolRecord {
     #[serde(default)]
     pub published_count: usize,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectToolLedgerReadback {
     pub path: String,
@@ -109,7 +102,6 @@ pub struct McpProjectToolLedgerReadback {
     pub sha256: String,
     pub ledger: McpProjectToolLedger,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LitdWorldProjectReadback {
     pub path: String,
@@ -119,7 +111,6 @@ pub struct LitdWorldProjectReadback {
     pub seq: u64,
     pub graph_rows: usize,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EcosystemPublishCatalogReadback {
     pub path: String,
@@ -127,7 +118,6 @@ pub struct EcosystemPublishCatalogReadback {
     pub sha256: String,
     pub catalog: EcosystemPublishCatalog,
 }
-
 impl McpProjectState {
     pub fn new(state_id: impl Into<String>) -> Result<Self, EngineError> {
         let state = Self {
@@ -145,7 +135,6 @@ impl McpProjectState {
         Ok(state)
     }
 }
-
 pub fn load_or_create_mcp_project_state(
     path: impl AsRef<Path>,
     state_id: impl Into<String>,
@@ -165,7 +154,6 @@ pub fn load_or_create_mcp_project_state(
         McpProjectState::new(state_id)
     }
 }
-
 pub fn write_mcp_project_state(
     path: impl AsRef<Path>,
     state: &McpProjectState,
@@ -173,8 +161,6 @@ pub fn write_mcp_project_state(
     validate_mcp_project_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    // #1518: last confinement check before the Aster vault open closes the symlink/junction
-    // TOCTOU window left open between the handler's confine_tool_paths and this write.
     reverify_confined_before_write("state_path", path)?;
     let readback = write_json_record(
         path,
@@ -189,7 +175,6 @@ pub fn write_mcp_project_state(
         readback.value,
     )
 }
-
 pub fn read_mcp_project_state(
     path: impl AsRef<Path>,
 ) -> Result<McpProjectStateReadback, EngineError> {
@@ -203,7 +188,6 @@ pub fn read_mcp_project_state(
         readback.value,
     )
 }
-
 pub fn write_litdworld_project(
     path: impl AsRef<Path>,
     project: &LitdWorldProject,
@@ -211,20 +195,16 @@ pub fn write_litdworld_project(
     validate_project_file(project)?;
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    // #1518: last confinement check before the archive write closes the symlink/junction
-    // TOCTOU window left open between the handler's confine_tool_paths and this write.
     reverify_confined_before_write("project_path", path)?;
     let readback = write_litdworld_archive(path, project)?;
     Ok(readback.project)
 }
-
 pub fn read_litdworld_project(path: impl AsRef<Path>) -> Result<LitdWorldProject, EngineError> {
     let path = path.as_ref();
     validate_path("project_path", path)?;
     let readback = inspect_litdworld_archive(path)?;
     Ok(readback.project)
 }
-
 pub fn read_litdworld_project_readback(
     path: impl AsRef<Path>,
 ) -> Result<LitdWorldProjectReadback, EngineError> {
@@ -245,7 +225,6 @@ pub fn read_litdworld_project_readback(
         graph_rows: readback.zip_entry_count,
     })
 }
-
 pub fn write_mcp_project_tool_ledger(
     path: impl AsRef<Path>,
     ledger_id: impl Into<String>,
@@ -253,14 +232,8 @@ pub fn write_mcp_project_tool_ledger(
 ) -> Result<McpProjectToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    // #1518: last confinement check before the ledger read-modify-write closes the
-    // symlink/junction TOCTOU window left open between confine_tool_paths and this write.
     reverify_confined_before_write("ledger_path", path)?;
     let ledger_id = ledger_id.into();
-    // Append to the existing ledger instead of overwriting it: the record_count/records
-    // Vec schema is an accumulating audit trail, and overwriting left it at a depth of
-    // one — every project mutation replaced the prior audit record (#1490). Read the
-    // current ledger (if any), push the new record, and persist the full history.
     let mut ledger = match read_json_record_optional(
         path,
         &MCP_PROJECT_LEDGER_SPEC,
@@ -286,6 +259,7 @@ pub fn write_mcp_project_tool_ledger(
             source_of_truth: MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH.to_string(),
             record_count: 0,
             records: Vec::new(),
+            publish_operations: Vec::new(),
         },
     };
     ledger.records.push(record);
@@ -304,7 +278,6 @@ pub fn write_mcp_project_tool_ledger(
         ledger: readback.value,
     })
 }
-
 pub fn read_mcp_project_tool_ledger(
     path: impl AsRef<Path>,
 ) -> Result<McpProjectToolLedgerReadback, EngineError> {
@@ -322,7 +295,34 @@ pub fn read_mcp_project_tool_ledger(
         ledger: readback.value,
     })
 }
-
+pub fn append_publish_operation(
+    path: impl AsRef<Path>,
+    ledger_id: impl Into<String>,
+    operation: PublishOperationRecord,
+) -> Result<McpProjectToolLedgerReadback, EngineError> {
+    let path = path.as_ref();
+    validate_path("ledger_path", path)?;
+    reverify_confined_before_write("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    let mut ledger = read_mcp_project_tool_ledger(path)?.ledger;
+    if ledger.ledger_id != ledger_id {
+        return Err(store_error("ledger", "ledger_id mismatch"));
+    }
+    ledger.publish_operations.push(operation);
+    validate_mcp_project_tool_ledger(&ledger)?;
+    let readback = write_json_record(
+        path,
+        &MCP_PROJECT_LEDGER_SPEC,
+        &ledger,
+        validate_mcp_project_tool_ledger,
+    )?;
+    Ok(McpProjectToolLedgerReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        ledger: readback.value,
+    })
+}
 pub fn load_or_create_publish_catalog(
     path: impl AsRef<Path>,
     catalog_id: impl Into<String>,
@@ -356,7 +356,6 @@ pub fn load_or_create_publish_catalog(
         Ok(catalog)
     }
 }
-
 pub fn write_publish_catalog(
     path: impl AsRef<Path>,
     catalog: &EcosystemPublishCatalog,
@@ -377,7 +376,6 @@ pub fn write_publish_catalog(
         catalog: readback.value,
     })
 }
-
 pub fn read_publish_catalog(
     path: impl AsRef<Path>,
 ) -> Result<EcosystemPublishCatalogReadback, EngineError> {
@@ -395,7 +393,6 @@ pub fn read_publish_catalog(
         catalog: readback.value,
     })
 }
-
 pub fn validate_mcp_project_state(state: &McpProjectState) -> Result<(), EngineError> {
     if state.schema != MCP_PROJECT_STATE_SCHEMA
         || state.issue != 926
@@ -409,7 +406,6 @@ pub fn validate_mcp_project_state(state: &McpProjectState) -> Result<(), EngineE
     }
     validate_project_state(state)
 }
-
 pub fn validate_mcp_project_tool_ledger(ledger: &McpProjectToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_PROJECT_LEDGER_SCHEMA
         || ledger.issue != 926
@@ -433,9 +429,11 @@ pub fn validate_mcp_project_tool_ledger(ledger: &McpProjectToolLedger) -> Result
             return Err(store_error("record", "required record fields are invalid"));
         }
     }
+    for operation in &ledger.publish_operations {
+        super::mcp_project_tools_validation::validate_publish_operation(operation)?;
+    }
     Ok(())
 }
-
 fn readback_from_state(
     path: &Path,
     bytes: u64,
@@ -456,7 +454,6 @@ fn readback_from_state(
         state,
     })
 }
-
 fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), EngineError> {
     if catalog.schema != ECOSYSTEM_PUBLISH_CATALOG_SCHEMA
         || catalog.issue != 1156
@@ -471,6 +468,7 @@ fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), Eng
     }
     let mut publish_ids = std::collections::BTreeSet::new();
     let mut content_addresses = std::collections::BTreeSet::new();
+    let mut package_paths = std::collections::BTreeSet::new();
     for entry in &catalog.entries {
         super::mcp_project_tools_validation::validate_published_record(entry)?;
         if !publish_ids.insert(entry.publish_id.as_str()) {
@@ -485,13 +483,15 @@ fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), Eng
                 "duplicate content_address",
             ));
         }
+        if !package_paths.insert(entry.package_path.as_str()) {
+            return Err(store_error(
+                "publish_catalog.entries",
+                "duplicate immutable package_path",
+            ));
+        }
     }
     Ok(())
 }
-
 fn store_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.mcp_project_tools.store.{}", field.into()),
-        reason: reason.to_string(),
-    }
+    super::invalid_mcp_project(format!("store.{}", field.into()), reason)
 }

@@ -141,7 +141,8 @@ pub use mcp_project_tools_store::{
 pub use mcp_project_tools_types::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
     NewOpenSaveProjectArgs, PackageLitdGameArgs, ProjectLifecycleAction, ProjectLifecycleRecord,
-    PublishLitdGameArgs, PublishedGameRecord, ReadProjectArgs, RunHeadlessPlaytestArgs,
+    PublishLitdGameArgs, PublishOperationParameters, PublishOperationRecord, PublishedGameRecord,
+    ReadProjectArgs, RunHeadlessPlaytestArgs,
 };
 use mcp_project_tools_updates::manage_game_updates;
 pub use mcp_project_tools_updates::{
@@ -223,6 +224,7 @@ fn new_open_save_project(
         &args.snapshot_label,
     )?;
     let project_path = Path::new(&args.project_path);
+    let mut state = load_or_create_mcp_project_state(&args.state_path, &args.state_id)?;
     let project = match args.action {
         ProjectLifecycleAction::Open => read_litdworld_project(project_path)?,
         ProjectLifecycleAction::New | ProjectLifecycleAction::SaveSnapshot => {
@@ -230,6 +232,17 @@ fn new_open_save_project(
                 invalid_mcp_project("project.document", "document is required for new/save")
             })?;
             document.validate()?;
+            if let Some(existing) = state
+                .projects
+                .iter()
+                .find(|existing| existing.project_path == args.project_path)
+                && existing.project_id != args.project_id
+            {
+                return Err(invalid_mcp_project(
+                    "project.identity",
+                    "project path is already bound to a different durable project_id",
+                ));
+            }
             let project = LitdWorldProject {
                 schema: MCP_LITDWORLD_SCHEMA.to_string(),
                 issue: 926,
@@ -245,7 +258,6 @@ fn new_open_save_project(
             write_litdworld_project(project_path, &project)?
         }
     };
-    let mut state = load_or_create_mcp_project_state(&args.state_path, &args.state_id)?;
     let record = project_record(&project, project_path);
     upsert_by(
         &mut state.projects,

@@ -4,7 +4,7 @@ use litd_engine::EngineError;
 
 use super::{
     HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, MCP_LITDWORLD_SOURCE_OF_TRUTH,
-    ProjectLifecycleRecord, PublishedGameRecord, invalid_mcp_project,
+    ProjectLifecycleRecord, PublishOperationRecord, PublishedGameRecord, invalid_mcp_project,
     mcp_project_tools_store::McpProjectState,
 };
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
@@ -165,6 +165,7 @@ pub fn validate_playtest_record(record: &HeadlessPlaytestRecord) -> Result<(), E
 pub fn validate_package_record(record: &LitdGamePackageRecord) -> Result<(), EngineError> {
     validate_id("package.project_id", &record.project_id)?;
     validate_id("package.package_id", &record.package_id)?;
+    validate_id("package.revision_id", &record.revision_id)?;
     validate_single_line("package.path", &record.package_path)?;
     validate_sha256("package.sha256", &record.package_sha256)?;
     validate_single_line("package.runtime_id", &record.runtime_id)?;
@@ -209,6 +210,8 @@ pub fn validate_published_record(record: &PublishedGameRecord) -> Result<(), Eng
     validate_id("publish.project_id", &record.project_id)?;
     validate_id("publish.package_id", &record.package_id)?;
     validate_id("publish.publish_id", &record.publish_id)?;
+    validate_id("publish.revision_id", &record.revision_id)?;
+    validate_single_line("publish.document_fingerprint", &record.document_fingerprint)?;
     validate_single_line("publish.content_address", &record.content_address)?;
     validate_publish_metadata(
         &record.title,
@@ -245,6 +248,95 @@ pub fn validate_published_record(record: &PublishedGameRecord) -> Result<(), Eng
     Ok(())
 }
 
+pub fn validate_publish_operation(operation: &PublishOperationRecord) -> Result<(), EngineError> {
+    validate_id("publish_operation.publish_id", &operation.publish_id)?;
+    validate_id("publish_operation.package_id", &operation.package_id)?;
+    validate_sha256(
+        "publish_operation.package_sha256",
+        &operation.package_sha256,
+    )?;
+    validate_sha256("publish_operation.state_sha256", &operation.state_sha256)?;
+    if let Some(catalog_sha256) = &operation.catalog_sha256 {
+        validate_sha256("publish_operation.catalog_sha256", catalog_sha256)?;
+    }
+    if !matches!(
+        operation.phase.as_str(),
+        "state_committed" | "completed" | "replay"
+    ) {
+        return Err(invalid_mcp_project(
+            "publish_operation.phase",
+            "publish journal phase is invalid",
+        ));
+    }
+    validate_id(
+        "publish_operation.project_id",
+        &operation.parameters.project_id,
+    )?;
+    validate_id(
+        "publish_operation.revision_id",
+        &operation.parameters.revision_id,
+    )?;
+    validate_single_line(
+        "publish_operation.document_fingerprint",
+        &operation.parameters.document_fingerprint,
+    )?;
+    validate_request_identity(
+        &operation.parameters.request_id,
+        &operation.parameters.requested_by,
+    )?;
+    validate_id("publish_operation.state_id", &operation.parameters.state_id)?;
+    validate_id(
+        "publish_operation.ledger_id",
+        &operation.parameters.ledger_id,
+    )?;
+    for (field, value) in [
+        ("state_path", &operation.parameters.state_path),
+        ("ledger_path", &operation.parameters.ledger_path),
+        ("project_path", &operation.parameters.project_path),
+        ("package_path", &operation.parameters.package_path),
+        ("catalog_path", &operation.parameters.catalog_path),
+        ("thumbnail_path", &operation.parameters.thumbnail_path),
+    ] {
+        validate_path(&format!("publish_operation.{field}"), Path::new(value))?;
+    }
+    validate_id("publish_operation.share_id", &operation.parameters.share_id)?;
+    validate_id(
+        "publish_operation.created_by",
+        &operation.parameters.created_by,
+    )?;
+    if operation.parameters.host_port == 0 || operation.parameters.max_package_bytes == 0 {
+        return Err(invalid_mcp_project(
+            "publish_operation.parameters",
+            "host port and package limit must be non-zero",
+        ));
+    }
+    validate_publish_metadata(
+        &operation.parameters.title,
+        &operation.parameters.version,
+        &operation.parameters.summary,
+        &operation.parameters.tags,
+        &operation.parameters.min_spec_tags,
+    )?;
+    validate_sha256(
+        "publish_operation.thumbnail_sha256",
+        &operation.parameters.thumbnail_sha256,
+    )?;
+    if operation.phase == "state_committed" {
+        if operation.catalog_sha256.is_some() || operation.idempotent_replay {
+            return Err(invalid_mcp_project(
+                "publish_operation.state_committed",
+                "state-committed rows cannot claim catalog completion or replay",
+            ));
+        }
+    } else if operation.catalog_sha256.is_none() {
+        return Err(invalid_mcp_project(
+            "publish_operation.catalog_sha256",
+            "completed and replay rows require catalog readback",
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_project_state(state: &McpProjectState) -> Result<(), EngineError> {
     for record in &state.projects {
         validate_project_record(record)?;
@@ -261,6 +353,9 @@ pub fn validate_project_state(state: &McpProjectState) -> Result<(), EngineError
             package.package_id == record.package_id
                 && package.project_id == record.project_id
                 && package.package_sha256 == record.package_sha256
+                && package.revision_id == record.revision_id
+                && package.document_fingerprint == record.document_fingerprint
+                && package.package_path == record.package_path
                 && package.runtime_lock_verified
         });
         if !package_matches {
