@@ -27,10 +27,26 @@
 #
 # Install once per clone: powershell -File scripts/install-git-hooks.ps1
 
-# Git LFS (runs first: it consumes the ref-update list git streams on stdin, which the
-# PowerShell correctness gate does not read).
+# Git LFS runs before the PowerShell correctness gate and consumes the ref-update list
+# Git streams on stdin; the snapshot below lets both consumers read the same stream.
 command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository is configured for Git LFS but 'git-lfs' was not found on your path. If you no longer wish to use Git LFS, remove this hook by deleting the 'pre-push' file in the hooks directory (set by 'core.hookspath'; usually '.git/hooks')."; exit 2; }
-git lfs pre-push "$@" || exit $?
+push_update_file=$(mktemp "${TMPDIR:-/tmp}/litd-pre-push-updates.XXXXXX") || {
+  echo "PRE_PUSH_GATE_FAILED: could not create a temporary ref-update snapshot" >&2
+  exit 1
+}
+cleanup_push_update_file() {
+  rm -f "$push_update_file"
+}
+trap cleanup_push_update_file EXIT
+trap 'exit 1' HUP INT TERM
+cat > "$push_update_file" || {
+  echo "PRE_PUSH_GATE_FAILED: could not snapshot the pre-push ref-update stream" >&2
+  exit 1
+}
+
+# Git LFS consumes the same ref-update stream. Replaying the snapshot preserves that
+# contract while keeping the authoritative remote old SHA for the correctness gate.
+git lfs pre-push "$@" < "$push_update_file" || exit $?
 
 repo_root=$(git rev-parse --show-toplevel) || exit 1
 gate="$repo_root/scripts/pre-push-gate.ps1"
@@ -58,12 +74,34 @@ echo "== pre-push: correctness gate (scripts/pre-push-gate.ps1: cargo check + te
 # gate never silently narrows its source-of-truth range.
 base_ref=origin/main
 current_branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+remote_old_sha=""
 if [ -n "$current_branch" ]; then
-  branch_ref="$1/$current_branch"
-  if git rev-parse --verify "$branch_ref^{commit}" >/dev/null 2>&1 &&
-     git merge-base --is-ancestor "$branch_ref" HEAD >/dev/null 2>&1; then
-    base_ref="$branch_ref"
+  local_ref="refs/heads/$current_branch"
+  remote_branch_ref="refs/heads/$current_branch"
+  while IFS=' ' read -r update_local_ref update_local_sha update_remote_ref update_remote_sha; do
+    if [ "$update_local_ref" = "$local_ref" ] && [ "$update_remote_ref" = "$remote_branch_ref" ]; then
+      remote_old_sha="$update_remote_sha"
+      break
+    fi
+  done < "$push_update_file"
+  if [ "$remote_old_sha" != "" ] &&
+     [ "$remote_old_sha" != "0000000000000000000000000000000000000000" ] &&
+     git rev-parse --verify "$remote_old_sha^{commit}" >/dev/null 2>&1 &&
+     git merge-base --is-ancestor "$remote_old_sha" HEAD >/dev/null 2>&1; then
+    base_ref="$remote_old_sha"
+    echo "PRE_PUSH_GATE_BASE_REF_SOURCE source=pre-push-remote-old-sha sha=$remote_old_sha"
+  else
+    branch_ref="$1/$current_branch"
+    if git rev-parse --verify "$branch_ref^{commit}" >/dev/null 2>&1 &&
+       git merge-base --is-ancestor "$branch_ref" HEAD >/dev/null 2>&1; then
+      base_ref="$branch_ref"
+      echo "PRE_PUSH_GATE_BASE_REF_SOURCE source=remote-tracking-fallback ref=$branch_ref"
+    else
+      echo "PRE_PUSH_GATE_BASE_REF_SOURCE source=origin-main-fallback reason=missing-or-divergent-push-update"
+    fi
   fi
+else
+  echo "PRE_PUSH_GATE_BASE_REF_SOURCE source=origin-main-fallback reason=detached-head"
 fi
 echo "PRE_PUSH_GATE_BASE_REF base_ref=$base_ref"
 "$ps" -NoProfile -ExecutionPolicy Bypass -File "$gate" -ChangedOnly -BaseRef "$base_ref"

@@ -169,9 +169,14 @@ if ($ChangedOnly -and $compileExamples -and -not $Package) {
         }
         while ($queue.Count -gt 0) {
             $dependency = $queue.Dequeue()
-            foreach ($dependent in @($reverse[$dependency])) {
-                if ($selected.Add($dependent)) {
-                    $queue.Enqueue($dependent)
+            # A leaf package has no reverse-dependency entry. Do not turn the
+            # missing hashtable value into a synthetic package selection; the
+            # gate must either select a real package or report no example owner.
+            if ($reverse.ContainsKey($dependency)) {
+                foreach ($dependent in @($reverse[$dependency])) {
+                    if ($selected.Add($dependent)) {
+                        $queue.Enqueue($dependent)
+                    }
                 }
             }
         }

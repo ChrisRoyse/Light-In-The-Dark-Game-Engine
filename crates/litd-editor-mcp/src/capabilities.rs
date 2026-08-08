@@ -247,8 +247,42 @@ fn validate_registry(
         .iter()
         .map(|module| module.id.as_str())
         .collect::<BTreeSet<_>>();
+    let module_source_issues = modules
+        .modules
+        .iter()
+        .map(|module| (module.id.as_str(), module.source_issue))
+        .collect::<BTreeMap<_, _>>();
     let mut operation_ids = BTreeSet::new();
     let mut mcp_names = BTreeSet::new();
+    let operation_modules = registry
+        .operations
+        .iter()
+        .map(|operation| operation.source_module_id.as_str())
+        .collect::<BTreeSet<_>>();
+    if operation_modules.len() != registry.operations.len() {
+        return invalid_capability(
+            "registry.coverage",
+            "each source module must have exactly one capability operation",
+        );
+    }
+    if operation_modules != known_modules {
+        let missing = known_modules
+            .difference(&operation_modules)
+            .copied()
+            .collect::<Vec<_>>();
+        let unexpected = operation_modules
+            .difference(&known_modules)
+            .copied()
+            .collect::<Vec<_>>();
+        return invalid_capability(
+            "registry.coverage",
+            format!(
+                "operation source-module coverage mismatch missing=[{}] unexpected=[{}]",
+                missing.join(","),
+                unexpected.join(",")
+            ),
+        );
+    }
     for operation in &registry.operations {
         if !known_modules.contains(operation.source_module_id.as_str()) {
             return invalid_capability(
@@ -268,10 +302,27 @@ fn validate_registry(
                 format!("duplicate MCP tool {}", operation.mcp_tool_name),
             );
         }
+        let Some(expected_source_issue) =
+            module_source_issues.get(operation.source_module_id.as_str())
+        else {
+            return invalid_capability(
+                "registry.source_issue",
+                format!(
+                    "operation {} source module {} has no source issue binding",
+                    operation.operation_id, operation.source_module_id
+                ),
+            );
+        };
+        if operation.source_issue != *expected_source_issue {
+            return invalid_capability(
+                "registry.source_issue",
+                format!(
+                    "operation {} source issue {} does not match module source issue {}",
+                    operation.operation_id, operation.source_issue, expected_source_issue
+                ),
+            );
+        }
         validate_operation(operation)?;
-    }
-    if operation_ids.len() < known_modules.len() {
-        return invalid_capability("registry.coverage", "each module needs an operation");
     }
     Ok(())
 }

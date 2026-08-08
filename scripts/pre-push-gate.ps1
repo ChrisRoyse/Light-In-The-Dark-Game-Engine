@@ -658,6 +658,22 @@ function Invoke-GoldenBoundaryStep {
     Write-Host "PRE_PUSH_GATE_OK step=golden-test-boundary"
 }
 
+function Assert-GoldenSelectionCoverage {
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ChangedPackageScope,
+        [Parameter(Mandatory = $true)][bool]$RunEditorGolden
+    )
+
+    $editorContractSources = @("litd-editor-mcp", "litd-editor-routine-golden")
+    $editorContractSelected = @($ChangedPackageScope | Where-Object {
+        $editorContractSources -contains [string]$_
+    }).Count -gt 0
+    Write-Host "PRE_PUSH_GATE_SELECTION_CONTRACT editor_sources=$($editorContractSources -join ',') source_selected=$editorContractSelected editor_golden=$RunEditorGolden"
+    if ($editorContractSelected -and -not $RunEditorGolden) {
+        throw "PRE_PUSH_GATE_FAILED: step=golden-selection editor_contract_unselected changed_scope=$($ChangedPackageScope -join ',') required=litd-editor-routine-golden"
+    }
+}
+
 function Get-WorkspacePackages {
     Push-Location -LiteralPath $repoRoot
     try {
@@ -827,6 +843,7 @@ try {
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
         Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
         Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_only=$skipLintForRoutineGoldenTestOnly"
+        Assert-GoldenSelectionCoverage -ChangedPackageScope $changedPackageScope -RunEditorGolden $runEditorGolden
     }
 
     # #1900: boundary enforcement is part of every relevant push classification,

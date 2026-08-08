@@ -73,6 +73,57 @@ fn duplicate_operation_fails_loud() {
 }
 
 #[test]
+fn missing_module_operation_fails_loud() {
+    let modules = default_module_rebase_manifest().unwrap();
+    let mut manifest = default_capability_layer_manifest().unwrap();
+    manifest
+        .registry
+        .operations
+        .retain(|operation| operation.source_module_id != "wc3.world_creation");
+
+    match validate_capability_layer_manifest(&manifest, &modules) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            assert_eq!(field, "editor.capabilities.registry.coverage");
+            assert!(reason.contains("missing=[wc3.world_creation]"));
+        }
+        other => panic!("expected missing source module failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn duplicate_module_operation_fails_loud() {
+    let modules = default_module_rebase_manifest().unwrap();
+    let mut manifest = default_capability_layer_manifest().unwrap();
+    let mut duplicate = manifest.registry.operations[0].clone();
+    duplicate.operation_id.push_str("_duplicate");
+    duplicate.mcp_tool_name.push_str("_duplicate");
+    manifest.registry.operations.push(duplicate);
+
+    match validate_capability_layer_manifest(&manifest, &modules) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            assert_eq!(field, "editor.capabilities.registry.coverage");
+            assert!(reason.contains("exactly one capability operation"));
+        }
+        other => panic!("expected duplicate source module failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn source_issue_must_match_source_module() {
+    let modules = default_module_rebase_manifest().unwrap();
+    let mut manifest = default_capability_layer_manifest().unwrap();
+    manifest.registry.operations[0].source_issue = 1900;
+
+    match validate_capability_layer_manifest(&manifest, &modules) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            assert_eq!(field, "editor.capabilities.registry.source_issue");
+            assert!(reason.contains("does not match module source issue 1043"));
+        }
+        other => panic!("expected source issue binding failure, got {other:?}"),
+    }
+}
+
+#[test]
 fn gui_and_mcp_routes_must_share_operation_roots() {
     let modules = default_module_rebase_manifest().unwrap();
     let mut manifest = default_capability_layer_manifest().unwrap();

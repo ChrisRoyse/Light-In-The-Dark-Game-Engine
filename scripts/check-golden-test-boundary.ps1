@@ -122,6 +122,17 @@ if ($missingGatePackages.Count -gt 0) {
     throw "GOLDEN_TEST_BOUNDARY_FAILED gate_missing_packages=$($missingGatePackages -join ',')"
 }
 
+if ($gateText -notmatch '(?s)\$editorContractSources\s*=\s*@\("litd-editor-mcp",\s*"litd-editor-routine-golden"\)') {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED editor_contract_sources_missing"
+}
+if ($gateText -notmatch '(?s)Assert-GoldenSelectionCoverage\s+-ChangedPackageScope\s+\$changedPackageScope\s+-RunEditorGolden\s+\$runEditorGolden') {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED editor_selection_contract_missing"
+}
+$boundaryCallCount = ([regex]::Matches($gateText, '(?m)^\s*Invoke-GoldenBoundaryStep\s*$')).Count
+if ($boundaryCallCount -lt 2) {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED relevant_push_paths_missing_boundary_calls count=$boundaryCallCount"
+}
+
 $editorGolden = Join-Path $repoRoot "crates\litd-editor-routine-golden\tests\routine_golden_path.rs"
 if (-not (Select-String -LiteralPath $editorGolden -Pattern '^\s*#\s*\[test\]' -Quiet)) {
     throw "GOLDEN_TEST_BOUNDARY_FAILED editor_golden_test_missing=$editorGolden"
