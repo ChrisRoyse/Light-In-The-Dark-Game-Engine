@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::{
     asset_products::AssetProduct, asset_vault::AssetVaultCatalog, history::EditorDocument,
-    play::PlaySession, scenario::MapOptions,
+    play::PlaySession,
 };
 
 use super::quick_share_types::*;
