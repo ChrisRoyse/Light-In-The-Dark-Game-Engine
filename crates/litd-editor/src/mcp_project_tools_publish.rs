@@ -2,14 +2,15 @@ use std::{fs, path::Path};
 
 use litd_engine::EngineError;
 use litd_hash::sha256_hex;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 #[path = "mcp_project_publish_replay.rs"]
 mod publish_replay;
 use publish_replay::{journal_record, publish_readback, read_publish_journal, replay_publish};
 #[path = "mcp_project_publish_materialize.rs"]
 mod publish_materialize;
-use publish_materialize::{PublishThumbnailReadback, package_project, read_publish_thumbnail};
+pub(super) use publish_materialize::package_project;
+use publish_materialize::{PublishThumbnailReadback, read_publish_thumbnail};
 
 use crate::{
     history::stable_fingerprint,
@@ -17,17 +18,18 @@ use crate::{
     quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package},
 };
 
+use super::mcp_project_tools_store;
 use super::{
-    LitdGamePackageRecord, LitdWorldProject, McpProjectState, McpProjectStateReadback,
-    McpProjectToolCallReadback, PublishLifecycleOperationRecord, PublishLitdGameArgs,
-    PublishOperationParameters, PublishOperationRecord, PublishedGameRecord, READ_PROJECT_TOOL,
+    LitdGamePackageRecord, LitdWorldProject, McpProjectStateReadback, McpProjectToolCallReadback,
+    PublishLifecycleOperationRecord, PublishLitdGameArgs, PublishOperationParameters,
+    PublishOperationRecord, PublishedGameRecord, READ_PROJECT_TOOL, call_readback,
     invalid_mcp_project,
     mcp_project_tools_store::{
-        append_publish_operation, load_or_create_publish_catalog, read_mcp_project_state,
+        McpProjectState, append_publish_operation, load_or_create_publish_catalog,
+        read_mcp_project_state, read_mcp_project_tool_ledger, read_publish_catalog,
         write_mcp_project_state, write_publish_catalog,
     },
     mcp_project_tools_validation::{
-        reverify_confined_before_write, validate_package_record, validate_path,
         validate_publish_metadata, validate_published_record, validate_request_identity,
     },
     parse_args, upsert_by, validate_mutating_route,

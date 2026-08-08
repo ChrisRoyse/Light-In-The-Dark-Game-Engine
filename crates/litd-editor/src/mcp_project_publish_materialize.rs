@@ -5,15 +5,14 @@ use litd_hash::sha256_hex;
 
 use crate::quick_share::{
     LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, QuickShareBuildRequest, QuickShareEndpoint,
-    QuickSharePackage, build_quick_share_package, load_quick_share_package,
-    write_quick_share_package,
+    build_quick_share_package, load_quick_share_package, write_quick_share_package,
 };
 
 use super::{
-    LitdGamePackageRecord, LitdWorldProject, invalid_mcp_project,
-    mcp_project_tools_validation::{
+    super::mcp_project_tools_validation::{
         reverify_confined_before_write, validate_package_record, validate_path,
     },
+    LitdGamePackageRecord, LitdWorldProject, invalid_mcp_project,
 };
 
 const MAX_PUBLISH_THUMBNAIL_BYTES: usize = 8 * 1024 * 1024;

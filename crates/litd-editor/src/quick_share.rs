@@ -199,7 +199,7 @@ pub fn write_quick_share_package(
                 )
             })?;
         }
-        Err(error) if path.exists() => {
+        Err(_error) if path.exists() => {
             let existing = fs::read(path).map_err(|read_error| {
                 quick_share_error(
                     "package.immutable_readback",

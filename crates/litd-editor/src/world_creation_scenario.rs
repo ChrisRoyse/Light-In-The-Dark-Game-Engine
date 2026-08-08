@@ -8,7 +8,8 @@ use litd_engine::EngineError;
 /// to the explicit default at the write boundary; if both projections exist, a
 /// disagreement is an integrity error rather than an implicit source-of-truth choice.
 pub fn canonicalize_world_record(record: &mut EditorWorldRecord) -> Result<(), EngineError> {
-    let expected_project_id = super::project_id_for_document_id(&record.document.id)?;
+    let expected_project_id =
+        super::project_id_for_document_id(&record.document.calyx_document_id)?;
     if !record.project_id.trim().is_empty() && record.project_id != expected_project_id {
         return invalid_world_creation(
             "record.project_id",

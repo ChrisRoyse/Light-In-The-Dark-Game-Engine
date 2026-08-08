@@ -295,7 +295,7 @@ pub fn validate_world_record(record: &EditorWorldRecord) -> Result<(), EngineErr
         );
     }
     if !record.project_id.trim().is_empty()
-        && record.project_id != project_id_for_document_id(&record.document.id)?
+        && record.project_id != project_id_for_document_id(&record.document.calyx_document_id)?
     {
         return invalid_world_creation(
             "record.project_id",
