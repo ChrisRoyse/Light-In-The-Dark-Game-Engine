@@ -8,7 +8,9 @@ use calyx_core::{SystemClock, VaultId};
 use litd_engine::EngineError;
 use litd_hash::sha256_hex;
 
-use super::{EditorWorldRecord, invalid_world_creation, validate_world_record};
+use super::{
+    EditorWorldRecord, canonicalize_world_record, invalid_world_creation, validate_world_record,
+};
 
 #[path = "world_creation_chunk_store.rs"]
 mod chunk_store;
@@ -56,13 +58,16 @@ pub fn write_world_record(
     aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<WorldAsterReadback, EngineError> {
-    validate_world_record(record)?;
-    let bytes =
-        serde_json::to_vec_pretty(record).map_err(|error| EngineError::SerializationFailed {
+    let mut canonical_record = record.clone();
+    canonicalize_world_record(&mut canonical_record)?;
+    validate_world_record(&canonical_record)?;
+    let bytes = serde_json::to_vec_pretty(&canonical_record).map_err(|error| {
+        EngineError::SerializationFailed {
             format: "json",
             reason: format!("serialize world record: {error}"),
-        })?;
-    let readback = write_aster_record(aster_dir, record, &bytes)?;
+        }
+    })?;
+    let readback = write_aster_record(aster_dir, &canonical_record, &bytes)?;
     if readback.bytes != bytes {
         return invalid_world_creation(
             "aster.readback",

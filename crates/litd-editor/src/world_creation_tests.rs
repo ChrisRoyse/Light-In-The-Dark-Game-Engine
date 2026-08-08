@@ -115,6 +115,73 @@ fn scenario_options_persist_independently_per_world() {
 
 #[cfg(feature = "full-tests")]
 #[test]
+fn omitted_scenario_options_are_canonicalized_at_aster_write() {
+    let (_temp_root, _legacy_state_path, aster_dir) =
+        test_paths("scenario-default-canonicalization");
+    let mut record = create_editor_world_record(known_spec(
+        "calyx://world/scenario-default-canonicalization",
+        4,
+        4,
+    ))
+    .unwrap();
+    record.spec.properties.scenario_options = None;
+    record.document.world_properties.scenario_options = None;
+    record.document_fingerprint = stable_fingerprint(&record.document).unwrap();
+    println!(
+        "scenario canonicalization before spec_options={} document_options={} fingerprint={}",
+        record.spec.properties.scenario_options.is_some(),
+        record.document.world_properties.scenario_options.is_some(),
+        record.document_fingerprint
+    );
+
+    let writeback = write_world_record(&aster_dir, &record).unwrap();
+    let persisted = read_world_record(&aster_dir, &record.spec.calyx_document_id)
+        .unwrap()
+        .unwrap();
+    let parsed = parse_world_record(&persisted.bytes).unwrap();
+    println!(
+        "scenario canonicalization after spec_options={} document_options={} fingerprint={} sha256={}",
+        parsed.spec.properties.scenario_options.is_some(),
+        parsed.document.world_properties.scenario_options.is_some(),
+        parsed.document_fingerprint,
+        persisted.sha256
+    );
+
+    assert_eq!(
+        parsed.spec.properties.scenario_options,
+        Some(MapOptions::default())
+    );
+    assert_eq!(
+        parsed.document.world_properties.scenario_options,
+        Some(MapOptions::default())
+    );
+    assert_eq!(writeback.bytes, persisted.bytes);
+    assert_eq!(writeback.document_fingerprint, parsed.document_fingerprint);
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
+fn conflicting_scenario_projections_fail_loud_before_aster_write() {
+    let (_temp_root, _legacy_state_path, aster_dir) = test_paths("scenario-conflict");
+    let mut record =
+        create_editor_world_record(known_spec("calyx://world/scenario-conflict", 4, 4)).unwrap();
+    let mut document_options = MapOptions::default();
+    document_options.terrain_fog_enabled = false;
+    record.document.world_properties.scenario_options = Some(document_options);
+    record.document_fingerprint = stable_fingerprint(&record.document).unwrap();
+
+    let error = write_world_record(&aster_dir, &record).unwrap_err();
+    println!("scenario conflict after error={error}");
+    assert!(error.to_string().contains("record.scenario_options"));
+    assert!(
+        read_world_record(&aster_dir, &record.spec.calyx_document_id)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[cfg(feature = "full-tests")]
+#[test]
 fn known_world_persists_to_aster_without_json_mirror() {
     let (_temp_root, legacy_state_path, aster_dir) = test_paths("known");
     let spec = known_spec("calyx://world/issue1210-known", 6, 4);

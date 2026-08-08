@@ -1,0 +1,33 @@
+use super::{EditorWorldRecord, invalid_world_creation};
+use crate::{history::stable_fingerprint, scenario::MapOptions};
+use litd_engine::EngineError;
+
+/// Fill the canonical per-world option projection before a world record is written.
+///
+/// Older records may omit the optional field in either projection. They are migrated
+/// to the explicit default at the write boundary; if both projections exist, a
+/// disagreement is an integrity error rather than an implicit source-of-truth choice.
+pub fn canonicalize_world_record(record: &mut EditorWorldRecord) -> Result<(), EngineError> {
+    let spec_options = record.spec.properties.scenario_options.clone();
+    let document_options = record.document.world_properties.scenario_options.clone();
+    let options = match (&spec_options, &document_options) {
+        (Some(spec_options), Some(document_options)) if spec_options != document_options => {
+            return invalid_world_creation(
+                "record.scenario_options",
+                "spec and document scenario options disagree",
+            );
+        }
+        (Some(options), _) | (_, Some(options)) => options.clone(),
+        (None, None) => MapOptions::default(),
+    };
+    let was_canonical = spec_options.is_some()
+        && document_options.is_some()
+        && spec_options == Some(options.clone())
+        && document_options == Some(options.clone());
+    record.spec.properties.scenario_options = Some(options.clone());
+    record.document.world_properties.scenario_options = Some(options);
+    if !was_canonical {
+        record.document_fingerprint = stable_fingerprint(&record.document)?;
+    }
+    Ok(())
+}

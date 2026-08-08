@@ -5,6 +5,7 @@ use super::game_package_support::invalid_game_package;
 use crate::EngineError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RuntimeScenarioOptions {
     pub ruleset: RuntimeScenarioRuleset,
     pub start_locations: RuntimeStartLocationPolicy,
@@ -83,11 +84,41 @@ pub(super) fn parse_from_lowered_document(
     };
     let options =
         serde_json::from_value::<RuntimeScenarioOptions>(raw.clone()).map_err(|error| {
-            EngineError::SerializationFailed {
-                format: "runtime scenario options",
-                reason: format!("parse canonical scenario options: {error}"),
-            }
+            invalid_game_package(
+                "document.world_properties.scenario_options",
+                format!("parse canonical scenario options: {error}"),
+            )
         })?;
     options.validate()?;
     Ok(Some(options))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_runtime_option_fails_closed_at_package_boundary() {
+        let mut options = serde_json::json!({
+            "ruleset": "Custom",
+            "start_locations": "Fixed",
+            "allow_observers": true,
+            "hide_minimap_preview": false,
+            "mask_partial_vision": true,
+            "fixed_player_settings": false,
+            "fixed_forces": false,
+            "water_waves_cliff_shores": true,
+            "water_waves_rolling_shores": true,
+            "terrain_fog_enabled": true,
+            "day_night_cycle": "Enabled"
+        });
+        options["future_runtime_option"] = serde_json::json!(true);
+        let document = serde_json::json!({
+            "world_properties": {"scenario_options": options}
+        });
+
+        let error = parse_from_lowered_document(&document).unwrap_err();
+        assert_eq!(error.code(), "LITD-GAME-PACKAGE-VALIDATION");
+        assert!(error.to_string().contains("future_runtime_option"));
+    }
 }

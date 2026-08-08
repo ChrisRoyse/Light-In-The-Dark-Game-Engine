@@ -2,10 +2,7 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use litd_engine::{
-    EngineError,
-    math::{Transform, Vec3},
-};
+use litd_engine::{EngineError, math::Transform};
 use litd_hash::{FNV1A64_OFFSET, FNV1A64_PRIME, sha256_hex};
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +14,14 @@ use crate::{
 
 #[path = "world_creation_store.rs"]
 mod store;
+
+#[path = "world_creation_scenario.rs"]
+mod scenario;
+
+#[path = "world_creation_validation.rs"]
+mod validation;
+
+pub use scenario::canonicalize_world_record;
 
 pub use store::{
     WORLD_ASTER_CHUNK_SCHEMA, WORLD_ASTER_CHUNK_SIZE, WORLD_ASTER_COLLECTION, WORLD_ASTER_COLUMN,
@@ -150,77 +155,6 @@ impl EditorWorldCreationSpec {
     }
 }
 
-impl EditorPlayableBounds {
-    pub fn validate(&self, width_tiles: u32, height_tiles: u32) -> Result<(), EngineError> {
-        if self.min_tile_x < 0 || self.min_tile_z < 0 {
-            return invalid_world_creation(
-                "properties.playable_bounds.min",
-                "playable bounds minimum must be non-negative",
-            );
-        }
-        if self.max_tile_x_exclusive <= self.min_tile_x
-            || self.max_tile_z_exclusive <= self.min_tile_z
-        {
-            return invalid_world_creation(
-                "properties.playable_bounds.extent",
-                "playable bounds must have positive width and height",
-            );
-        }
-        if self.max_tile_x_exclusive > width_tiles as i32
-            || self.max_tile_z_exclusive > height_tiles as i32
-        {
-            return invalid_world_creation(
-                "properties.playable_bounds.world",
-                "playable bounds must stay inside world dimensions",
-            );
-        }
-        Ok(())
-    }
-
-    fn center(&self) -> Vec3 {
-        Vec3::new(
-            (self.min_tile_x + self.max_tile_x_exclusive) as f32 * 0.5,
-            0.0,
-            (self.min_tile_z + self.max_tile_z_exclusive) as f32 * 0.5,
-        )
-    }
-
-    fn half_extents(&self) -> Vec3 {
-        Vec3::new(
-            (self.max_tile_x_exclusive - self.min_tile_x) as f32 * 0.5,
-            16.0,
-            (self.max_tile_z_exclusive - self.min_tile_z) as f32 * 0.5,
-        )
-    }
-}
-
-impl EditorWorldProperties {
-    pub fn validate(&self) -> Result<(), EngineError> {
-        if self.display_name.trim().is_empty()
-            || self.tileset_id.trim().is_empty()
-            || self.initial_tile_id.trim().is_empty()
-            || self.initial_cliff_type.trim().is_empty()
-            || self.loading_screen_asset_ref.trim().is_empty()
-            || self.preview_asset_ref.trim().is_empty()
-        {
-            return invalid_world_creation(
-                "properties.required",
-                "display name, tileset, tile, cliff type, loading screen, and preview are required",
-            );
-        }
-        validate_dimension("width_tiles", self.width_tiles)?;
-        validate_dimension("height_tiles", self.height_tiles)?;
-        validate_world_level("initial_cliff_level", self.initial_cliff_level)?;
-        validate_world_level("water_level", self.water_level)?;
-        self.playable_bounds
-            .validate(self.width_tiles, self.height_tiles)?;
-        if let Some(options) = &self.scenario_options {
-            options.validate()?;
-        }
-        Ok(())
-    }
-}
-
 pub fn create_editor_world_record(
     spec: EditorWorldCreationSpec,
 ) -> Result<EditorWorldRecord, EngineError> {
@@ -347,6 +281,17 @@ pub fn validate_world_record(record: &EditorWorldRecord) -> Result<(), EngineErr
     }
     record.spec.validate()?;
     record.document.validate()?;
+    if let (Some(spec_options), Some(document_options)) = (
+        record.spec.properties.scenario_options.as_ref(),
+        record.document.world_properties.scenario_options.as_ref(),
+    ) {
+        if spec_options != document_options {
+            return invalid_world_creation(
+                "record.scenario_options",
+                "spec and document scenario options disagree",
+            );
+        }
+    }
     let fingerprint = stable_fingerprint(&record.document)?;
     if fingerprint != record.document_fingerprint {
         return invalid_world_creation(
