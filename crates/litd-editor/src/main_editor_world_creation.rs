@@ -130,7 +130,7 @@ impl WorldCreationDraft {
                 },
                 loading_screen_asset_ref: self.loading_screen_asset_ref.clone(),
                 preview_asset_ref: self.preview_asset_ref.clone(),
-                scenario_options: Some(crate::scenario::MapOptions::default()),
+                scenario_options: Some(litd_editor::scenario::MapOptions::default()),
             },
         }
     }
