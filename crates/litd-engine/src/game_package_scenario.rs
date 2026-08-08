@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::game_package_support::invalid_game_package;
+use super::game_package_support::{game_package_error, invalid_game_package};
 use crate::EngineError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,7 +84,7 @@ pub(super) fn parse_from_lowered_document(
     };
     let options =
         serde_json::from_value::<RuntimeScenarioOptions>(raw.clone()).map_err(|error| {
-            invalid_game_package(
+            game_package_error(
                 "document.world_properties.scenario_options",
                 format!("parse canonical scenario options: {error}"),
             )
