@@ -250,6 +250,12 @@ mod racial_stealth_content;
 mod racial_stealth_types;
 #[path = "rpg/racial_stealth_validate.rs"]
 mod racial_stealth_validate;
+#[path = "rpg/ranger_home_terrain.rs"]
+mod ranger_home_terrain;
+#[path = "rpg/ranger_home_terrain_content.rs"]
+mod ranger_home_terrain_content;
+#[path = "rpg/ranger_home_terrain_types.rs"]
+mod ranger_home_terrain_types;
 #[path = "rpg/road_network.rs"]
 mod road_network;
 #[path = "rpg/road_network_content.rs"]
@@ -424,6 +430,9 @@ pub use racial_stealth::*;
 pub use racial_stealth_content::*;
 pub use racial_stealth_types::*;
 pub use racial_stealth_validate::*;
+pub use ranger_home_terrain::*;
+pub use ranger_home_terrain_content::*;
+pub use ranger_home_terrain_types::*;
 pub use road_network::*;
 pub use road_network_content::*;
 pub use road_network_types::*;
