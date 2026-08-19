@@ -375,6 +375,12 @@ mod rpg_item_limited_test_fixture;
 #[path = "rpg/item_limited_tests.rs"]
 mod rpg_item_limited_tests;
 #[cfg(all(test, feature = "full-tests"))]
+#[path = "rpg/item_specs_catalog_1690.rs"]
+mod rpg_item_specs_catalog_1690;
+#[cfg(all(test, feature = "full-tests"))]
+#[path = "rpg/item_specs_catalog_1690_tests.rs"]
+mod rpg_item_specs_catalog_1690_tests;
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_specs_taxonomy_tests.rs"]
 mod rpg_item_specs_taxonomy_tests;
 #[cfg(all(test, feature = "full-tests"))]
