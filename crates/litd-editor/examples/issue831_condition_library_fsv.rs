@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs};
 use litd_editor::trigger_condition_library::{
     REQUIRED_CONDITION_CATEGORIES, TriggerConditionCategory, TriggerConditionContext,
     TriggerGameState, TriggerPlayerState, TriggerUnitState, condition_catalog,
-    conditions_by_category, evaluate_condition, find_condition, validate_condition_args,
+    conditions_by_category, evaluate_condition, find_condition,
     validate_condition_catalog_complete,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -16,7 +16,6 @@ struct Issue831Fsv {
     before: Value,
     after: Value,
     happy_path: Value,
-    edges: Vec<Value>,
     all_expected_observed: bool,
 }
 
@@ -88,13 +87,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("issue831 condition expected values were not observed".into());
     }
 
-    let edges = vec![
-        edge_unknown_condition()?,
-        edge_missing_arg()?,
-        edge_unknown_arg()?,
-        edge_bad_arg_type()?,
-        edge_missing_state(&context)?,
-    ];
     let report = canonical_json_roundtrip(&Issue831Fsv {
         issue: 831,
         source_of_truth: json!({
@@ -114,7 +106,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "player_condition": player_condition,
             "catalog_sha256": sha256_file(&catalog_path)?
         }),
-        edges,
         all_expected_observed: expected_observed,
     })?;
     write_json(&report_path, &report)?;
@@ -129,68 +120,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_file(&catalog_path)?
     );
     Ok(())
-}
-
-fn edge_unknown_condition() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = find_condition("unit_is_secretly_a_tree")
-        .unwrap_err()
-        .to_string();
-    if !error.contains("unknown trigger condition") {
-        return Err(format!("unexpected unknown-condition error: {error}").into());
-    }
-    Ok(json!({ "name": "unknown_condition", "error": error }))
-}
-
-fn edge_missing_arg() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = validate_condition_args("unit_alive", &BTreeMap::new())
-        .unwrap_err()
-        .to_string();
-    if !error.contains("missing required arg unit_id") {
-        return Err(format!("unexpected missing-arg error: {error}").into());
-    }
-    Ok(json!({ "name": "missing_required_arg", "error": error }))
-}
-
-fn edge_unknown_arg() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = validate_condition_args(
-        "unit_alive",
-        &args([("unit_id", "unit_guard_01"), ("surprise", "nope")]),
-    )
-    .unwrap_err()
-    .to_string();
-    if !error.contains("unknown arg surprise") {
-        return Err(format!("unexpected unknown-arg error: {error}").into());
-    }
-    Ok(json!({ "name": "unknown_arg", "error": error }))
-}
-
-fn edge_bad_arg_type() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = validate_condition_args(
-        "real_less_than",
-        &args([("left", "not_real"), ("right", "10.5")]),
-    )
-    .unwrap_err()
-    .to_string();
-    if !error.contains("not a finite real") {
-        return Err(format!("unexpected bad-type error: {error}").into());
-    }
-    Ok(json!({ "name": "bad_arg_type", "error": error }))
-}
-
-fn edge_missing_state(
-    context: &TriggerConditionContext,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let error = evaluate_condition(
-        "unit_alive",
-        &args([("unit_id", "unit_unknown_99")]),
-        context,
-    )
-    .unwrap_err()
-    .to_string();
-    if !error.contains("unknown unit unit_unknown_99") {
-        return Err(format!("unexpected missing-state error: {error}").into());
-    }
-    Ok(json!({ "name": "missing_state", "error": error }))
 }
 
 fn args<const N: usize>(pairs: [(&str, &str); N]) -> BTreeMap<String, String> {

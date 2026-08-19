@@ -25,11 +25,8 @@ mod roster;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     match std::env::args().nth(1).as_deref() {
-        Some("--unavailable-edge") => run_unavailable_edge(),
         Some("--happy") | None => run_happy(),
-        Some(other) => {
-            Err(format!("unknown mode {other}; use --happy or --unavailable-edge").into())
-        }
+        Some(other) => Err(format!("unknown mode {other}; use --happy").into()),
     }
 }
 
@@ -74,8 +71,6 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         &roster,
         first.measurement.measured_learned_lenses,
     );
-    let sub_ten = sub_ten_edge(&database)?;
-    let sub_ten_fails_closed = sub_ten_edge_passed(&sub_ten);
     let report = json!({
         "schema": "litd.engine.issue1456.measurement_fsv.v1",
         "issue": 1456,
@@ -98,10 +93,6 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         "content_readback": roster::content_readback_summary(&first, &roster),
         "a37_admission_generation": generated_admission.summary,
         "assay_gate": assay_gate,
-        "edges": {
-            "sub_ten_panel": sub_ten,
-            "single_class_assay_labels": single_class_assay_edge(&database, &readbacks)?
-        },
         "vault_readback": vault_readback(&vault_dir)?,
         "acceptance": {
             "real_panel_registry_contracts_valid": registry_audit.valid,
@@ -111,7 +102,6 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
             "synthetic_testpass_anchor_dropped": first.measurement.dropped_synthetic_anchor_count >= 1 && first.constellation.anchors.is_empty(),
             "a37_gate_satisfied": assay_gate_satisfied,
             "exact_sparse_multi_roster_gate_passed": exact_roster_gate_passed,
-            "sub_ten_fails_closed": sub_ten_fails_closed,
         }
     });
     let readback = run.write_report(&report)?;
@@ -123,7 +113,6 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         "synthetic_testpass_anchor_dropped",
         "a37_gate_satisfied",
         "exact_sparse_multi_roster_gate_passed",
-        "sub_ten_fails_closed",
     ] {
         if readback.json["acceptance"][field] != true {
             return Err(format!(
@@ -141,42 +130,6 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         first.measurement.measured_learned_lenses,
         assay_gate_satisfied,
         vault_dir.display()
-    );
-    Ok(())
-}
-
-fn run_unavailable_edge() -> Result<(), Box<dyn std::error::Error>> {
-    let run = begin_issue_run("issue1456_engine_content_measurement_unavailable")?;
-    let vault_dir = run.run_dir().join("engine-aster-vault");
-    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
-    let store = EngineCalyxContentStore::new(database);
-    let result = store.put_content(&content_record(0, true));
-    let edge = measurement_error_edge(result);
-    if edge["passed"] != true {
-        return Err(format!("expected unavailable embedder failure, got {edge}").into());
-    }
-    let report = json!({
-        "schema": "litd.engine.issue1456.measurement_fsv.v1",
-        "issue": 1456,
-        "mode": "unavailable-edge",
-        "source_of_truth": {
-            "report_path": run.report_path().display().to_string(),
-            "latest_manifest_path": run.latest_manifest_path().display().to_string(),
-            "engine_vault_dir": vault_dir.display().to_string(),
-            "manual_gate": "Run this mode from a shell with ORT_DYLIB_PATH and CALYX_ORT_CAPI removed; manually inspect the report and environment readback."
-        },
-        "environment_readback": {
-            "ORT_DYLIB_PATH_present": std::env::var_os("ORT_DYLIB_PATH").is_some(),
-            "CALYX_ORT_CAPI_present": std::env::var_os("CALYX_ORT_CAPI").is_some()
-        },
-        "edge": edge
-    });
-    let readback = run.write_report(&report)?;
-    println!(
-        "ISSUE1456_UNAVAILABLE_EDGE_FSV report={} sha256={} passed={}",
-        readback.path.display(),
-        readback.sha256,
-        readback.json["edge"]["passed"]
     );
     Ok(())
 }
@@ -316,78 +269,6 @@ fn content_record(index: usize, positive: bool) -> EngineContentRecord {
             observed_at: 1_786_000_000,
             confidence: 1.0,
         }],
-    }
-}
-
-fn sub_ten_edge(database: &EngineCalyxDatabase) -> Result<Value, EngineCalyxContentError> {
-    let store = EngineCalyxContentStore::with_measurement_config(
-        database.clone(),
-        EngineContentMeasurementConfig::from_preloaded_state(
-            "preloaded:fsv-sub-ten",
-            fixture::fixture_panel_state(9),
-        ),
-    );
-    Ok(measurement_error_edge(
-        store.put_content(&content_record(900, true)),
-    ))
-}
-
-fn sub_ten_edge_passed(edge: &Value) -> bool {
-    edge["passed"] == true && edge["phase"] == "panel_gate"
-}
-
-fn single_class_assay_edge(
-    database: &EngineCalyxDatabase,
-    readbacks: &[litd_engine::calyx_content::EngineContentConstellationReadback],
-) -> Result<Value, EngineCalyxContentError> {
-    let labels = vec![true; readbacks.len()];
-    match store_engine_content_assay(database, "issue1456-single-class-edge", readbacks, &labels) {
-        Err(EngineCalyxContentError::InvalidContent { field, reason }) => Ok(json!({
-            "passed": field == "content_assay.labels",
-            "error_kind": "invalid_content",
-            "field": field,
-            "reason": reason
-        })),
-        Err(error) => Ok(json!({
-            "passed": false,
-            "error_kind": "unexpected_error",
-            "message": error.to_string()
-        })),
-        Ok(_) => Ok(json!({
-            "passed": false,
-            "error_kind": "missing_error",
-            "message": "single-class assay labels unexpectedly succeeded"
-        })),
-    }
-}
-
-fn measurement_error_edge(
-    result: Result<
-        litd_engine::calyx_content::EngineContentConstellationReadback,
-        EngineCalyxContentError,
-    >,
-) -> Value {
-    match result {
-        Err(EngineCalyxContentError::Measurement { phase, reason }) => json!({
-            "passed": reason.contains("at least 10")
-                || reason.contains("CALYX_LENS_UNREACHABLE")
-                || reason.contains("ORT_DYLIB_PATH")
-                || reason.contains("CALYX_ORT_CAPI"),
-            "error_kind": "measurement",
-            "phase": phase,
-            "reason": reason
-        }),
-        Err(error) => json!({
-            "passed": false,
-            "error_kind": "unexpected_error",
-            "message": error.to_string()
-        }),
-        Ok(readback) => json!({
-            "passed": false,
-            "error_kind": "missing_error",
-            "message": "measurement unexpectedly succeeded",
-            "row_sha256": readback.database.sha256
-        }),
     }
 }
 

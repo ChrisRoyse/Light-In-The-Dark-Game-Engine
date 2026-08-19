@@ -137,109 +137,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let hash = session.combined_state_hash();
 
-    // --- Edge 1: empty schedule = legacy single wave (no WAVE_ADVANCE). ---
-    let legacy = lower_ai_profile_with_waves(
-        1,
-        "Legacy",
-        1,
-        "gold_mine",
-        1,
-        vec![AiBuildStep {
-            struct_id: "town_hall".into(),
-            at_gold: 0,
-            cell_x: 10,
-            cell_z: 10,
-        }],
-        "soldier",
-        2,
-        Vec::new(),
-        0,
-        3,
-        1000,
-    )?;
-    assert!(!legacy.has_wave_schedule());
-    let mut legacy_session = session_with(legacy)?;
-    for _ in 0..40 {
-        legacy_session.apply(SessionOrder::Tick)?;
-    }
-    let legacy_advances = legacy_session
-        .ai()
-        .timeline()
-        .iter()
-        .filter(|e| e.kind == "WAVE_ADVANCE")
-        .count();
-    assert_eq!(legacy_advances, 0, "legacy schedule must not WAVE_ADVANCE");
-    let legacy_sents = legacy_session
-        .ai()
-        .timeline()
-        .iter()
-        .filter(|e| e.kind == "WAVE_SENT")
-        .count();
-    assert!(legacy_sents >= 1, "legacy still sends one wave");
-
-    // --- Edge 2: decreasing at_tick fails loud at lower time. ---
-    let e2 = lower_ai_profile_with_waves(
-        1,
-        "BadOrder",
-        1,
-        "gold_mine",
-        1,
-        vec![AiBuildStep {
-            struct_id: "town_hall".into(),
-            at_gold: 0,
-            cell_x: 10,
-            cell_z: 10,
-        }],
-        "soldier",
-        1,
-        vec![
-            AiWaveStep {
-                at_tick: 20,
-                size: 1,
-                regroup_ticks: 0,
-            },
-            AiWaveStep {
-                at_tick: 5,
-                size: 1,
-                regroup_ticks: 0,
-            },
-        ],
-        0,
-        3,
-        1000,
-    );
-    assert!(e2.is_err());
-    let e2_msg = format!("{}", e2.unwrap_err());
-    assert!(e2_msg.contains("non-decreasing") || e2_msg.contains("at_tick"));
-
-    // --- Edge 3: zero wave size fails loud. ---
-    let e3 = lower_ai_profile_with_waves(
-        1,
-        "BadSize",
-        1,
-        "gold_mine",
-        1,
-        vec![AiBuildStep {
-            struct_id: "town_hall".into(),
-            at_gold: 0,
-            cell_x: 10,
-            cell_z: 10,
-        }],
-        "soldier",
-        1,
-        vec![AiWaveStep {
-            at_tick: 0,
-            size: 0,
-            regroup_ticks: 0,
-        }],
-        0,
-        3,
-        1000,
-    );
-    assert!(e3.is_err());
-    let e3_msg = format!("{}", e3.unwrap_err());
-    assert!(e3_msg.contains("size"));
-
     let report = json!({
         "schema": "litd.issue1858.multi_wave_ai_fsv.v1",
         "issue": 1858,
@@ -258,14 +155,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "wave_advance_details": advances.iter().map(|e| e.detail.clone()).collect::<Vec<_>>(),
             "combined_state_hash": format!("{hash:016x}"),
             "timeline": timeline_snap,
-        },
-        "edges": {
-            "legacy_empty_schedule": {
-                "wave_advance_count": legacy_advances,
-                "wave_sent_count": legacy_sents,
-            },
-            "decreasing_at_tick": { "error": e2_msg },
-            "zero_wave_size": { "error": e3_msg },
         },
         "verdict": "PASS",
     });

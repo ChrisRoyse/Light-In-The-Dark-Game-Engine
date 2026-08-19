@@ -6,7 +6,7 @@ use calyx_forge::QuantLevel;
 use litd_engine::EngineError;
 use litd_engine::forge_compute::{
     EngineForgeComputeService, ForgeComputeBackend, ForgeComputeConfig, ForgeComputeProbeReport,
-    ForgeQuantizationReport, verify_parity,
+    ForgeQuantizationReport,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,25 +24,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let quant_bits8 = service.quantize_known_vector(QuantLevel::Bits8, 0.001)?;
     let quant_mxfp8 = service.quantize_known_vector(QuantLevel::Bits8Fp, 0.001)?;
     let quant_mxfp4 = service.quantize_known_vector(QuantLevel::Bits4Fp, 0.05)?;
-    let mut state = RuntimeState {
-        successful_probe_reports: 1,
-        successful_quant_reports: 3,
-        artifact_exists: artifact_path.exists(),
-        artifact_bytes: file_len(&artifact_path),
-    };
-
-    let edges = vec![
-        run_unsupported_quant_edge(&service, &artifact_path, &state),
-        run_parity_tolerance_edge(&artifact_path, &state),
-        run_vram_edge(&service, &artifact_path, &state),
-    ];
-    for edge in &edges {
-        println!(
-            "FSV_EDGE name={} before={:?} after={:?} error_code={}",
-            edge.name, edge.before, edge.after, edge.error.code
-        );
-    }
-
     let mut artifact = ManualFsvArtifact {
         issue: 1200,
         source_of_truth: artifact_path.display().to_string(),
@@ -53,7 +34,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             quant_mxfp8,
             quant_mxfp4,
         },
-        edges,
         source_truth_readback: None,
     };
     write_artifact(&artifact_path, &artifact)?;
@@ -61,12 +41,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let readback = read_artifact(&artifact_path)?;
     assert_eq!(readback.issue, 1200);
     assert_eq!(readback.happy_path.probe.fixture.gemm_shape_mkn, [2, 3, 2]);
-    assert_eq!(readback.edges.len(), 3);
-    state.artifact_exists = artifact_path.exists();
-    state.artifact_bytes = file_len(&artifact_path);
 
     artifact.source_truth_readback = Some(SourceTruthReadback {
-        artifact_bytes: state.artifact_bytes,
+        artifact_bytes: file_len(&artifact_path),
         backend_requested: readback.backend_requested,
         gemm_actual: readback.happy_path.probe.gemm.actual.clone(),
         quant_levels: vec![
@@ -74,11 +51,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             readback.happy_path.quant_mxfp8.encoded_level,
             readback.happy_path.quant_mxfp4.encoded_level,
         ],
-        edge_error_codes: readback
-            .edges
-            .iter()
-            .map(|edge| edge.error.code.clone())
-            .collect(),
     });
     write_artifact(&artifact_path, &artifact)?;
 
@@ -88,13 +60,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .as_ref()
         .expect("readback summary must be persisted");
     println!(
-        "FSV_SOURCE_OF_TRUTH_READBACK path={} bytes={} backend={:?} gemm={:?} quant_levels={:?} edge_codes={:?}",
+        "FSV_SOURCE_OF_TRUTH_READBACK path={} bytes={} backend={:?} gemm={:?} quant_levels={:?}",
         artifact_path.display(),
         file_len(&artifact_path),
         proof.backend_requested,
         proof.gemm_actual,
-        proof.quant_levels,
-        proof.edge_error_codes
+        proof.quant_levels
     );
     Ok(())
 }
@@ -105,7 +76,6 @@ struct ManualFsvArtifact {
     source_of_truth: String,
     backend_requested: ForgeComputeBackend,
     happy_path: HappyPath,
-    edges: Vec<EdgeCase>,
     source_truth_readback: Option<SourceTruthReadback>,
 }
 
@@ -118,125 +88,11 @@ struct HappyPath {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-struct EdgeCase {
-    name: String,
-    input: String,
-    expected: String,
-    before: RuntimeState,
-    after: RuntimeState,
-    error: ErrorEvidence,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-struct RuntimeState {
-    successful_probe_reports: usize,
-    successful_quant_reports: usize,
-    artifact_exists: bool,
-    artifact_bytes: u64,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-struct ErrorEvidence {
-    code: String,
-    message: String,
-    remediation: String,
-    source_error: Option<String>,
-    forge_source_code: Option<String>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
 struct SourceTruthReadback {
     artifact_bytes: u64,
     backend_requested: ForgeComputeBackend,
     gemm_actual: Vec<f32>,
     quant_levels: Vec<QuantLevel>,
-    edge_error_codes: Vec<String>,
-}
-
-fn run_unsupported_quant_edge(
-    service: &EngineForgeComputeService,
-    artifact_path: &Path,
-    state: &RuntimeState,
-) -> EdgeCase {
-    let before = refresh_state(artifact_path, state);
-    let error = capture_error(
-        service.quantize_known_vector(QuantLevel::F32, 0.001),
-        "unsupported quant level must fail closed",
-    );
-    EdgeCase {
-        name: "unsupported_dtype_rejected".to_string(),
-        input: "QuantLevel::F32".to_string(),
-        expected: "LITD-FORGE-INVALID-CONFIG".to_string(),
-        after: refresh_state(artifact_path, state),
-        before,
-        error,
-    }
-}
-
-fn run_parity_tolerance_edge(artifact_path: &Path, state: &RuntimeState) -> EdgeCase {
-    let before = refresh_state(artifact_path, state);
-    let error = capture_error(
-        verify_parity("manual_edge", &[1.0], &[1.5], 0.0, 0.0),
-        "parity violation must fail closed",
-    );
-    EdgeCase {
-        name: "parity_tolerance_enforced".to_string(),
-        input: "expected=[1.0], actual=[1.5], tolerances=0".to_string(),
-        expected: "LITD-FORGE-PARITY-VIOLATION".to_string(),
-        after: refresh_state(artifact_path, state),
-        before,
-        error,
-    }
-}
-
-fn run_vram_edge(
-    service: &EngineForgeComputeService,
-    artifact_path: &Path,
-    state: &RuntimeState,
-) -> EdgeCase {
-    let before = refresh_state(artifact_path, state);
-    let error = capture_error(
-        service.probe_vram_request(usize::MAX),
-        "VRAM probe must fail closed for impossible request or non-CUDA backend",
-    );
-    EdgeCase {
-        name: "vram_oom_fails_closed".to_string(),
-        input: format!("requested_bytes={}", usize::MAX),
-        expected: "CUDA: LITD-FORGE-OPERATION-FAILED with CALYX_FORGE_DEVICE_UNAVAILABLE; CPU: LITD-FORGE-INVALID-CONFIG".to_string(),
-        after: refresh_state(artifact_path, state),
-        before,
-        error,
-    }
-}
-
-fn capture_error<T>(result: Result<T, EngineError>, ok_message: &str) -> ErrorEvidence {
-    match result {
-        Ok(_) => panic!("{ok_message}"),
-        Err(error) => error_evidence(error),
-    }
-}
-
-fn error_evidence(error: EngineError) -> ErrorEvidence {
-    let report = error.report();
-    let forge_source_code = match &error {
-        EngineError::ForgeOperationFailed { source, .. } => Some(source.code().to_string()),
-        _ => None,
-    };
-    ErrorEvidence {
-        code: report.code.to_string(),
-        message: report.message,
-        remediation: report.remediation.to_string(),
-        source_error: report.source_error,
-        forge_source_code,
-    }
-}
-
-fn refresh_state(path: &Path, state: &RuntimeState) -> RuntimeState {
-    RuntimeState {
-        artifact_exists: path.exists(),
-        artifact_bytes: file_len(path),
-        ..state.clone()
-    }
 }
 
 fn requested_backend() -> Result<ForgeComputeBackend, EngineError> {

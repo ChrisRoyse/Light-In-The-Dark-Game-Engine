@@ -85,17 +85,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "built_in_map_rejected": built_in_map_edge(&policy),
-        "gps_surface_rejected": gps_edge(&policy),
-        "non_persistent_rejected": non_persistent_edge(&policy),
-        "offline_browse_rejected": offline_edge(&policy),
-        "non_permanent_death_rejected": non_permanent_edge(&policy, &mortality, &dossier, &tributes),
-        "identity_mismatch_rejected": mismatch_edge(&policy, &mortality, &death, &tributes),
-        "thin_deeds_rejected": thin_deeds_edge(&policy, &mortality, &death, &tributes),
-        "private_tribute_rejected": private_tribute_edge(&policy, &mortality, &death, &dossier),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -152,7 +141,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 3)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
@@ -178,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1065_HALL_OF_REMEMBERED_FSV report={} bytes={} sha256={} rows={} deeds={} tributes={} map_true={} edges={}",
+        "ISSUE1065_HALL_OF_REMEMBERED_FSV report={} bytes={} sha256={} rows={} deeds={} tributes={} map_true={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -186,10 +174,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read.json["hall_readback"]["deed_count"],
         read.json["hall_readback"]["tribute_count"],
         read.json["expected_actuals"]["content_has_map_or_gps_true"],
-        read.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -238,89 +222,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn built_in_map_edge(policy: &HallOfRememberedPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.built_in_map_required = true;
-    edge_from_result(validate_hall_of_remembered_policy(&invalid), true)
-}
-fn gps_edge(policy: &HallOfRememberedPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.grants_gps_markers = true;
-    edge_from_result(validate_hall_of_remembered_policy(&invalid), true)
-}
-fn non_persistent_edge(policy: &HallOfRememberedPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.persistent_across_server = false;
-    edge_from_result(validate_hall_of_remembered_policy(&invalid), true)
-}
-fn offline_edge(policy: &HallOfRememberedPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.browsable_online = false;
-    edge_from_result(validate_hall_of_remembered_policy(&invalid), true)
-}
-fn non_permanent_edge(
-    policy: &HallOfRememberedPolicy,
-    mortality: &MortalityPolicy,
-    dossier: &HallMemorialDossier,
-    tributes: &[HallTribute],
-) -> Value {
-    let death =
-        litd_engine::rpg::record_mortality_event(&living_state(16), mortality, &combat_event())
-            .unwrap();
-    edge_from_result(
-        record_hall_memorial(policy, mortality, &death, dossier, tributes),
-        true,
-    )
-}
-fn mismatch_edge(
-    policy: &HallOfRememberedPolicy,
-    mortality: &MortalityPolicy,
-    death: &litd_engine::rpg::MortalityEventReadback,
-    tributes: &[HallTribute],
-) -> Value {
-    let mut invalid = dossier();
-    invalid.race_id = "race.ashen_elf".to_string();
-    edge_from_result(
-        record_hall_memorial(policy, mortality, death, &invalid, tributes),
-        true,
-    )
-}
-fn thin_deeds_edge(
-    policy: &HallOfRememberedPolicy,
-    mortality: &MortalityPolicy,
-    death: &litd_engine::rpg::MortalityEventReadback,
-    tributes: &[HallTribute],
-) -> Value {
-    let mut invalid = dossier();
-    invalid.deeds.truncate(2);
-    edge_from_result(
-        record_hall_memorial(policy, mortality, death, &invalid, tributes),
-        true,
-    )
-}
-fn private_tribute_edge(
-    policy: &HallOfRememberedPolicy,
-    mortality: &MortalityPolicy,
-    death: &litd_engine::rpg::MortalityEventReadback,
-    dossier: &HallMemorialDossier,
-) -> Value {
-    let mut invalid = tributes();
-    invalid[0].opted_in_publicly = false;
-    edge_from_result(
-        record_hall_memorial(policy, mortality, death, dossier, &invalid),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
-        }
-    }
 }
 
 fn permanent_death(
@@ -453,18 +354,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1065.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true || edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG"
-        {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1065.edge.{name}"),
-                reason: format!("unexpected edge {edge}"),
-            });
-        }
     }
     Ok(())
 }

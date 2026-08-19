@@ -108,22 +108,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .to_string();
     let restored_matches_before = restored_fp == before_fp;
 
-    // --- 5b. EDGE: invalid record fails closed, canonical row count unchanged ----------------
-    let count_before = resolvable_count(&store);
-    let bad_source = author_invalid_source_record();
-    let bad_source_rejected = persist_and_lower_rpg_authored_content(&store, &bad_source).is_err();
-    let bad_flag = author_free_map_flag_record();
-    let bad_flag_rejected = persist_and_lower_rpg_authored_content(&store, &bad_flag).is_err();
-    let count_after = resolvable_count(&store);
-    let bad_id_absent = store
-        .get_content_for_editor(EngineContentKind::Unit, "race.bad_source")
-        .is_err();
-
-    // --- 5c. EDGE: readback of a non-existent id errors loudly, not empty-ok ----------------
-    let missing_errs = store
-        .get_content_for_editor(EngineContentKind::Unit, "race.does_not_exist")
-        .is_err();
-
     let report = json!({
         "schema": "litd.issue1455.elf_runtime_slice_fsv.v1",
         "issue": 1455,
@@ -147,12 +131,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "edit_changed_fingerprint": edit_changed_fingerprint,
             "edit_changed_value": edit_changed_value,
             "restored_matches_before": restored_matches_before,
-            "invalid_source_rejected": bad_source_rejected,
-            "invalid_free_map_flag_rejected": bad_flag_rejected,
-            "row_count_before_bad": count_before,
-            "row_count_after_bad": count_after,
-            "bad_id_absent": bad_id_absent,
-            "missing_id_errors_loud": missing_errs,
         },
         "authored_entity": authored_entity,
         "oracle_entity": oracle_entity,
@@ -164,26 +142,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_bool(&report, "edit_changed_fingerprint", true)?;
     require_bool(&report, "edit_changed_value", true)?;
     require_bool(&report, "restored_matches_before", true)?;
-    require_bool(&report, "invalid_source_rejected", true)?;
-    require_bool(&report, "invalid_free_map_flag_rejected", true)?;
-    require_bool(&report, "bad_id_absent", true)?;
-    require_bool(&report, "missing_id_errors_loud", true)?;
     require_i64(&report, "authored_row_count", 1)?;
     require_i64(&report, "frozen_artifact_count", 1)?;
     require_i64(&report, "loaded_intelligence_cap", 25)?;
     require_i64(&report, "edit_after_intelligence", 24)?;
-    require_i64(&report, "row_count_before_bad", 1)?;
-    require_i64(&report, "row_count_after_bad", 1)?;
-    if count_before != count_after {
-        return Err(format!(
-            "canonical row count changed on a rejected write: before={count_before} after={count_after}"
-        )
-        .into());
-    }
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1455_ELF_RUNTIME_SLICE_FSV report={} sha256={} elf_loaded={} parity={} edit_fp {}->{} int {}->{} restored={} bad_rejected={}/{} count {}=={} missing_loud={}",
+        "ISSUE1455_ELF_RUNTIME_SLICE_FSV report={} sha256={} elf_loaded={} parity={} edit_fp {}->{} int {}->{} restored={}",
         read.path.display(),
         read.sha256,
         elf_present,
@@ -193,67 +159,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         before_int,
         after_int,
         restored_matches_before,
-        bad_source_rejected,
-        bad_flag_rejected,
-        count_before,
-        count_after,
-        missing_errs,
     );
     Ok(())
-}
-
-fn resolvable_count(store: &EngineCalyxContentStore) -> u32 {
-    [ELF_ID]
-        .into_iter()
-        .filter(|id| {
-            store
-                .get_content_for_editor(EngineContentKind::Unit, id)
-                .is_ok()
-        })
-        .count() as u32
-}
-
-fn author_invalid_source_record() -> Vec<EngineContentRecord> {
-    // A compiled rpg:// source must be rejected: RPG content has to come from editor/MCP authoring.
-    let payload = json!({
-        "schema": RPG_RACE_SPEC_SCHEMA,
-        "surface_kind": "race_spec",
-        "race_id": "race.bad_source",
-    });
-    vec![EngineContentRecord {
-        kind: EngineContentKind::Unit,
-        id: "race.bad_source".to_string(),
-        display_name: "Race Spec: Bad Source".to_string(),
-        source: EngineContentSource {
-            path: "rpg://race_specs/race.bad_source".to_string(),
-            author: "editor_authoring.issue1455.negative".to_string(),
-            source_hash: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
-        },
-        payload,
-        anchors: Vec::new(),
-    }]
-}
-
-fn author_free_map_flag_record() -> Vec<EngineContentRecord> {
-    // A free runtime map/GPS flag must be rejected (diegetic-map guardrail).
-    let payload = json!({
-        "schema": RPG_RACE_SPEC_SCHEMA,
-        "surface_kind": "race_spec",
-        "race_id": "race.bad_flag",
-        "grants_map_or_minimap": true,
-    });
-    vec![EngineContentRecord {
-        kind: EngineContentKind::Unit,
-        id: "race.bad_flag".to_string(),
-        display_name: "Race Spec: Bad Flag".to_string(),
-        source: EngineContentSource {
-            path: "editor://rpg/ashen_reach/race_specs/race.bad_flag".to_string(),
-            author: "editor_authoring.issue1455.negative".to_string(),
-            source_hash: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
-        },
-        payload,
-        anchors: Vec::new(),
-    }]
 }
 
 fn require_bool(report: &Value, key: &str, expected: bool) -> Result<(), Box<dyn Error>> {

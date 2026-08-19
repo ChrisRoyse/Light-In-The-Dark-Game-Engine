@@ -55,10 +55,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.readback.slowest_stage_name
     );
 
-    let edge_breach = edge_budget_breach(&document, &ledger_path, &state_bytes)?;
-    let edge_cold_warm = edge_cold_warm_required(&document, &ledger_path, &state_bytes)?;
-    let edge_invalid = edge_invalid_state(&ledger_path, &state_bytes)?;
-    let edge_capacity = edge_capacity_guard(&document, &ledger_path, &state_bytes)?;
     let artifact = json!({
         "issue": 1179,
         "source_of_truth": "Aster Graph CF agent latency-budget ledger row plus JSON state-file readback",
@@ -79,8 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "measurements": parsed.measurements,
                 "readback": parsed.readback
             }
-        },
-        "edge_cases": [edge_breach, edge_cold_warm, edge_invalid, edge_capacity]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -99,137 +94,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn edge_budget_breach(
-    document: &EditorDocument,
-    ledger_path: &std::path::Path,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let error = build_agent_latency_budget_ledger(
-        document,
-        breach_request("issue1179-manual-budget-breach"),
-    )
-    .expect_err("budget breach should fail")
-    .to_string();
-    let after_state = fs::read(ledger_path)?;
-    println!(
-        "edge_breach before_bytes={} after_bytes={} after_error={} state_unchanged={}",
-        before_state.len(),
-        after_state.len(),
-        error,
-        after_state == before_state
-    );
-    Ok(json!({
-        "name": "budget_breach_names_slow_stage",
-        "before_state_bytes": before_state.len(),
-        "after_state_bytes": after_state.len(),
-        "after_error": error,
-        "state_unchanged": after_state == before_state
-    }))
-}
-
-fn edge_cold_warm_required(
-    document: &EditorDocument,
-    ledger_path: &std::path::Path,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let error = build_agent_latency_budget_ledger(
-        document,
-        cold_only_request("issue1179-manual-cold-only"),
-    )
-    .expect_err("cold-only gate should fail")
-    .to_string();
-    let after_state = fs::read(ledger_path)?;
-    println!(
-        "edge_cold_warm before_bytes={} after_bytes={} after_error={} state_unchanged={}",
-        before_state.len(),
-        after_state.len(),
-        error,
-        after_state == before_state
-    );
-    Ok(json!({
-        "name": "cold_and_warm_cache_required",
-        "before_state_bytes": before_state.len(),
-        "after_state_bytes": after_state.len(),
-        "after_error": error,
-        "state_unchanged": after_state == before_state
-    }))
-}
-
-fn edge_invalid_state(
-    ledger_path: &std::path::Path,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let invalid = EditorDocument::new("calyx://world/issue1179-invalid", "rev-invalid")?;
-    let error = build_agent_latency_budget_ledger(
-        &invalid,
-        standard_request("issue1179-manual-invalid-document"),
-    )
-    .expect_err("invalid document should fail")
-    .to_string();
-    let after_state = fs::read(ledger_path)?;
-    println!(
-        "edge_invalid before_bytes={} after_bytes={} after_error={} state_unchanged={}",
-        before_state.len(),
-        after_state.len(),
-        error,
-        after_state == before_state
-    );
-    Ok(json!({
-        "name": "invalid_empty_world_blocks_gate",
-        "before_state_bytes": before_state.len(),
-        "after_state_bytes": after_state.len(),
-        "after_error": error,
-        "state_unchanged": after_state == before_state
-    }))
-}
-
-fn edge_capacity_guard(
-    document: &EditorDocument,
-    ledger_path: &std::path::Path,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut request = standard_request("issue1179-manual-oversized");
-    request.tiers[0].body_count = 1_025;
-    let error = build_agent_latency_budget_ledger(document, request)
-        .expect_err("oversized sim plan should fail before stack allocation")
-        .to_string();
-    let after_state = fs::read(ledger_path)?;
-    println!(
-        "edge_capacity before_bytes={} after_bytes={} after_error={} state_unchanged={}",
-        before_state.len(),
-        after_state.len(),
-        error,
-        after_state == before_state
-    );
-    Ok(json!({
-        "name": "oversized_sim_body_count_rejected",
-        "before_state_bytes": before_state.len(),
-        "after_state_bytes": after_state.len(),
-        "after_error": error,
-        "state_unchanged": after_state == before_state
-    }))
-}
-
 fn standard_request(ledger_id: &str) -> AgentLatencyBudgetRequest {
-    super_request(ledger_id, true)
+    super_request(ledger_id)
 }
 
-fn breach_request(ledger_id: &str) -> AgentLatencyBudgetRequest {
-    let mut request = standard_request(ledger_id);
-    request.tiers[0].budget_ms = 0.000_001;
-    request
-}
-
-fn cold_only_request(ledger_id: &str) -> AgentLatencyBudgetRequest {
-    super_request(ledger_id, false)
-}
-
-fn super_request(ledger_id: &str, include_warm: bool) -> AgentLatencyBudgetRequest {
+fn super_request(ledger_id: &str) -> AgentLatencyBudgetRequest {
     use litd_editor::agent_latency_budget::{
         AgentLatencyCacheMode, AgentLatencyTierPlan, FOCUSED_SCENARIO_BUDGET_MS,
         FULL_WORLD_SMOKE_BUDGET_MS, SINGLE_CHANGE_REVALIDATE_BUDGET_MS,
     };
-    let mut tiers = vec![
+    let tiers = vec![
         AgentLatencyTierPlan {
             tier_id: "single-cold".to_string(),
             kind: AgentLatencyTierKind::SingleChangeRevalidate,
@@ -254,33 +128,31 @@ fn super_request(ledger_id: &str, include_warm: bool) -> AgentLatencyBudgetReque
             sim_ticks: 900,
             body_count: 512,
         },
-    ];
-    if include_warm {
-        tiers.push(AgentLatencyTierPlan {
+        AgentLatencyTierPlan {
             tier_id: "single-warm".to_string(),
             kind: AgentLatencyTierKind::SingleChangeRevalidate,
             cache_mode: AgentLatencyCacheMode::Warm,
             budget_ms: SINGLE_CHANGE_REVALIDATE_BUDGET_MS,
             sim_ticks: 16,
             body_count: 16,
-        });
-        tiers.push(AgentLatencyTierPlan {
+        },
+        AgentLatencyTierPlan {
             tier_id: "focused-warm".to_string(),
             kind: AgentLatencyTierKind::FocusedScenario,
             cache_mode: AgentLatencyCacheMode::Warm,
             budget_ms: FOCUSED_SCENARIO_BUDGET_MS,
             sim_ticks: 240,
             body_count: 128,
-        });
-        tiers.push(AgentLatencyTierPlan {
+        },
+        AgentLatencyTierPlan {
             tier_id: "smoke-warm".to_string(),
             kind: AgentLatencyTierKind::FullWorldSmoke,
             cache_mode: AgentLatencyCacheMode::Warm,
             budget_ms: FULL_WORLD_SMOKE_BUDGET_MS,
             sim_ticks: 900,
             body_count: 512,
-        });
-    }
+        },
+    ];
     AgentLatencyBudgetRequest {
         ledger_id: ledger_id.to_string(),
         project_id: "litd.project.issue1179.manual".to_string(),

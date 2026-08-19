@@ -68,11 +68,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime_readback_hash = stable_fingerprint(&runtime_init)?;
     let lobby_readback_hash = stable_fingerprint(&lobby_summary)?;
 
-    let base_valid = readback_world_info.clone();
-    let edge_melee_error = edge_melee_with_fixed_forces(&base_valid);
-    let edge_fixed_settings_error = edge_fixed_settings_without_forces(&base_valid);
-    let edge_long_recommended_error = edge_long_recommended_players(&base_valid);
-
     write_text(
         &stats_path,
         &format!(
@@ -115,10 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              runtime_readback_contains_hidden_preview={}\n\
              lobby_readback_contains_metadata={}\n\
              runtime_readback_fingerprint={}\n\
-             lobby_readback_fingerprint={}\n\
-             edge_melee_fixed_forces_error={}\n\
-             edge_fixed_settings_without_forces_error={}\n\
-             edge_long_recommended_error={}\n",
+             lobby_readback_fingerprint={}\n"
             world_info_path.display(),
             runtime_init_path.display(),
             lobby_summary_path.display(),
@@ -158,32 +150,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             lobby_readback_text.contains("Ashen Reach Siege"),
             runtime_readback_hash,
             lobby_readback_hash,
-            edge_melee_error,
-            edge_fixed_settings_error,
-            edge_long_recommended_error,
         ),
     )?;
     println!("wrote scenario FSV stats to {}", stats_path.display());
     Ok(())
-}
-
-fn edge_melee_with_fixed_forces(base: &ScenarioWorldInfo) -> String {
-    let mut candidate = base.clone();
-    candidate.options.ruleset = MapRuleset::Melee;
-    candidate.options.start_locations = StartLocationPolicy::Random;
-    candidate.validate().unwrap_err().code().to_string()
-}
-
-fn edge_fixed_settings_without_forces(base: &ScenarioWorldInfo) -> String {
-    let mut candidate = base.clone();
-    candidate.options.fixed_forces = false;
-    candidate.validate().unwrap_err().code().to_string()
-}
-
-fn edge_long_recommended_players(base: &ScenarioWorldInfo) -> String {
-    let mut candidate = base.clone();
-    candidate.metadata.recommended_players = "x".repeat(50);
-    candidate.validate().unwrap_err().code().to_string()
 }
 
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {

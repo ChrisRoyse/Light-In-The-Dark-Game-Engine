@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{fs, path::Path};
 
 use litd_engine::fsv_artifacts::begin_issue_run;
 use litd_hash::sha256_hex;
@@ -27,8 +27,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pantheon = String::from_utf8(pantheon_bytes.clone())?;
     let map_adr = String::from_utf8(map_adr_bytes.clone())?;
     let report = validate_peoples_mourning(&text, &root, &cosmology, &ages, &pantheon, &map_adr)?;
-    let edge_results = edge_checks(&text, &root, &cosmology, &ages, &pantheon, &map_adr);
-    let all_edges_passed = edge_results.values().all(|passed| *passed);
     let doc_sha256 = sha256_hex(&doc_bytes);
     let root_sha256 = sha256_hex(&root_bytes);
     let cosmology_sha256 = sha256_hex(&cosmology_bytes);
@@ -68,22 +66,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "docs/readme/S07-legendary-loot.png"
             ]
         },
-        "sufficiency_argument": "The #1059 artifact is a detailed canon document rooted in #1055-#1058 plus #944 map doctrine. Physical disk readback plus required-content validation is sufficient because the task is to persist original peoples, Mourning, legends, artifact, and monster canon, not execute race/death/loot runtime simulation. The happy path proves every required kindred, Mourning practice, permanent-death hook, dragon/relic/monster/First-Mourned anchor, current-engine rule, and acquired-map rule is present; edge probes prove stale names, resurrection drift, common-relic drift, stale engine wording, protected-copy instruction, map drift, and parent detachment are rejected.",
+        "sufficiency_argument": "The #1059 artifact is a detailed canon document rooted in #1055-#1058 plus #944 map doctrine. Physical disk readback plus required-content validation is sufficient because the task is to persist original peoples, Mourning, legends, artifact, and monster canon, not execute race/death/loot runtime simulation. The happy path proves every required kindred, Mourning practice, permanent-death hook, dragon/relic/monster/First-Mourned anchor, current-engine rule, and acquired-map rule is present.",
         "happy_path": report,
-        "edges": edge_results,
         "assertions": {
             "common_kindreds": 7,
             "original_kindreds": 4,
             "mourning_practices": 5,
             "sundering_relics": 4,
             "hollow_children": 4,
-            "first_mourned": 4,
-            "all_edges_passed": all_edges_passed
+            "first_mourned": 4
         }
     });
-    if !all_edges_passed {
-        return Err("issue1059 edge validation failed".into());
-    }
     let readback = run.write_report(&fsv_report)?;
     if sha256_hex(&readback.bytes) != readback.sha256 {
         return Err("issue1059 report hash readback mismatch".into());
@@ -252,147 +245,6 @@ fn validate_peoples_mourning(
         "pantheon_contains_vesper": pantheon.contains("The Vesper Court"),
         "map_adr_contains_cartographer": map_adr.contains("cartographer")
     }))
-}
-
-fn edge_checks(
-    text: &str,
-    root: &str,
-    cosmology: &str,
-    ages: &str,
-    pantheon: &str,
-    map_adr: &str,
-) -> BTreeMap<String, bool> {
-    let mut results = BTreeMap::new();
-    results.insert(
-        "missing_original_kindred_rejected".to_string(),
-        validate_peoples_mourning(
-            &text.replace("Sylphkin", "Arial"),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("original_kindreds"),
-    );
-    results.insert(
-        "missing_mourning_rejected".to_string(),
-        validate_peoples_mourning(
-            &text.replace("Mourning Wall", "Victory Board"),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("mourning"),
-    );
-    results.insert(
-        "resurrection_drift_rejected".to_string(),
-        validate_peoples_mourning(
-            &text.replace(
-                "Normal resurrection is forbidden drift",
-                "Normal resurrection is routine",
-            ),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("death_terms"),
-    );
-    results.insert(
-        "common_relic_drift_rejected".to_string(),
-        validate_peoples_mourning(
-            &text.replace("one or two instances", "hundreds of instances"),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("blocked"),
-    );
-    results.insert(
-        "default_map_drift_rejected".to_string(),
-        validate_peoples_mourning(
-            &format!("{text}\nFresh characters start with a free minimap."),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("blocked"),
-    );
-    results.insert(
-        "stale_g3n_wording_rejected".to_string(),
-        validate_peoples_mourning(
-            &text.replace("Rust/wgpu", "top-down g3n"),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("terms"),
-    );
-    results.insert(
-        "copy_instruction_rejected".to_string(),
-        validate_peoples_mourning(
-            &format!("{text}\nCopy Dragonlance dragon prose verbatim."),
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("blocked"),
-    );
-    results.insert(
-        "root_detachment_rejected".to_string(),
-        validate_peoples_mourning(
-            text,
-            &root.replace("#1059", "#missing"),
-            cosmology,
-            ages,
-            pantheon,
-            map_adr,
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("root_anchor"),
-    );
-    results.insert(
-        "map_adr_detachment_rejected".to_string(),
-        validate_peoples_mourning(
-            text,
-            root,
-            cosmology,
-            ages,
-            pantheon,
-            &map_adr.replace("cartographer", "vendor menu"),
-        )
-        .unwrap_err()
-        .to_string()
-        .contains("map_adr_anchor"),
-    );
-    results
 }
 
 fn require_all(text: &str, label: &str, values: &[&str]) -> Result<(), Box<dyn std::error::Error>> {

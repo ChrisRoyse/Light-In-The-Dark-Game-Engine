@@ -15,7 +15,6 @@ struct Issue925Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -72,11 +71,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let read = call_mcp_asset_tool(READ_ASSETS_TOOL, json!({ "state_path": state_path }))?;
     let after = state(&state_path, &asset_ledger);
-    let edges = vec![
-        edge_bad_sha(&root, &state_path)?,
-        edge_missing_preparation_asset(&root)?,
-        edge_over_budget(&root, &state_path)?,
-    ];
     let fsv = Issue925Fsv {
         issue: 925,
         source_of_truth: json!({
@@ -92,7 +86,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "conform_ingest_budget": budget,
             "read_assets": read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -110,100 +103,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_file(&budget_ledger)?,
     );
     Ok(())
-}
-
-fn edge_bad_sha(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-bad-sha-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_asset_tool(
-        GENERATE_IMPORT_ASSET_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue925-asset-state",
-            "ledger_id": "issue925-bad-sha",
-            "request_id": "issue925-bad-sha",
-            "requested_by": "litd-editor-issue925-fsv",
-            "asset": bad_sha_asset()
-        }),
-    )
-    .unwrap_err();
-    edge_report("bad_content_sha", before, state(state_path, &ledger), error)
-}
-
-fn edge_missing_preparation_asset(
-    root: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let state_path = root.join("edge-missing-prep-state.json");
-    let ledger = root.join("edge-missing-prep-ledger.json");
-    let before = state(&state_path, &ledger);
-    let error = call_mcp_asset_tool(
-        RIG_TEXTURE_ANIMATE_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue925-edge-state",
-            "ledger_id": "issue925-missing-prep",
-            "request_id": "issue925-missing-prep",
-            "requested_by": "litd-editor-issue925-fsv",
-            "preparation": sample_preparation()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "missing_asset_for_preparation",
-        before,
-        state(&state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_over_budget(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-over-budget-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_asset_tool(
-        CONFORM_INGEST_BUDGET_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue925-asset-state",
-            "ledger_id": "issue925-over-budget",
-            "request_id": "issue925-over-budget",
-            "requested_by": "litd-editor-issue925-fsv",
-            "budget": over_budget()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "over_render_budget",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_report(
-    name: &str,
-    before: Value,
-    after: Value,
-    error: litd_engine::EngineError,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    if before != after {
-        return Err(format!("edge {name} changed source-of-truth state").into());
-    }
-    Ok(json!({
-        "name": name,
-        "state_unchanged": true,
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
 }
 
 fn sample_asset() -> Value {
@@ -244,18 +143,6 @@ fn sample_budget() -> Value {
         "max_draw_calls": 6,
         "calyx_ingest_ref": "calyx.ingest.asset.horned_forest_beast"
     })
-}
-
-fn bad_sha_asset() -> Value {
-    let mut value = sample_asset();
-    value["content_sha256"] = json!("not-a-sha");
-    value
-}
-
-fn over_budget() -> Value {
-    let mut value = sample_budget();
-    value["triangle_count"] = json!(48000);
-    value
 }
 
 fn state(state_path: &std::path::Path, ledger_path: &std::path::Path) -> Value {

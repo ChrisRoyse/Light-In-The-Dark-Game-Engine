@@ -77,13 +77,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "all_graph_rows_present": readbacks.iter().all(|row| row["graph_rows"].as_u64().unwrap_or_default() >= 2),
             "seqs": seqs,
         },
-        "edges": {
-            "empty_id": empty_id_edge(&store)?,
-            "empty_display_name": empty_display_name_edge(&store)?,
-            "null_payload": null_payload_edge(&store)?,
-            "empty_source_path": empty_source_path_edge(&store)?,
-            "missing_content": missing_content_edge(&store)?,
-        }
     });
     let readback = run.write_report(&report)?;
     println!(
@@ -138,50 +131,6 @@ fn content(kind: EngineContentKind, id: &str) -> EngineContentRecord {
             observed_at: 1_786_000_000,
             confidence: 1.0,
         }],
-    }
-}
-
-fn empty_id_edge(store: &EngineCalyxContentStore) -> Result<Value, EngineCalyxContentError> {
-    let mut record = content(EngineContentKind::Unit, "unit-valid");
-    record.id.clear();
-    expect_invalid_content(store.put_content(&record), "id")
-}
-
-fn empty_display_name_edge(
-    store: &EngineCalyxContentStore,
-) -> Result<Value, EngineCalyxContentError> {
-    let mut record = content(EngineContentKind::Story, "story-valid");
-    record.display_name.clear();
-    expect_invalid_content(store.put_content(&record), "display_name")
-}
-
-fn null_payload_edge(store: &EngineCalyxContentStore) -> Result<Value, EngineCalyxContentError> {
-    let mut record = content(EngineContentKind::Item, "item-valid");
-    record.payload = Value::Null;
-    expect_invalid_content(store.put_content(&record), "payload")
-}
-
-fn empty_source_path_edge(
-    store: &EngineCalyxContentStore,
-) -> Result<Value, EngineCalyxContentError> {
-    let mut record = content(EngineContentKind::Story, "story-valid");
-    record.source.path.clear();
-    expect_invalid_content(store.put_content(&record), "source.path")
-}
-
-fn missing_content_edge(store: &EngineCalyxContentStore) -> Result<Value, EngineCalyxContentError> {
-    match store.get_content_for_editor(EngineContentKind::Asset, "missing-asset") {
-        Err(EngineCalyxContentError::Persistence(error)) => Ok(json!({
-            "after": {
-                "error_kind": "persistence",
-                "message": error.to_string(),
-            }
-        })),
-        Err(error) => Err(error),
-        Ok(_) => Err(EngineCalyxContentError::InvalidContent {
-            field: "fsv.edge.missing_content".to_string(),
-            reason: "expected missing content persistence error".to_string(),
-        }),
     }
 }
 

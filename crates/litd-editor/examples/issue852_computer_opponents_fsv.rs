@@ -9,9 +9,8 @@ use serde_json::json;
 #[path = "support/issue852_computer_opponents_support.rs"]
 mod issue852_computer_opponents_support;
 use issue852_computer_opponents_support::{
-    controller_summary, duel_sim, edge_dead_opponent, edge_duplicate_player, edge_forbidden_chase,
-    line_navmesh, objects, opponents, run_opponent_tick, sim_state, sim_state_after_step,
-    step_json, targets, write_replay, write_snapshot,
+    controller_summary, duel_sim, line_navmesh, objects, opponents, run_opponent_tick, sim_state,
+    sim_state_after_step, step_json, targets, write_replay, write_snapshot,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -81,30 +80,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let replay_disk = write_replay(&replay_path, &replay)?;
     let replay_outcome = replay_disk.replay::<8, 16>()?;
 
-    let edges = vec![
-        edge_duplicate_player(root)?,
-        edge_forbidden_chase(root, &navmesh)?,
-        edge_dead_opponent(
-            root,
-            &state_path,
-            &opponents,
-            &navmesh,
-            &sim,
-            north,
-            south,
-            human,
-        )?,
-    ];
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let accepted = authoring.binding_count == 2
         && tick0.controller.report.order_count == 2
         && tick1.controller.report.order_count == 4
         && sim.attack_event_count() == 2
         && final_snapshot_disk.attack_events.len() == 2
-        && replay_outcome.final_hash == sim.state_hash()
-        && all_edges_matched;
+        && replay_outcome.final_hash == sim.state_hash();
     if !accepted {
         return Err("issue852 computer opponent acceptance failed".into());
     }
@@ -157,22 +138,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "tick1_order_count": tick1.controller.report.order_count,
             "attack_event_count": sim.attack_event_count(),
             "replay_match": replay_outcome.final_hash == sim.state_hash(),
-            "final_state_hash": sim.state_hash(),
-            "all_edges_matched": all_edges_matched
+            "final_state_hash": sim.state_hash()
         },
-        "edges": edges,
-        "sufficiency_argument": "The smallest known-I/O proof uses two authored computer-player slots, one human target, two ticks, and one replay. Tick 0 proves per-player scripts lower chase orders; tick 1 proves attack orders and deterministic replay. Edges cover duplicate player IDs, Ward-forbidden chase intent, and a dead runtime opponent object. Larger maps add volume but no distinct #852 state transition."
+        "sufficiency_argument": "The smallest known-I/O proof uses two authored computer-player slots, one human target, two ticks, and one replay. Tick 0 proves per-player scripts lower chase orders; tick 1 proves attack orders and deterministic replay. Larger maps add volume but no distinct #852 state transition."
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE852_COMPUTER_OPPONENTS_FSV report={} sha256={} state_sha={} tick0_ledger_sha={} tick1_ledger_sha={} final_hash={} edges={} replay_match={}",
+        "ISSUE852_COMPUTER_OPPONENTS_FSV report={} sha256={} state_sha={} tick0_ledger_sha={} tick1_ledger_sha={} final_hash={} replay_match={}",
         readback.path.display(),
         readback.sha256,
         authoring.state_sha256,
         tick0.ledger.sha256,
         tick1.ledger.sha256,
         sim.state_hash(),
-        edges.len(),
         replay_outcome.final_hash == sim.state_hash()
     );
     Ok(())

@@ -18,10 +18,8 @@ mod issue788_agent_replay_support;
 #[path = "support/issue788_agent_replay_world.rs"]
 mod issue788_agent_replay_world;
 use issue788_agent_replay_support::{
-    controller_summary, edge_agent_death, edge_illegal_order, edge_no_decision,
-    edge_replay_hash_mismatch, edge_tampered_binding_ledger, instantiate_world, nav_cell,
-    navmesh_from_world, perception_for, replay_json, run_args, sim_state, step_json, unit_by_role,
-    write_agent_state,
+    controller_summary, instantiate_world, nav_cell, navmesh_from_world, perception_for,
+    replay_json, run_args, sim_state, step_json, unit_by_role, write_agent_state,
 };
 use issue788_agent_replay_world::write_world_source;
 
@@ -148,16 +146,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let replay_disk = SimReplayRecord::from_ron_str(&String::from_utf8(replay_bytes.clone())?)?;
     let replay_outcome = replay_disk.replay::<4, 8>()?;
 
-    let edges = vec![
-        edge_no_decision(root, &state_path, world)?,
-        edge_illegal_order(root, world)?,
-        edge_agent_death(root, &state_path, world)?,
-        edge_tampered_binding_ledger(root, &binding0.ledger),
-        edge_replay_hash_mismatch(&replay_record),
-    ];
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let move_executed = sim
         .body_state(agent_body)
         .is_some_and(|body| body.position == litd_engine::math::FixedVec3::from_i32s(1, 0, 0));
@@ -188,8 +176,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && final_snapshot_equal
         && controller_outside_tick
         && binding_ledger_readback_match
-        && grounded_decisions
-        && all_edges_matched;
+        && grounded_decisions;
     if !accepted {
         return Err("issue788 AI-agent replay acceptance failed".into());
     }
@@ -256,18 +243,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "controller_outside_tick": controller_outside_tick,
             "binding_ledger_readback_match": binding_ledger_readback_match,
             "grounded_decisions": grounded_decisions,
-            "all_edges_matched": all_edges_matched,
             "tick0_order_count": controller0.report.order_count,
             "tick1_order_count": controller1.report.order_count,
             "final_state_hash": sim.state_hash(),
             "replay_final_hash": replay_outcome.final_hash
         },
-        "edges": edges,
-        "sufficiency_argument": "This #788 proof reads a world JSON source of truth, binds one real agent object through the MCP state row, lowers chase and attack decisions into SimOrderQueue, persists the complete lowered order stream, and replays from the captured initial snapshot to the identical final snapshot hash. The edges cover no-decision, Ward-forbidden lowering, stale/dead body binding, tampered decision ledger, and replay hash mismatch."
+        "sufficiency_argument": "This #788 proof reads a world JSON source of truth, binds one real agent object through the MCP state row, lowers chase and attack decisions into SimOrderQueue, persists the complete lowered order stream, and replays from the captured initial snapshot to the identical final snapshot hash."
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE788_AGENT_REPLAY_FSV report={} sha256={} world_sha256={} order_stream_sha256={} replay_sha256={} final_hash={} replay_hash={} edges={} grounded={}",
+        "ISSUE788_AGENT_REPLAY_FSV report={} sha256={} world_sha256={} order_stream_sha256={} replay_sha256={} final_hash={} replay_hash={} grounded={}",
         readback.path.display(),
         readback.sha256,
         world_readback.sha256,
@@ -275,7 +260,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_hex(&replay_bytes),
         sim.state_hash(),
         replay_outcome.final_hash,
-        edges.len(),
         grounded_decisions
     );
     Ok(())

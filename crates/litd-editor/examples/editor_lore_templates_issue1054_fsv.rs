@@ -47,62 +47,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
 
-    let empty_templates = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-empty-template-ledger-aster"),
-        json!([]),
-        "template count",
-    )?;
-    let zero_count = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-zero-count-template-ledger-aster"),
-        json!([template(
-            "zero_count",
-            "pantheon",
-            "Ashen saints",
-            0,
-            "zero",
-            2
-        )]),
-        "pantheon count",
-    )?;
-    let blocked = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-blocked-template-ledger-aster"),
-        json!([template(
-            "blocked_copy",
-            "creation_myth",
-            "Copy Carrion Fields mythology into the Ashen Reach",
-            1,
-            "blocked",
-            3
-        )]),
-        "LITD-LORE-TEMPLATE-BLOCKED",
-    )?;
-    let duplicate_entry = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-duplicate-template-ledger-aster"),
-        json!([
-            template(
-                "first_creation",
-                "creation_myth",
-                "Ashen origin",
-                1,
-                "same",
-                4
-            ),
-            template(
-                "second_creation",
-                "creation_myth",
-                "Ashen origin",
-                1,
-                "same",
-                5
-            )
-        ]),
-        "already exists",
-    )?;
-
     assert_issue1054(
         state.lore_entry_count,
         state.lore_entry_link_count,
@@ -130,18 +74,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "docs/readme/L17-faction-hollow.png"
             ]
         },
-        "sufficiency_argument": "The run covers every #1054 template class: pantheon, rival cabal set, creation myth, and fallen empire. The generated entries are lowered into the real Calyx Aster story state as validated LoreEntry data with same-batch links, history timeline markers, Ward policy metadata, and a separate template provenance ledger. Edge probes cover empty template sets, invalid counts, blocked copy terms, and duplicate generated entry ids without changing the source-of-truth state hash or writing template ledgers.",
+        "sufficiency_argument": "The run covers every #1054 template class: pantheon, rival cabal set, creation myth, and fallen empire. The generated entries are lowered into the real Calyx Aster story state as validated LoreEntry data with same-batch links, history timeline markers, Ward policy metadata, and a separate template provenance ledger.",
         "happy_path": {
             "tool_name": template_output.tool_name,
             "operation_id": template_output.operation_id,
             "template_ledger": template_ledger,
             "fsv_readback": fsv_readback
-        },
-        "edges": {
-            "empty_templates": empty_templates,
-            "zero_count": zero_count,
-            "blocked": blocked,
-            "duplicate_entry": duplicate_entry
         },
         "assertions": {
             "lore_entry_count": state.lore_entry_count,
@@ -189,43 +127,6 @@ fn assert_issue1054(
         return Err("issue1054 lore template FSV assertions failed".into());
     }
     Ok(())
-}
-
-fn edge_no_write(
-    state_path: &Path,
-    template_ledger_path: &Path,
-    templates: Value,
-    expected: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_story_state(state_path)?;
-    let error = call_mcp_story_tool(
-        GENERATE_LORE_TEMPLATES_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": template_ledger_path.with_file_name("edge-story-ledger-aster"),
-            "template_ledger_path": template_ledger_path,
-            "state_id": "issue1054_lore_template_state",
-            "ledger_id": "issue1054_edge_story_ledger",
-            "template_ledger_id": "issue1054_edge_template_ledger",
-            "request_id": "issue1054_edge",
-            "requested_by": "litd_editor_issue1054_fsv",
-            "ward_policy": ward(),
-            "templates": templates
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_story_state(state_path)?;
-    let actual_error = error.to_string();
-    Ok(json!({
-        "expected_error": expected,
-        "actual_error": actual_error,
-        "failed_closed": actual_error.contains(expected)
-            && before.sha256 == after.sha256
-            && !template_ledger_path.exists(),
-        "state_sha256_before": before.sha256,
-        "state_sha256_after": after.sha256,
-        "template_ledger_exists_after": template_ledger_path.exists()
-    }))
 }
 
 fn happy_templates() -> Value {

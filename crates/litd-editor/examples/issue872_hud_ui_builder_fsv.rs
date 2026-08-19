@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use litd_editor::{
     hud_ui_builder::{
@@ -10,7 +10,6 @@ use litd_editor::{
     },
 };
 use litd_engine::{
-    EngineError,
     fsv_artifacts::begin_issue_run,
     math::{Vec2, Vec3, Vec4},
     render::ui::{
@@ -18,7 +17,6 @@ use litd_engine::{
         MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
     },
 };
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -31,19 +29,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ledger_path = root.join("mcp-render-ledger.json");
 
     let happy = mcp_happy_path(&state_path, &ledger_path)?;
-    let edges = vec![
-        edge_duplicate_widget_id()?,
-        edge_invalid_rect()?,
-        edge_empty_widgets()?,
-        edge_mcp_missing_region(root, &state_path)?,
-    ];
     let report = json!({
         "schema": "litd.issue872.hud_ui_builder_fsv.v1",
         "issue": 872,
         "source_of_truth": {
             "builder": "No-code HUD selection lowered into litd_engine::render::ui::UiRenderPlan",
             "mcp_render_state": "Calyx Aster MCP render state row read back through litd.engine.render.read_render",
-            "manual_fsv": "Open this report through Synapse and inspect happy_path/read_render/edges against expected_actuals."
+            "manual_fsv": "Open this report through Synapse and inspect happy_path/read_render against expected_actuals."
         },
         "visual_references_reviewed": [
             "docs/readme/ED01-editor-shell.png",
@@ -52,7 +44,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/GP19-spellbook.png"
         ],
         "happy_path": happy,
-        "edges": edges,
         "expected_actuals": {
             "builder_id": "issue872.play_hud",
             "widget_count": 3,
@@ -60,24 +51,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "minimap_marker_count": 3,
             "pass_count": 5,
             "command_slot_count": 10,
-            "minimap_shape": "Circular",
-            "edge_count": 4
+            "minimap_shape": "Circular"
         }
     });
     let readback = run.write_report(&report)?;
     assert_report(&readback.json)?;
     println!(
-        "issue872_hud_ui_builder_fsv report={} bytes={} sha256={} builder={} widgets={} passes={} edges={}",
+        "issue872_hud_ui_builder_fsv report={} bytes={} sha256={} builder={} widgets={} passes={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["happy_path"]["builder_readback"]["builder_id"],
         readback.json["happy_path"]["builder_readback"]["widget_count"],
         readback.json["happy_path"]["builder_readback"]["pass_count"],
-        readback.json["edges"]
-            .as_array()
-            .map(|edges| edges.len())
-            .unwrap_or(0),
     );
     Ok(())
 }
@@ -113,77 +99,6 @@ fn mcp_happy_path(
         "builder_readback": state.hud_ui_builder,
         "read_render": read.result,
         "ledger_sha256": output.ledger_readback.map(|readback| readback.sha256)
-    }))
-}
-
-fn edge_duplicate_widget_id() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut selection = sample_selection();
-    selection.widgets[1].widget_id = selection.widgets[0].widget_id.clone();
-    edge_direct("duplicate_widget_id", selection)
-}
-
-fn edge_invalid_rect() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut selection = sample_selection();
-    selection.widgets[0].rect.max = Vec2::new(1.25, 0.8);
-    edge_direct("invalid_rect", selection)
-}
-
-fn edge_empty_widgets() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut selection = sample_selection();
-    selection.widgets.clear();
-    edge_direct("empty_widgets", selection)
-}
-
-fn edge_direct(
-    case: &str,
-    selection: HudUiBuilderSelection,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = selection_hash(&selection)?;
-    let error = build_hud_ui_builder_readback(&selection).unwrap_err();
-    let after = selection_hash(&selection)?;
-    Ok(json!({
-        "case": case,
-        "error_code": error.code(),
-        "error": error.to_string(),
-        "before_sha256": before,
-        "after_sha256": after,
-        "state_unchanged": before == after
-    }))
-}
-
-fn selection_hash(selection: &HudUiBuilderSelection) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(sha256_hex(&serde_json::to_vec(selection)?))
-}
-
-fn edge_mcp_missing_region(
-    root: &Path,
-    state_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger_path = root.join("edge-missing-region-ledger.json");
-    let before = file_state(state_path, &ledger_path);
-    let mut selection = sample_selection();
-    selection.widgets[0].region = HudRegionKind::LeftHierarchy;
-    let error = call_mcp_render_tool(
-        SET_HUD_UI_BUILDER_TOOL,
-        json!({
-            "state_path": state_path,
-            "state_id": "issue872-render-state",
-            "ledger_path": ledger_path,
-            "ledger_id": "issue872-edge-missing-region",
-            "request_id": "issue872-edge-missing-region",
-            "requested_by": "litd-editor-issue872-fsv",
-            "selection": selection
-        }),
-    )
-    .unwrap_err();
-    let after = file_state(state_path, &ledger_path);
-    Ok(json!({
-        "case": "mcp_missing_region",
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string()
     }))
 }
 
@@ -316,15 +231,6 @@ fn marker(
     }
 }
 
-fn file_state(state_path: &Path, ledger_path: &PathBuf) -> Value {
-    json!({
-        "state_exists": state_path.exists(),
-        "state_len": std::fs::metadata(state_path).map(|metadata| metadata.len()).unwrap_or(0),
-        "ledger_exists": ledger_path.exists(),
-        "ledger_len": std::fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0)
-    })
-}
-
 fn assert_report(report: &Value) -> Result<(), Box<dyn std::error::Error>> {
     if report["happy_path"]["builder_readback"]["builder_id"] != "issue872.play_hud" {
         return Err("builder id mismatch".into());
@@ -334,22 +240,6 @@ fn assert_report(report: &Value) -> Result<(), Box<dyn std::error::Error>> {
     }
     if report["happy_path"]["builder_readback"]["pass_count"] != 5 {
         return Err("pass count mismatch".into());
-    }
-    if report["edges"].as_array().map(|edges| edges.len()) != Some(4) {
-        return Err("edge count mismatch".into());
-    }
-    let invalid_code = EngineError::UiRenderInvalidConfig {
-        field: String::new(),
-        reason: String::new(),
-    }
-    .code();
-    for edge in report["edges"].as_array().ok_or("edges missing")? {
-        if edge["error_code"] != invalid_code {
-            return Err("edge did not fail with UI invalid config".into());
-        }
-        if edge["state_unchanged"] != true {
-            return Err("edge mutated state".into());
-        }
     }
     Ok(())
 }

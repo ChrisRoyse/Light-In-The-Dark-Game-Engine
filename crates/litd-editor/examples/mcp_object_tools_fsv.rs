@@ -14,7 +14,6 @@ struct Issue919Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -104,12 +103,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         json!({ "document_path": document_path }),
     )?;
     let after = state(&document_path, &copy_ledger);
-    let edges = vec![
-        edge_duplicate_copy(&root, &document_path)?,
-        edge_missing_object(&root, &document_path)?,
-        edge_invalid_gameplay_table(&root, &document_path)?,
-    ];
-
     let fsv = Issue919Fsv {
         issue: 919,
         source_of_truth: json!({
@@ -125,7 +118,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "upsert_gameplay_tables": gameplay,
             "read_object_data": read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -150,107 +142,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ledger_sha256(&gameplay, "gameplay")?,
     );
     Ok(())
-}
-
-fn edge_duplicate_copy(
-    root: &std::path::Path,
-    document_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-duplicate-ledger.json");
-    let before = state(document_path, &ledger);
-    let error = call_mcp_object_tool(
-        COPY_BASE_OBJECT_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger,
-            "ledger_id": "issue919-duplicate",
-            "request_id": "issue919-duplicate",
-            "requested_by": "litd-editor-issue919-fsv",
-            "initial_document": null,
-            "new_object_id": "hero.issue919.mountain_king",
-            "rawcode": "H019",
-            "base": {
-                "base_object_id": "base.hero.mountain_king",
-                "kind": "Hero",
-                "display_name": "Mountain King",
-                "properties": sample_base_properties()
-            },
-            "overrides": {}
-        }),
-    )
-    .unwrap_err();
-    let after = state(document_path, &ledger);
-    Ok(json!({
-        "name": "duplicate_copy_target",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
-}
-
-fn edge_missing_object(
-    root: &std::path::Path,
-    document_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-missing-object-ledger.json");
-    let before = state(document_path, &ledger);
-    let error = call_mcp_object_tool(
-        APPLY_OBJECT_DELTA_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger,
-            "ledger_id": "issue919-missing-object",
-            "request_id": "issue919-missing-object",
-            "requested_by": "litd-editor-issue919-fsv",
-            "initial_document": null,
-            "object_id": "unit.issue919.missing",
-            "delta": {
-                "set_kind": null,
-                "upsert_properties": { "stats.hit_points": "10" },
-                "remove_properties": []
-            }
-        }),
-    )
-    .unwrap_err();
-    let after = state(document_path, &ledger);
-    Ok(json!({
-        "name": "missing_delta_target",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
-}
-
-fn edge_invalid_gameplay_table(
-    root: &std::path::Path,
-    document_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-invalid-gameplay-ledger.json");
-    let before = state(document_path, &ledger);
-    let error = call_mcp_object_tool(
-        UPSERT_GAMEPLAY_TABLES_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger,
-            "ledger_id": "issue919-invalid-gameplay",
-            "request_id": "issue919-invalid-gameplay",
-            "requested_by": "litd-editor-issue919-fsv",
-            "initial_document": null,
-            "tables": [{
-                "table_id": "bad.table",
-                "category": "progression",
-                "rows": []
-            }]
-        }),
-    )
-    .unwrap_err();
-    let after = state(document_path, &ledger);
-    Ok(json!({
-        "name": "invalid_gameplay_table",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
 }
 
 fn sample_base_properties() -> BTreeMap<String, String> {

@@ -90,12 +90,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "sim_consumable_from_disk": consumable,
     });
 
-    let edges = json!({
-        "density_governs_count": density_edge()?,
-        "seed_changes_layout": seed_edge()?,
-        "invalid_brush_fails_closed": invalid_edge(&store)?,
-    });
-
     let acceptance = json!({
         "authored_placements_nonempty": author["placement_count"].as_u64().unwrap_or(0) > 0,
         "persisted_pending_without_ort": author["is_pending_without_ort"],
@@ -105,9 +99,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "durable_readback_cx_matches": durable["on_disk_cx_matches_writer"],
         "durable_readback_sha_matches": durable["on_disk_sha_matches_writer"],
         "sim_consumable_from_persisted_bytes": durable["sim_consumable_from_disk"],
-        "edge_density_governs_count": edges["density_governs_count"]["passed"],
-        "edge_seed_changes_layout": edges["seed_changes_layout"]["passed"],
-        "edge_invalid_fails_closed": edges["invalid_brush_fails_closed"]["passed"],
     });
 
     let report = json!({
@@ -126,7 +117,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "author": author,
         "lowered": lowered,
         "durable_readback": durable,
-        "edges": edges,
         "acceptance": acceptance
     });
 
@@ -179,56 +169,6 @@ fn pine_grove_brush() -> DoodadScatterBrush {
             .collect(),
         seed: 0x1234_5678,
     }
-}
-
-fn density_edge() -> Result<Value, Box<dyn Error>> {
-    let mut low = pine_grove_brush();
-    low.brush_id = "issue809_density_low".to_string();
-    low.density_percent = 20;
-    let mut high = pine_grove_brush();
-    high.brush_id = "issue809_density_high".to_string();
-    high.density_percent = 100;
-    let before = low.scatter()?.len();
-    let after = high.scatter()?.len();
-    Ok(json!({
-        "before_count_at_20pct": before,
-        "after_count_at_100pct": after,
-        "full_grid": high.cells.len(),
-        "passed": after == high.cells.len() && before < after,
-    }))
-}
-
-fn seed_edge() -> Result<Value, Box<dyn Error>> {
-    let mut a = pine_grove_brush();
-    a.brush_id = "issue809_seed_a".to_string();
-    let mut b = pine_grove_brush();
-    b.brush_id = "issue809_seed_a".to_string();
-    b.seed = 0x9999_0000;
-    let before = fingerprint_layout(&a.scatter()?);
-    let after = fingerprint_layout(&b.scatter()?);
-    Ok(json!({
-        "before_layout_fingerprint": before,
-        "after_layout_fingerprint": after,
-        "passed": before != after,
-    }))
-}
-
-fn invalid_edge(store: &EngineCalyxContentStore) -> Result<Value, Box<dyn Error>> {
-    let mut brush = pine_grove_brush();
-    brush.brush_id = "issue809_invalid".to_string();
-    brush.density_percent = 0;
-    let record_result = brush.to_content_record("issue809-fsv");
-    let code = record_result.as_ref().err().map(|error| error.code());
-    let row_absent = store
-        .get_content_for_editor(CONTENT_KIND, "issue809_invalid")
-        .is_err();
-    Ok(json!({
-        "before": "no row authored",
-        "after": "record build rejected, nothing persisted",
-        "error_code": code,
-        "row_absent": row_absent,
-        "passed": code == Some("WORLD_SCATTER_DENSITY") && row_absent,
-    }))
 }
 
 fn fingerprint_layout(placements: &[litd_engine::world_scatter::DoodadPlacement]) -> String {

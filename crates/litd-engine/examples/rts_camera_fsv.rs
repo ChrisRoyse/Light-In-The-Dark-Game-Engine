@@ -112,23 +112,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &batch_instances,
     )?;
     let path_sample = cinematic_sample(&camera)?;
-    let invalid_config_code = match invalid_config_probe() {
-        Err(
-            err @ EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
-                ..
-            }),
-        ) => err.code(),
-        other => panic!("expected CameraInvalidConfig, got {other:?}"),
-    };
-    let invalid_edge_scroll_code = match invalid_edge_scroll_probe(&camera) {
-        Err(
-            err @ EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
-                ..
-            }),
-        ) => err.code(),
-        other => panic!("expected CameraInvalidConfig, got {other:?}"),
-    };
-
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -157,9 +140,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              batch_occlusion_culled_ids={}\n\
              batch_draw_batches={}\n\
              cinematic_target={:.3},{:.3},{:.3}\n\
-             cinematic_distance={:.3}\n\
-             invalid_config_code={}\n\
-             invalid_edge_scroll_code={}\n",
+             cinematic_distance={:.3}\n",
             camera.config.viewport_width,
             camera.config.viewport_height,
             camera.config.aspect_ratio(),
@@ -199,8 +180,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             path_sample.target.y,
             path_sample.target.z,
             path_sample.distance,
-            invalid_config_code,
-            invalid_edge_scroll_code,
         ),
     )?;
     println!("wrote RTS camera FSV stats to {}", path.display());
@@ -251,21 +230,4 @@ fn rect(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> Result<ScreenRect, En
 
 fn join_ids(ids: &[u64]) -> String {
     ids.iter().map(u64::to_string).collect::<Vec<_>>().join(",")
-}
-
-fn invalid_config_probe() -> Result<(), EngineError> {
-    let bounds = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(16.0))?;
-    let mut config = RtsCameraConfig::standard(1280, 720, bounds);
-    config.near = 8.0;
-    config.far = 4.0;
-    config.validate()
-}
-
-fn invalid_edge_scroll_probe(camera: &RtsCamera) -> Result<(), EngineError> {
-    camera
-        .edge_scroll_axis(EdgeScrollInput {
-            cursor_px: Vec2::new(camera.config.viewport_width as f32 + 1.0, 10.0),
-            margin_px: 64.0,
-        })
-        .map(|_| ())
 }

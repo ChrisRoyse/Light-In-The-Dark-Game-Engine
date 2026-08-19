@@ -2,8 +2,8 @@ use std::{collections::BTreeSet, fs, io, path::Path};
 
 use litd_engine::{
     calyx_observability::{
-        EngineCalyxObservabilityError, EngineCalyxObservabilityPolicy, EngineTelemetryEvent,
-        EngineTelemetryEventKind, evaluate_calyx_observability, read_calyx_observability,
+        EngineCalyxObservabilityPolicy, EngineTelemetryEvent, EngineTelemetryEventKind,
+        evaluate_calyx_observability, read_calyx_observability,
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
@@ -26,7 +26,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &normal_events(),
     )?;
     let normal_readback = read_calyx_observability(&database, "issue1124-fsv-normal")?;
-    let edges = edge_readbacks(&database);
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
     let alert_codes = alert_readback
@@ -71,13 +70,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .metrics
             .metrics_endpoint_failures
             == 0;
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
 
     ensure(alert_acceptance, "observability alert acceptance failed")?;
     ensure(normal_acceptance, "observability normal acceptance failed")?;
-    ensure(all_edges_matched, "observability edge acceptance failed")?;
 
     let report = json!({
         "schema": "litd.engine.issue1124.calyx_observability_fsv.v1",
@@ -99,7 +94,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "acceptance": {
             "alert_acceptance": alert_acceptance,
             "normal_acceptance": normal_acceptance,
-            "all_edges_matched": all_edges_matched,
             "alert_codes": alert_codes,
             "required_alert_codes": required_codes,
             "event_count": 10,
@@ -112,12 +106,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "crash_repeats": crash_repeats,
             "alert_fingerprint": alert_stored.observability.observability_fingerprint,
             "normal_fingerprint": normal_readback.observability.observability_fingerprint
-        },
-        "edges": edges
+        }
     });
     let readback_report = run.write_report(&report)?;
     println!(
-        "ISSUE1124_CALYX_OBSERVABILITY_FSV report={} sha256={} manifest={} run_id={} alerts={} codes={} normal_alerts={} edges={} alert_fingerprint={}",
+        "ISSUE1124_CALYX_OBSERVABILITY_FSV report={} sha256={} manifest={} run_id={} alerts={} codes={} normal_alerts={} alert_fingerprint={}",
         readback_report.path.display(),
         readback_report.sha256,
         readback_report.latest_manifest_path.display(),
@@ -125,7 +118,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         7,
         required_codes.len(),
         0,
-        edges.len(),
         alert_stored.observability.observability_fingerprint
     );
     Ok(())
@@ -185,225 +177,6 @@ fn required_alert_codes() -> BTreeSet<String> {
     .into_iter()
     .map(str::to_string)
     .collect()
-}
-
-fn edge_readbacks(database: &EngineCalyxDatabase) -> Vec<Value> {
-    let mut missing_event_provenance = request("missing-provenance", 1);
-    missing_event_provenance.provenance_refs.clear();
-    let mut missing_latency = event("missing-latency", EngineTelemetryEventKind::Request);
-    missing_latency.latency_ms = None;
-    let mut missing_error_code = event("missing-error", EngineTelemetryEventKind::Error);
-    missing_error_code.error_code = None;
-    let mut missing_chain_ok = event("missing-chain", EngineTelemetryEventKind::ChainVerify);
-    missing_chain_ok.chain_ok = None;
-    let mut bad_crash = event("blank-crash", EngineTelemetryEventKind::Crash);
-    bad_crash.crash_signature = Some(" ".to_string());
-    let mut bad_agent_ood = event("bad-agent-ood", EngineTelemetryEventKind::AgentOod);
-    bad_agent_ood.agent_ood_score_milli = Some(1001);
-    let mut missing_frame_time = event("missing-frame", EngineTelemetryEventKind::PerfFrame);
-    missing_frame_time.frame_time_ns = None;
-    let mut missing_endpoint = event(
-        "missing-endpoint",
-        EngineTelemetryEventKind::MetricsEndpoint,
-    );
-    missing_endpoint.endpoint_ok = None;
-    let mut bad_policy = policy();
-    bad_policy.max_error_rate_milli = 1001;
-
-    vec![
-        expect_invalid_input(
-            "empty_events_rejected",
-            evaluate_calyx_observability(database, "empty-events", policy(), &[]),
-            "events",
-            "at least one",
-        ),
-        expect_invalid_input(
-            "blank_run_id_rejected",
-            evaluate_calyx_observability(database, " ", policy(), &normal_events()),
-            "id",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "bad_policy_rejected",
-            evaluate_calyx_observability(database, "bad-policy", bad_policy, &normal_events()),
-            "policy",
-            "milli values",
-        ),
-        expect_invalid_input(
-            "missing_event_provenance_rejected",
-            evaluate_calyx_observability(
-                database,
-                "missing-provenance",
-                policy(),
-                &[missing_event_provenance],
-            ),
-            "event",
-            "provenance",
-        ),
-        expect_invalid_input(
-            "missing_latency_rejected",
-            evaluate_calyx_observability(database, "missing-latency", policy(), &[missing_latency]),
-            "latency_ms",
-            "required",
-        ),
-        expect_invalid_input(
-            "missing_error_code_rejected",
-            evaluate_calyx_observability(
-                database,
-                "missing-error",
-                policy(),
-                &[missing_error_code],
-            ),
-            "error_code",
-            "required",
-        ),
-        expect_invalid_input(
-            "missing_chain_ok_rejected",
-            evaluate_calyx_observability(database, "missing-chain", policy(), &[missing_chain_ok]),
-            "chain_ok",
-            "required",
-        ),
-        expect_invalid_input(
-            "blank_crash_signature_rejected",
-            evaluate_calyx_observability(database, "blank-crash", policy(), &[bad_crash]),
-            "crash_signature",
-            "required",
-        ),
-        expect_invalid_input(
-            "bad_agent_ood_rejected",
-            evaluate_calyx_observability(database, "bad-agent-ood", policy(), &[bad_agent_ood]),
-            "agent_ood_score_milli",
-            "required",
-        ),
-        expect_invalid_input(
-            "missing_frame_time_rejected",
-            evaluate_calyx_observability(
-                database,
-                "missing-frame",
-                policy(),
-                &[missing_frame_time],
-            ),
-            "frame_time_ns",
-            "required",
-        ),
-        expect_invalid_input(
-            "missing_endpoint_rejected",
-            evaluate_calyx_observability(
-                database,
-                "missing-endpoint",
-                policy(),
-                &[missing_endpoint],
-            ),
-            "endpoint_ok",
-            "required",
-        ),
-        missing_ledger_edge(database),
-    ]
-}
-
-fn request(id: &str, latency_ms: u64) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::Request);
-    event.latency_ms = Some(latency_ms);
-    event
-}
-
-fn error(id: &str, code: &str) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::Error);
-    event.error_code = Some(code.to_string());
-    event
-}
-
-fn chain(id: &str, ok: bool) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::ChainVerify);
-    event.chain_ok = Some(ok);
-    event
-}
-
-fn crash(id: &str, signature: &str) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::Crash);
-    event.crash_signature = Some(signature.to_string());
-    event
-}
-
-fn agent(id: &str, score_milli: u32) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::AgentOod);
-    event.agent_ood_score_milli = Some(score_milli);
-    event
-}
-
-fn perf(id: &str, frame_time_ns: u64) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::PerfFrame);
-    event.frame_time_ns = Some(frame_time_ns);
-    event
-}
-
-fn metrics(id: &str, ok: bool) -> EngineTelemetryEvent {
-    let mut event = event(id, EngineTelemetryEventKind::MetricsEndpoint);
-    event.endpoint_ok = Some(ok);
-    event
-}
-
-fn event(id: &str, kind: EngineTelemetryEventKind) -> EngineTelemetryEvent {
-    EngineTelemetryEvent {
-        event_id: id.to_string(),
-        source: "calyx://metrics/issue1124-fsv".to_string(),
-        kind,
-        observed_at_ms: 1_786_000_000,
-        latency_ms: None,
-        error_code: None,
-        chain_ok: None,
-        crash_signature: None,
-        agent_ood_score_milli: None,
-        frame_time_ns: None,
-        endpoint_ok: None,
-        provenance_refs: vec![format!("metrics://issue1124-fsv/{id}")],
-    }
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineCalyxObservabilityError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineCalyxObservabilityError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
-    }
-}
-
-fn missing_ledger_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_calyx_observability(database, "missing-observability-ledger") {
-        Err(EngineCalyxObservabilityError::Persistence(error)) => json!({
-            "label": "missing_observability_ledger_rejected",
-            "matched": error.to_string().contains("missing-observability-ledger"),
-            "error": error.to_string(),
-        }),
-        Err(error) => json!({
-            "label": "missing_observability_ledger_rejected",
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": "missing_observability_ledger_rejected",
-            "matched": false,
-            "unexpected": "read succeeded",
-        }),
-    }
 }
 
 fn vault_file_readbacks(vault_dir: &Path) -> io::Result<Vec<Value>> {

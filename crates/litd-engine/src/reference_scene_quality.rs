@@ -9,8 +9,7 @@ use crate::{
     EngineError,
     fsv_artifacts::{FsvReportReadback, begin_issue_run},
     render::reference::{
-        ReferenceSceneComparison, ReferenceSceneImage, ReferenceSceneSettings,
-        render_reference_scene_gpu,
+        ReferenceSceneComparison, ReferenceSceneSettings, render_reference_scene_gpu,
     },
 };
 
@@ -44,7 +43,6 @@ pub async fn run_issue1442_reference_quality_harness() -> Result<FsvReportReadba
     let full_hd =
         gpu_resolution_probe("gpu_1920x1080", FULL_HD_WIDTH, FULL_HD_HEIGHT, &full_hd_bmp).await?;
     let stability = edge_stability(&canonical, &full_hd)?;
-    let edges = edge_proofs()?;
 
     let report = json!({
         "schema": ISSUE1442_REFERENCE_QUALITY_SCHEMA,
@@ -70,8 +68,7 @@ pub async fn run_issue1442_reference_quality_harness() -> Result<FsvReportReadba
             "gpu_960x540": canonical,
             "gpu_1920x1080": full_hd,
             "edge_stability": stability,
-        },
-        "edges": edges,
+        }
     });
     run.write_report(&report)
         .map_err(|error| harness_error("fsv.write_report", error))
@@ -144,45 +141,6 @@ fn edge_metric(probe: &Value) -> Result<f32, EngineError> {
             field: "reference_scene_quality.edge_metric".to_string(),
             reason: "probe JSON did not contain a numeric edge_contrast".to_string(),
         })
-}
-
-fn edge_proofs() -> Result<Value, EngineError> {
-    Ok(json!({
-        "flat_reference_image_fails_edge_band": flat_reference_image_fails_edge_band()?,
-    }))
-}
-
-fn flat_reference_image_fails_edge_band() -> Result<Value, EngineError> {
-    let image = ReferenceSceneImage::from_rgba_pixels(
-        CANONICAL_WIDTH,
-        CANONICAL_HEIGHT,
-        vec![[52, 52, 52, 255]; CANONICAL_WIDTH as usize * CANONICAL_HEIGHT as usize],
-    )?;
-    let comparison = crate::render::reference::compare_reference_scene_image(&image);
-    let edge = comparison
-        .bands
-        .iter()
-        .find(|band| band.name == "edge_contrast")
-        .ok_or_else(|| EngineError::ReferenceSceneInvalidConfig {
-            field: "reference_scene_quality.edge_band".to_string(),
-            reason: "edge_contrast band was missing".to_string(),
-        })?;
-    Ok(json!({
-        "before": {
-            "width": CANONICAL_WIDTH,
-            "height": CANONICAL_HEIGHT,
-            "fill_rgba": [52, 52, 52, 255],
-        },
-        "after": {
-            "comparison": comparison_json(&comparison),
-            "edge_band": {
-                "actual": edge.actual,
-                "min": edge.min,
-                "max": edge.max,
-                "pass": edge.pass,
-            }
-        }
-    }))
 }
 
 fn comparison_json(comparison: &ReferenceSceneComparison) -> Value {

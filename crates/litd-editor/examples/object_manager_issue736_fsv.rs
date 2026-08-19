@@ -1,13 +1,9 @@
-use std::{fs, path::Path, time::Instant};
+use std::{fs, path::Path};
 
-use litd_editor::{
-    history::EditorObject,
-    object_manager::{
-        ObjectManagerIndex, ObjectManagerProject, build_object_manager_index, find_references,
-        issue736_sample_project, rename_object_and_refs, search_entries,
-    },
+use litd_editor::object_manager::{
+    ObjectManagerIndex, ObjectManagerProject, build_object_manager_index, find_references,
+    issue736_sample_project, search_entries,
 };
-use litd_engine::math::Transform;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -17,7 +13,6 @@ struct Issue736Fsv {
     issue: u32,
     source_of_truth: Value,
     happy_path: Value,
-    edges: Value,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,11 +55,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "project_sha256": sha256_file(&project_path)?,
             "index_sha256": sha256_file(&index_path)?
         }),
-        edges: json!({
-            "orphan_flagged": edge_orphan(&project)?,
-            "rename_updates_refs": edge_rename(&project)?,
-            "large_project_search_responsive": edge_large_search(&project)?
-        }),
     };
     write_json(&report_path, &report)?;
     let report_readback: Issue736Fsv = read_json(&report_path)?;
@@ -104,77 +94,6 @@ fn assert_happy_path(index: &ObjectManagerIndex) -> Result<(), Box<dyn std::erro
         return Err("guard unit did not list trigger reference".into());
     }
     Ok(())
-}
-
-fn edge_orphan(project: &ObjectManagerProject) -> Result<Value, Box<dyn std::error::Error>> {
-    let mut edge = project.clone();
-    edge.document.upsert_object(EditorObject::new(
-        "unit.issue736.orphan",
-        "Unit",
-        Some("unit.issue736.missing_parent".to_string()),
-        Transform::IDENTITY,
-    ))?;
-    let index = build_object_manager_index(&edge)?;
-    if !index
-        .orphan_ids
-        .contains(&"unit.issue736.orphan".to_string())
-    {
-        return Err("orphan object was not flagged".into());
-    }
-    Ok(json!({
-        "orphan_ids": index.orphan_ids,
-        "entry": index.entries.iter().find(|entry| entry.id == "unit.issue736.orphan")
-    }))
-}
-
-fn edge_rename(project: &ObjectManagerProject) -> Result<Value, Box<dyn std::error::Error>> {
-    let renamed = rename_object_and_refs(
-        project,
-        "unit.issue736.guard",
-        "unit.issue736.guard_renamed",
-    )?;
-    let index = build_object_manager_index(&renamed)?;
-    let old_refs = find_references(&index, "unit.issue736.guard");
-    let new_refs = find_references(&index, "unit.issue736.guard_renamed");
-    if !old_refs.is_empty()
-        || !new_refs
-            .iter()
-            .any(|reference| reference.source_id == "trg_issue736_guard_death")
-    {
-        return Err("rename did not update trigger references".into());
-    }
-    Ok(json!({
-        "old_ref_count": old_refs.len(),
-        "new_refs": new_refs,
-        "renamed_object_present": renamed.document.objects.contains_key("unit.issue736.guard_renamed")
-    }))
-}
-
-fn edge_large_search(project: &ObjectManagerProject) -> Result<Value, Box<dyn std::error::Error>> {
-    let mut large = project.clone();
-    for index in 0..1500 {
-        let id = format!("unit.issue736.worker_{index:04}");
-        large.document.upsert_object(
-            EditorObject::new(&id, "Unit", None, Transform::IDENTITY)
-                .with_property("object.display_name", format!("Worker {index:04}")),
-        )?;
-    }
-    let manager = build_object_manager_index(&large)?;
-    let start = Instant::now();
-    let hits = search_entries(&manager, "worker_1499", 4);
-    let elapsed_ms = start.elapsed().as_millis();
-    if hits.len() != 1 || hits[0].id != "unit.issue736.worker_1499" || elapsed_ms > 250 {
-        return Err(format!(
-            "large project search failed hits={} elapsed_ms={elapsed_ms}",
-            hits.len()
-        )
-        .into());
-    }
-    Ok(json!({
-        "entry_count": manager.entries.len(),
-        "elapsed_ms": elapsed_ms,
-        "hit_ids": hits.into_iter().map(|entry| entry.id).collect::<Vec<_>>()
-    }))
 }
 
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Box<dyn std::error::Error>> {

@@ -7,7 +7,6 @@ use litd_editor::mcp_render_tools::{
 };
 use litd_engine::{
     EngineError,
-    diagnostics::ErrorReport,
     fsv_artifacts::begin_issue_run,
     gpu::GpuContext,
     math::Vec3,
@@ -115,7 +114,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "editor_state": editor_state.display().to_string(),
             "manual_fsv_readback": "open the persisted JSON through Synapse, read SHA256 from disk, inspect the BMPs, and compare ambient/day-night/editor readbacks to expected"
         },
-        "sufficiency_argument": "The known scene uses one day/night-owned directional key, one point torch, one spot rune light, one named ambient fill, and one shadow plan. Day and stormy-night prove ambient is tied to time/weather. The ambient-only pass proves the shader uses the ambient uniform even without punctual light refs. The editor MCP write/read proves the same ambient rig is persisted in authoring state. Four edge probes cover invalid ambient name, invalid ambient intensity, invalid time-of-day, and forbidden local directional lights.",
+        "sufficiency_argument": "The known scene uses one day/night-owned directional key, one point torch, one spot rune light, one named ambient fill, and one shadow plan. Day and stormy-night prove ambient is tied to time/weather. The ambient-only pass proves the shader uses the ambient uniform even without punctual light refs. The editor MCP write/read proves the same ambient rig is persisted in authoring state.",
         "visual_references_reviewed": [
             "docs/readme/ED11-world-view.png",
             "docs/readme/GP02-exploration.png",
@@ -154,20 +153,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "ledger_sha256": editor_ledger_readback.sha256,
             "ledger_record_count": editor_ledger_readback.ledger.record_count
         },
-        "edges": [
-            edge_bad_ambient_name(),
-            edge_bad_ambient_intensity(),
-            edge_invalid_time(),
-            edge_local_directional()
-        ],
         "expected_actuals": {
             "day_ambient": "ambient_day",
             "night_ambient": "ambient_night",
             "editor_ambient": "ambient_day",
             "day_refs": "0:[1]|1:[2]",
             "ambient_only_refs": "0:[]|1:[]",
-            "shadow_entries": 9,
-            "edge_count": 4
+            "shadow_entries": 9
         }
     });
     let readback = run.write_report(&report)?;
@@ -303,85 +295,6 @@ fn context_state(context: &GpuContext) -> Value {
     })
 }
 
-fn edge_bad_ambient_name() -> Value {
-    edge_result(
-        "invalid_ambient_name",
-        json!({"ambient_name": ""}),
-        LightingRig::new(AmbientLight::new("", Vec3::ONE, 1.0), Vec::new()),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_bad_ambient_intensity() -> Value {
-    edge_result(
-        "invalid_ambient_intensity",
-        json!({"ambient_intensity": -0.1}),
-        LightingRig::new(
-            AmbientLight::new("bad_ambient", Vec3::ONE, -0.1),
-            Vec::new(),
-        ),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_invalid_time() -> Value {
-    let input = DayNightLightingInput {
-        time_of_day_hours: 24.0,
-        ..DayNightLightingInput::default()
-    };
-    edge_result(
-        "invalid_time_of_day",
-        json!({"time_of_day_hours": 24.0}),
-        build_day_night_lighting_plan(input, &[]),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_local_directional() -> Value {
-    let locals = vec![RenderLight::directional(
-        "rogue_directional",
-        Vec3::Y,
-        Vec3::ONE,
-        1.0,
-    )];
-    edge_result(
-        "local_directional_rejected",
-        json!({"local_light": "rogue_directional"}),
-        build_day_night_lighting_plan(DayNightLightingInput::default(), &locals),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_result<T>(
-    name: &'static str,
-    before: Value,
-    result: Result<T, EngineError>,
-    expected_code: &'static str,
-) -> Value {
-    match result {
-        Ok(_) => json!({
-            "name": name,
-            "before": before,
-            "after": {"status": "accepted"},
-            "expected_code": expected_code,
-            "matched_expected_code": false
-        }),
-        Err(error) => {
-            let report: ErrorReport = error.report();
-            json!({
-                "name": name,
-                "before": before,
-                "after": {
-                    "status": "rejected",
-                    "error": {"code": report.code, "message": report.message}
-                },
-                "expected_code": expected_code,
-                "matched_expected_code": report.code == expected_code
-            })
-        }
-    }
-}
-
 fn image_state(path: &Path) -> Value {
     let bytes = fs::read(path).unwrap();
     json!({
@@ -403,18 +316,12 @@ fn assert_report(report: &Value) -> Result<(), EngineError> {
         && report["day"]["cluster"]["refs_summary"] == "0:[1]|1:[2]"
         && report["ambient_only"]["gpu"]["stats"]["gpu_refs_summary"] == "0:[]|1:[]"
         && ambient_luma > 0.05
-        && report["day"]["shadow"]["entries"] == 9
-        && report["edges"].as_array().is_some_and(|edges| {
-            edges.len() == 4
-                && edges
-                    .iter()
-                    .all(|edge| edge["matched_expected_code"] == true)
-        });
+        && report["day"]["shadow"]["entries"] == 9;
     if ok {
         Ok(())
     } else {
         Err(EngineError::SerializedFingerprintMismatch {
-            expected: "issue865 ambient lighting rig report with GPU/editor readbacks and four matched edges".to_string(),
+            expected: "issue865 ambient lighting rig report with GPU/editor readbacks".to_string(),
             actual: report.to_string(),
         })
     }

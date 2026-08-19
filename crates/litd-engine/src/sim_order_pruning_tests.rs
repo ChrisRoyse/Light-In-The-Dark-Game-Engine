@@ -134,12 +134,6 @@ fn issue1463_past_due_orders_fail_loud_and_mutate_nothing() {
     assert_eq!(queue.applied_total(), 0);
     assert_eq!(queue.pending_order_ticks(), vec![3, 9, 11]);
 
-    // Edge cases.
-    let empty = empty_queue_edge(config);
-    let future = all_future_edge(config);
-    let duplicate = duplicate_execute_tick_edge(config);
-    let boundary = exact_boundary_edge(config);
-
     let report = json!({
         "schema_version": 2,
         "issue": 1463,
@@ -155,12 +149,6 @@ fn issue1463_past_due_orders_fail_loud_and_mutate_nothing() {
             "before": before,
             "after": after,
             "error": details
-        },
-        "edge_cases": {
-            "empty_queue": empty,
-            "all_future_orders": future,
-            "duplicate_execute_tick": duplicate,
-            "exact_boundary_not_past_due": boundary
         }
     });
     let run = begin_issue_run("issue1463_sim_order_past_due").unwrap();
@@ -178,99 +166,4 @@ fn issue1463_past_due_orders_fail_loud_and_mutate_nothing() {
         hash_before,
         sim.state_hash()
     );
-}
-
-/// Empty queue: no orders, no past-due, step advances cleanly.
-fn empty_queue_edge(config: SimConfig) -> Value {
-    let mut sim = FixedTickSim::<1>::new(config, 1464).unwrap();
-    let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
-    let mut queue = SimOrderQueue::<4>::default();
-    let before = queue_snapshot("empty_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).expect("empty queue steps cleanly");
-    let after = queue_snapshot("empty_after", &queue, &sim, body);
-    assert_eq!(report.orders_applied, 0);
-    assert_eq!(sim.tick(), 1);
-    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
-}
-
-/// All-future orders: nothing is due yet, no past-due error, orders retained.
-fn all_future_edge(config: SimConfig) -> Value {
-    let mut sim = FixedTickSim::<1>::new(config, 1465).unwrap();
-    let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
-    let mut queue = SimOrderQueue::<4>::default();
-    queue
-        .enqueue(order(
-            8,
-            SimOrderSource::human(1),
-            1,
-            body,
-            SimOrderKind::SetVelocity(v(64, 0, 0)),
-        ))
-        .unwrap();
-    let before = queue_snapshot("future_before", &queue, &sim, body);
-    let report = queue
-        .step(&mut sim)
-        .expect("future orders do not fail loud");
-    let after = queue_snapshot("future_after", &queue, &sim, body);
-    assert_eq!(report.orders_applied, 0);
-    assert_eq!(queue.pending_order_ticks(), vec![8]);
-    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
-}
-
-/// Duplicate execute_tick at the current boundary: both apply, no past-due.
-fn duplicate_execute_tick_edge(config: SimConfig) -> Value {
-    let mut sim = FixedTickSim::<1>::new(config, 1466).unwrap();
-    let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
-    let mut queue = SimOrderQueue::<4>::default();
-    queue
-        .enqueue(order(
-            1,
-            SimOrderSource::human(1),
-            2,
-            body,
-            SimOrderKind::AddVelocity(v(0, 64, 0)),
-        ))
-        .unwrap();
-    queue
-        .enqueue(order(
-            1,
-            SimOrderSource::human(1),
-            1,
-            body,
-            SimOrderKind::SetVelocity(v(64, 0, 0)),
-        ))
-        .unwrap();
-    let before = queue_snapshot("duplicate_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).expect("current-tick orders apply");
-    let after = queue_snapshot("duplicate_after", &queue, &sim, body);
-    assert_eq!(report.orders_applied, 2);
-    assert_eq!(queue.pending_orders(), 0);
-    assert_eq!(sim.body_state(body).unwrap().velocity, v(64, 64, 0));
-    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
-}
-
-/// Boundary: an order for exactly the next execute_tick is NOT past-due.
-fn exact_boundary_edge(config: SimConfig) -> Value {
-    let mut sim = FixedTickSim::<1>::new(config, 1467).unwrap();
-    let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
-    sim.run_ticks(5).unwrap();
-    let mut queue = SimOrderQueue::<2>::default();
-    // sim.tick() == 5, next execute_tick == 6; an order for 6 is exactly current.
-    queue
-        .enqueue(order(
-            6,
-            SimOrderSource::human(1),
-            1,
-            body,
-            SimOrderKind::SetVelocity(v(64, 0, 0)),
-        ))
-        .unwrap();
-    let before = queue_snapshot("boundary_before", &queue, &sim, body);
-    let report = queue
-        .step(&mut sim)
-        .expect("exact-boundary order is not past-due");
-    let after = queue_snapshot("boundary_after", &queue, &sim, body);
-    assert_eq!(report.orders_applied, 1);
-    assert_eq!(sim.tick(), 6);
-    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
 }

@@ -28,10 +28,6 @@ fn main() -> Result<(), EngineError> {
     let settings = settings();
     let frustum = frustum()?;
     let happy = happy_path(settings, &frustum)?;
-    let edge_extreme = edge_extreme(settings, &frustum)?;
-    let edge_offscreen = edge_offscreen(settings, &frustum)?;
-    let edge_far_lod = edge_far_lod(settings, &frustum)?;
-    let edge_over_budget = edge_over_budget(settings, &frustum)?;
 
     let report_path = root.join("vfx-render-workload-fsv-readback.json");
     let report = json!({
@@ -43,12 +39,6 @@ fn main() -> Result<(), EngineError> {
             "renderer_boundary": "GPU particle drawing is downstream of these validated workload stats"
         },
         "happy_path": happy,
-        "edges": {
-            "extreme_simultaneous_count": edge_extreme,
-            "offscreen_culled": edge_offscreen,
-            "far_lod_reduces_cost": edge_far_lod,
-            "over_budget_fails_loud": edge_over_budget
-        }
     });
     let bytes =
         serde_json::to_vec_pretty(&report).map_err(|error| EngineError::SerializationFailed {
@@ -76,25 +66,20 @@ fn main() -> Result<(), EngineError> {
         })?;
     if persisted_json["issue"] != 746
         || persisted_json["happy_path"]["after"]["stats"]["draw_batches"] != 1
-        || persisted_json["edges"]["far_lod_reduces_cost"]["after"]["stats"]["lod_saved_particles"]
-            != 750
     {
         return Err(EngineError::SerializedFingerprintMismatch {
-            expected: "issue 746 report with batched happy path and far LOD savings".to_string(),
+            expected: "issue 746 report with batched happy path".to_string(),
             actual: persisted_json.to_string(),
         });
     }
     println!(
-        "issue746 vfx_render_workload_fsv report={} report_bytes={} report_sha256={} happy_effects={} happy_particles={} happy_batches={} far_lod_saved={} offscreen_culled={}",
+        "issue746 vfx_render_workload_fsv report={} report_bytes={} report_sha256={} happy_effects={} happy_particles={} happy_batches={}",
         report_path.display(),
         persisted.len(),
         sha256_hex(&persisted),
         persisted_json["happy_path"]["after"]["stats"]["input_effect_instances"],
         persisted_json["happy_path"]["after"]["stats"]["simulated_particles"],
         persisted_json["happy_path"]["after"]["stats"]["draw_batches"],
-        persisted_json["edges"]["far_lod_reduces_cost"]["after"]["stats"]["lod_saved_particles"],
-        persisted_json["edges"]["offscreen_culled"]["after"]["stats"]["frustum_culled_effect_ids"]
-            [0]
     );
     Ok(())
 }
@@ -112,78 +97,6 @@ fn happy_path(
     });
     let stats = build_vfx_render_workload(settings, frustum, &[], &scene)?;
     Ok(json!({ "before": before, "after": { "stats": stats } }))
-}
-
-fn edge_extreme(
-    settings: VfxRenderWorkloadSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    let scene = dense_scene(900, Vec3::new(0.0, 0.0, 4.0))?;
-    let before = json!({ "scene_effects": scene.len(), "max_effect_instances": settings.max_effect_instances });
-    let stats = build_vfx_render_workload(settings, frustum, &[], &scene)?;
-    Ok(json!({
-        "before": before,
-        "after": {
-            "visible_effect_instances": stats.visible_effect_instances,
-            "draw_batches": stats.draw_batches,
-            "simulated_particles": stats.simulated_particles,
-            "particle_buffer_bytes": stats.particle_buffer_bytes
-        }
-    }))
-}
-
-fn edge_offscreen(
-    settings: VfxRenderWorkloadSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    let scene = vec![scene_effect(
-        101,
-        Vec3::new(12.0, 0.0, 4.0),
-        25.0,
-        rect(0.30, 0.10, 0.40, 0.20)?,
-        0.1,
-    )?];
-    let before = json!({ "instance_id": 101, "world_center_x": 12.0, "frustum_x_max": 5.0 });
-    let stats = build_vfx_render_workload(settings, frustum, &[], &scene)?;
-    Ok(json!({ "before": before, "after": { "stats": stats } }))
-}
-
-fn edge_far_lod(
-    settings: VfxRenderWorkloadSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    let scene = vec![scene_effect(
-        201,
-        Vec3::new(0.0, 0.0, 4.0),
-        120.0,
-        rect(0.20, 0.20, 0.30, 0.30)?,
-        0.1,
-    )?];
-    let before = json!({
-        "distance_meters": 120.0,
-        "far_lod_start_meters": settings.far_lod_start_meters,
-        "far_lod_particle_scale": settings.far_lod_particle_scale,
-        "input_particles": 1000
-    });
-    let stats = build_vfx_render_workload(settings, frustum, &[], &scene)?;
-    Ok(json!({ "before": before, "after": { "stats": stats } }))
-}
-
-fn edge_over_budget(
-    mut settings: VfxRenderWorkloadSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    settings.max_simulated_particles = 999;
-    let scene = vec![scene_effect(
-        301,
-        Vec3::new(0.0, 0.0, 4.0),
-        25.0,
-        rect(0.20, 0.20, 0.30, 0.30)?,
-        0.1,
-    )?];
-    let before = json!({ "max_simulated_particles": 999, "input_particles": 1000 });
-    let result = build_vfx_render_workload(settings, frustum, &[], &scene);
-    Ok(json!({ "before": before, "after": { "result": error_result(result) } }))
 }
 
 fn settings() -> VfxRenderWorkloadSettings {

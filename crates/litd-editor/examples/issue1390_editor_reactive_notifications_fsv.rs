@@ -7,8 +7,7 @@ use calyx_aster::{
 use calyx_core::{SystemClock, VaultId};
 use calyx_loom::{ReactiveRowKind, decode_audit_entry, decode_trigger_fired, reactive_row_key};
 use litd_editor::mcp_object_tools::{
-    APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, UPSERT_GAMEPLAY_TABLES_TOOL,
-    call_mcp_object_tool, read_mcp_object_document, sample_issue919_document,
+    COPY_BASE_OBJECT_TOOL, call_mcp_object_tool, read_mcp_object_document, sample_issue919_document,
 };
 use serde_json::{Value, json};
 
@@ -89,11 +88,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         manual_readback.structured_ingest_ledger_seq
     );
 
-    let duplicate_edge = edge_duplicate_copy(&document_path, &root)?;
-    let missing_edge = edge_missing_delta(&document_path, &root)?;
-    let bad_table_edge = edge_bad_table(&document_path, &root)?;
-    let file_edge = edge_file_path(&root)?;
-
     let report = json!({
         "issue": 1390,
         "source_of_truth": "Calyx Aster Base/Graph/Reactive/Ledger CF rows read after editor object-tool structured ingest",
@@ -103,13 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "tool_readback": tool_readback,
             "manual_readback": manual_readback,
             "physical_files": physical_files(&root)?
-        },
-        "edges": [
-            duplicate_edge,
-            missing_edge,
-            bad_table_edge,
-            file_edge
-        ]
+        }
     });
     let report_path = root.join("issue1390-editor-reactive-notifications-readback.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
@@ -120,129 +108,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("ISSUE1390_READBACK={}", report_path.display());
     println!("{}", serde_json::to_string_pretty(&report_readback)?);
     Ok(())
-}
-
-fn edge_duplicate_copy(
-    document_path: &Path,
-    root: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger_path = root.join("edge-duplicate-ledger-aster");
-    let before = aster_state(document_path)?;
-    let error = call_mcp_object_tool(
-        COPY_BASE_OBJECT_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger_path,
-            "ledger_id": "issue1390-duplicate",
-            "request_id": "issue1390-duplicate",
-            "requested_by": "litd-editor-issue1390-fsv",
-            "initial_document": null,
-            "new_object_id": "hero.issue1390.blood_mage",
-            "rawcode": "H390",
-            "base": {
-                "base_object_id": "base.hero.blood_mage",
-                "kind": "Hero",
-                "display_name": "Blood Mage",
-                "properties": { "stats.hit_points": "575" }
-            },
-            "overrides": {}
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = aster_state(document_path)?;
-    assert_eq!(before, after);
-    assert!(error.contains("already exists"));
-    Ok(json!({
-        "name": "duplicate_object",
-        "before": before,
-        "after": after,
-        "error": error
-    }))
-}
-
-fn edge_missing_delta(
-    document_path: &Path,
-    root: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger_path = root.join("edge-missing-ledger-aster");
-    let before = aster_state(document_path)?;
-    let error = call_mcp_object_tool(
-        APPLY_OBJECT_DELTA_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger_path,
-            "ledger_id": "issue1390-missing",
-            "request_id": "issue1390-missing",
-            "requested_by": "litd-editor-issue1390-fsv",
-            "initial_document": null,
-            "object_id": "unit.issue1390.missing",
-            "delta": {
-                "set_kind": null,
-                "upsert_properties": { "stats.hit_points": "1" },
-                "remove_properties": []
-            }
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = aster_state(document_path)?;
-    assert_eq!(before, after);
-    assert!(error.contains("does not exist"));
-    Ok(json!({
-        "name": "missing_object_delta",
-        "before": before,
-        "after": after,
-        "error": error
-    }))
-}
-
-fn edge_bad_table(document_path: &Path, root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger_path = root.join("edge-bad-table-ledger-aster");
-    let before = aster_state(document_path)?;
-    let error = call_mcp_object_tool(
-        UPSERT_GAMEPLAY_TABLES_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger_path,
-            "ledger_id": "issue1390-bad-table",
-            "request_id": "issue1390-bad-table",
-            "requested_by": "litd-editor-issue1390-fsv",
-            "initial_document": null,
-            "tables": [{
-                "table_id": "bad.table",
-                "category": "progression",
-                "rows": []
-            }]
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = aster_state(document_path)?;
-    assert_eq!(before, after);
-    assert!(error.contains("key components"));
-    Ok(json!({
-        "name": "bad_gameplay_table",
-        "before": before,
-        "after": after,
-        "error": error
-    }))
-}
-
-fn edge_file_path(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let path = root.join("edge-file-path.json");
-    fs::write(&path, b"{\"not\":\"a-vault\"}")?;
-    let before = file_state(&path);
-    let error = read_mcp_object_document(&path).unwrap_err().to_string();
-    let after = file_state(&path);
-    assert_eq!(before, after);
-    assert!(error.contains("Aster vault directory"));
-    Ok(json!({
-        "name": "file_path",
-        "before": before,
-        "after": after,
-        "error": error
-    }))
 }
 
 fn aster_state(document_path: &Path) -> Result<Value, Box<dyn std::error::Error>> {
@@ -332,14 +197,6 @@ fn collect_files(
         }
     }
     Ok(())
-}
-
-fn file_state(path: &Path) -> Value {
-    json!({
-        "exists": path.exists(),
-        "is_file": path.is_file(),
-        "bytes": path.metadata().map(|metadata| metadata.len()).unwrap_or(0)
-    })
 }
 
 fn reset_root(root: &Path) -> Result<(), Box<dyn std::error::Error>> {

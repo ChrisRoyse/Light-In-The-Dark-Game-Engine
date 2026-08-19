@@ -10,20 +10,6 @@ fn real_record(
         .ok_or_else(|| format!("missing real vault record {relative_path}").into())
 }
 
-fn error_json<T>(
-    result: Result<T, EngineError>,
-    ok_message: &'static str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    match result {
-        Ok(_) => Err(io::Error::new(io::ErrorKind::InvalidData, ok_message).into()),
-        Err(error) => Ok(json!({
-            "ok": false,
-            "error_code": error.code(),
-            "message": error.to_string()
-        })),
-    }
-}
-
 fn write_json(path: &Path, value: &Value) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

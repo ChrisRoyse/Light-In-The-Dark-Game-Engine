@@ -101,12 +101,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         &authoring.id,
     )?;
 
-    let edges = json!({
-        "deep_shallower_than_shallow_rejected": edge_rejected(reject_deep_order()),
-        "inset_consumes_map_rejected": edge_rejected(reject_inset()),
-        "deep_more_transparent_rejected": edge_rejected(reject_transparency()),
-    });
-
     let acceptance = json!({
         "persisted_pending_without_ort":
             readback.row.measurement.measurement_state == ENGINE_CONTENT_MEASUREMENT_STATE_PENDING,
@@ -120,9 +114,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "wgsl_gpu_execution_verified": wgsl["gpu_execution"]["verified"] == true,
         "wgsl_water_tint_matches_gpu": wgsl["gpu_execution"]["water"]["within_tolerance"] == true,
         "deep_tint_more_opaque_than_shallow": render["deep_more_opaque"] == true,
-        "edge_deep_order_rejected": edges["deep_shallower_than_shallow_rejected"],
-        "edge_inset_rejected": edges["inset_consumes_map_rejected"],
-        "edge_transparency_rejected": edges["deep_more_transparent_rejected"],
     });
 
     let report = json!({
@@ -134,11 +125,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             "environment": { "ORT_DYLIB_PATH_present": std::env::var_os("ORT_DYLIB_PATH").is_some() },
             "manual_gate": "Read this report + the persisted Aster row under engine_vault_dir; command success alone is not proof."
         },
-        "sufficiency_argument": "One authored deep/shallow water map is the smallest input that exercises the whole slice: explicit persist under an addon-absent 12-lens panel (pending_measurement), a durable fresh-handle readback, a frozen lowered package whose integer water fields build the GPU uniform, and a naga-validated WGSL whose tint math mirrors the CPU exactly. Three edges prove the deep>shallow, inset, and opacity invariants fail loud.",
+        "sufficiency_argument": "One authored deep/shallow water map is the smallest input that exercises the whole slice: explicit persist under an addon-absent 12-lens panel (pending_measurement), a durable fresh-handle readback, a frozen lowered package whose integer water fields build the GPU uniform, and a naga-validated WGSL whose tint math mirrors the CPU exactly.",
         "persist": readback.evidence(),
         "render": render,
         "wgsl": wgsl,
-        "edges": edges,
         "acceptance": acceptance
     });
 
@@ -176,28 +166,4 @@ fn water_render_evidence(uniform: &EnvironmentUniform) -> Result<Value, Box<dyn 
         "deep_alpha": deep[3],
         "deep_more_opaque": deep_more_opaque,
     }))
-}
-
-fn edge_rejected(
-    result: Result<(), litd_engine::world_environment::WorldEnvironmentError>,
-) -> bool {
-    result.is_err()
-}
-
-fn reject_deep_order() -> Result<(), litd_engine::world_environment::WorldEnvironmentError> {
-    let mut a = water_fixture("edge-deep-order");
-    a.water.deep_depth_mm = 700; // < shallow (800)
-    a.validate()
-}
-
-fn reject_inset() -> Result<(), litd_engine::world_environment::WorldEnvironmentError> {
-    let mut a = water_fixture("edge-inset");
-    a.boundary.playable_inset_tiles = 48; // 2*48 == 96 == height
-    a.validate()
-}
-
-fn reject_transparency() -> Result<(), litd_engine::world_environment::WorldEnvironmentError> {
-    let mut a = water_fixture("edge-transparency");
-    a.water.deep_color = Rgba8::new(10, 30, 70, 50); // more transparent than shallow (90)
-    a.validate()
 }

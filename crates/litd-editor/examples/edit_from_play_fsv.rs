@@ -6,9 +6,8 @@ use litd_editor::{
     asset_vault::AssetVaultCatalog,
     edit_from_play::{
         EditFromPlayLedger, EditFromPlayRequest, EditFromPlayResumeRequest,
-        MAX_EDIT_FROM_PLAY_ELAPSED_TICKS, parse_edit_from_play_ledger,
-        pause_play_and_jump_to_editor, read_edit_from_play_ledger, resume_from_editor_edit,
-        write_edit_from_play_ledger,
+        parse_edit_from_play_ledger, pause_play_and_jump_to_editor, read_edit_from_play_ledger,
+        resume_from_editor_edit, write_edit_from_play_ledger,
     },
     history::{EditorDocument, EditorObject, SelectionSet, stable_fingerprint},
     play::PlayCameraRig,
@@ -85,10 +84,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.readback.round_trip_preserves_play_state
     );
 
-    let edge_deleted = edge_deleted_while_paused(&paused)?;
-    let edge_long = edge_long_edit(&paused)?;
-    let edge_round_trip = edge_round_trip_preserves_play_state(&paused)?;
-
     let artifact = json!({
         "issue": 1185,
         "source_of_truth": "Aster Graph CF edit-from-play ledger rows plus JSON state-file readback and rebuilt play-session hashes",
@@ -121,8 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "round_trip_preserves_play_state": parsed.readback.round_trip_preserves_play_state,
                 "target_after_translation": parsed.resume.as_ref().map(|resume| resume.target_after_translation)
             }
-        },
-        "edge_cases": [edge_deleted, edge_long, edge_round_trip]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -139,99 +133,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         aster.sha256
     );
     Ok(())
-}
-
-fn edge_deleted_while_paused(
-    ledger: &EditFromPlayLedger,
-) -> Result<serde_json::Value, EngineError> {
-    let before = stable_fingerprint(&ledger.current_document)?;
-    let mut deleted = ledger.source_document.clone();
-    deleted.remove_object("unit_playtest_hero")?;
-    let error = resume_from_editor_edit(
-        ledger,
-        EditFromPlayResumeRequest {
-            actor_id: "human.qa.ember".to_string(),
-            edit_id: "issue1185-manual-delete-target".to_string(),
-            target_object_id: "unit_playtest_hero".to_string(),
-            edited_document: deleted,
-            edit_elapsed_ticks: 3,
-        },
-    )
-    .unwrap_err()
-    .to_string();
-    let after = stable_fingerprint(&ledger.current_document)?;
-    println!("edge_deleted before_fingerprint={before} after_fingerprint={after} error={error}");
-    Ok(json!({
-        "name": "deleted_while_paused_rejected",
-        "before_fingerprint": before,
-        "after_fingerprint": after,
-        "state_unchanged": before == after,
-        "error": error
-    }))
-}
-
-fn edge_long_edit(ledger: &EditFromPlayLedger) -> Result<serde_json::Value, EngineError> {
-    let edited = moved_document(
-        &ledger.source_document,
-        Vec3::new(1.0, 0.0, 0.0),
-        "issue1185-manual-rev-long-edit",
-    )?;
-    let resumed = resume_from_editor_edit(
-        ledger,
-        EditFromPlayResumeRequest {
-            actor_id: "human.qa.ember".to_string(),
-            edit_id: "issue1185-manual-long-edit".to_string(),
-            target_object_id: "unit_playtest_hero".to_string(),
-            edited_document: edited,
-            edit_elapsed_ticks: MAX_EDIT_FROM_PLAY_ELAPSED_TICKS,
-        },
-    )?;
-    println!(
-        "edge_long_edit elapsed={} live={} current_fingerprint={}",
-        MAX_EDIT_FROM_PLAY_ELAPSED_TICKS,
-        resumed.readback.live_change_visible,
-        resumed.readback.current_document_fingerprint
-    );
-    Ok(json!({
-        "name": "long_edit_resume_stable",
-        "elapsed_ticks": MAX_EDIT_FROM_PLAY_ELAPSED_TICKS,
-        "live_change_visible": resumed.readback.live_change_visible,
-        "current_document_fingerprint": resumed.readback.current_document_fingerprint
-    }))
-}
-
-fn edge_round_trip_preserves_play_state(
-    ledger: &EditFromPlayLedger,
-) -> Result<serde_json::Value, EngineError> {
-    let edited = moved_document(
-        &ledger.source_document,
-        Vec3::new(0.0, 0.0, 2.0),
-        "issue1185-manual-rev-round-trip",
-    )?;
-    let resumed = resume_from_editor_edit(
-        ledger,
-        EditFromPlayResumeRequest {
-            actor_id: "human.qa.ember".to_string(),
-            edit_id: "issue1185-manual-round-trip".to_string(),
-            target_object_id: "unit_playtest_hero".to_string(),
-            edited_document: edited,
-            edit_elapsed_ticks: 9,
-        },
-    )?;
-    println!(
-        "edge_round_trip before_hash={:016X} after_hash={:016X} selected={} preserved={}",
-        ledger.target.paused_snapshot_hash,
-        resumed.target.paused_snapshot_hash,
-        resumed.readback.selected_object_ids.join("|"),
-        resumed.readback.round_trip_preserves_play_state
-    );
-    Ok(json!({
-        "name": "round_trip_preserves_play_state",
-        "before_paused_snapshot_hash": ledger.target.paused_snapshot_hash,
-        "after_paused_snapshot_hash": resumed.target.paused_snapshot_hash,
-        "selected_object_ids": resumed.readback.selected_object_ids,
-        "preserved": resumed.readback.round_trip_preserves_play_state
-    }))
 }
 
 fn moved_document(

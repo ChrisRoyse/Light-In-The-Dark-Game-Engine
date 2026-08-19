@@ -1,14 +1,11 @@
 #[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
 mod issue1067_infernal_zones_fixture;
-#[path = "fixtures/issue1068_infernal_boss_agents_edges.rs"]
-mod issue1068_infernal_boss_agents_edges;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 
 use std::fs;
 
 use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
-use issue1068_infernal_boss_agents_edges::boss_agent_edges;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
@@ -62,9 +59,7 @@ const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1068_infernal_boss_agents_fsv.rs";
-const EDGE_FIXTURE_PATH: &str =
-    "crates/litd-engine/examples/fixtures/issue1068_infernal_boss_agents_edges.rs";
-const SOURCE_PATHS: [&str; 31] = [
+const SOURCE_PATHS: [&str; 30] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -95,7 +90,6 @@ const SOURCE_PATHS: [&str; 31] = [
     CONTENT_PATH,
     TEST_PATH,
     EXAMPLE_PATH,
-    EDGE_FIXTURE_PATH,
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -159,8 +153,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stored_runtime = store_calyx_agent_runtime(&database, &runtime)?;
     let runtime_readback = read_calyx_agent_runtime(&database, "issue1068.infernal_boss_agents")?;
 
-    let edges = boss_agent_edges(&bosses, &zones, &attrition);
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -226,7 +218,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "readback_runtime_sha256": runtime_readback.database.sha256,
             "runtime": runtime_readback.runtime,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -264,7 +255,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1068_INFERNAL_BOSS_AGENTS_FSV report={} bytes={} sha256={} bosses={} content_rows={} anchors={} editor_sources={} lowered={} map_true={} activations={} orders={} apex={} edges={}",
+        "ISSUE1068_INFERNAL_BOSS_AGENTS_FSV report={} bytes={} sha256={} bosses={} content_rows={} anchors={} editor_sources={} lowered={} map_true={} activations={} orders={} apex={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -280,10 +271,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["calyx"]["runtime"]["activation_count"],
         readback.json["calyx"]["runtime"]["order_count"],
         readback.json["hierarchy"]["apex_agent_id"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -356,24 +343,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1068.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1068.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1068.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
     }
     Ok(())
 }

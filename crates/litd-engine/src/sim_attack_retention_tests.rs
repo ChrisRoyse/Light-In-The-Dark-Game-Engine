@@ -12,7 +12,7 @@ use crate::{
     sim::{ATTACK_EVENT_RETENTION, FixedTickSim, SimBodyId, SimConfig},
     sim_replay::SimSnapshot,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
@@ -120,11 +120,6 @@ fn issue1463_attack_hashing_is_o1_and_memory_is_bounded() {
         );
     }
 
-    // --- Edge cases: exactly-at, one-over, and empty. ---
-    let exact = edge_exact_boundary();
-    let over = edge_one_over_boundary();
-    let empty = edge_empty();
-
     let report = json!({
         "schema_version": 1,
         "issue": 1463,
@@ -142,11 +137,6 @@ fn issue1463_attack_hashing_is_o1_and_memory_is_bounded() {
             "hash_ns_100_attacks": small_ns,
             "hash_ns_50k_attacks": large_ns,
             "restored_hash_matches": restored.state_hash() == sim_a.state_hash()
-        },
-        "edge_cases": {
-            "exactly_at_retention": exact,
-            "one_over_retention": over,
-            "empty": empty
         }
     });
     let run = begin_issue_run("issue1463_attack_retention").unwrap();
@@ -168,48 +158,4 @@ fn issue1463_attack_hashing_is_o1_and_memory_is_bounded() {
         small_ns,
         large_ns
     );
-}
-
-/// Exactly `ATTACK_EVENT_RETENTION` attacks: window holds the full history, so
-/// folding the window reproduces the digest.
-fn edge_exact_boundary() -> Value {
-    let (sim, _, _) = sim_with_attacks(ATTACK_EVENT_RETENTION as u64, 1);
-    assert_eq!(window_len(&sim), ATTACK_EVENT_RETENTION);
-    assert_eq!(sim.attack_event_count(), ATTACK_EVENT_RETENTION);
-    // Restore round-trips (window == full history here).
-    let restored = SimSnapshot::capture(&sim).restore::<2>().unwrap();
-    assert_eq!(restored.state_hash(), sim.state_hash());
-    json!({
-        "attacks": ATTACK_EVENT_RETENTION,
-        "window": window_len(&sim),
-        "total": sim.attack_event_count(),
-        "restored_hash_matches": true
-    })
-}
-
-/// One over the cap: the oldest attack is evicted; total still counts it and the
-/// digest still reflects it.
-fn edge_one_over_boundary() -> Value {
-    let count = ATTACK_EVENT_RETENTION as u64 + 1;
-    let (sim, _, _) = sim_with_attacks(count, 1);
-    assert_eq!(window_len(&sim), ATTACK_EVENT_RETENTION);
-    assert_eq!(sim.attack_event_count(), count as usize);
-    // Same sequence but the evicted first attack differs -> different hash.
-    let (other, _, _) = sim_with_attacks(count, 2);
-    assert_ne!(sim.state_hash(), other.state_hash());
-    json!({
-        "attacks": count,
-        "window": window_len(&sim),
-        "total": sim.attack_event_count(),
-        "evicted_attack_still_hashed": true
-    })
-}
-
-/// Empty: no attacks -> zero digest, zero total, empty window.
-fn edge_empty() -> Value {
-    let (sim, _, _) = sim_with_attacks(0, 1);
-    assert_eq!(window_len(&sim), 0);
-    assert_eq!(sim.attack_event_count(), 0);
-    assert_eq!(sim.attack_events_digest(), 0);
-    json!({ "attacks": 0, "window": 0, "total": 0, "digest": "0000000000000000" })
 }

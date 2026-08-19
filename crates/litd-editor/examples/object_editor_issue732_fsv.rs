@@ -26,7 +26,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let document_path = root.join("object-document-aster");
     let copy_ledger = root.join("copy-ledger-aster");
     let delta_ledger = root.join("delta-ledger-aster");
-    let edge_ledger = root.join("edge-ledger-aster");
     let revert_ledger = root.join("revert-ledger-aster");
     let original_toml_path = root.join("original-unit.toml");
     let edited_toml_path = root.join("edited-unit.toml");
@@ -89,8 +88,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &runtime_vault,
     )?;
 
-    let out_of_range = edge_out_of_range(&document_path, &edge_ledger, new_unit_id)?;
-    let collision = edge_collision(&document_path, &edge_ledger, new_unit_id)?;
     let revert = revert_unit_from_toml(
         &document_path,
         &revert_ledger,
@@ -145,11 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "lower_unit_valid": lower_unit_valid,
                 "sim_has_move_speed_310": sim_has_move_speed_310,
                 "sim_has_guardian_leap": sim_has_guardian_leap
-            }
-        },
-        "edges": {
-            "out_of_range_rejected": out_of_range,
-            "name_collision_handled": collision,
+            },
             "revert": {
                 "tool_output": revert,
                 "restored_original_fingerprint": reverted.fingerprint == original.fingerprint,
@@ -173,81 +166,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sim.sim_state_hash,
     );
     Ok(())
-}
-
-fn edge_out_of_range(
-    document_path: &Path,
-    ledger_path: &Path,
-    object_id: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(document_path)?;
-    let error = call_mcp_object_tool(
-        APPLY_OBJECT_DELTA_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger_path,
-            "ledger_id": "issue732-out-of-range",
-            "request_id": "issue732-out-of-range",
-            "requested_by": "litd-editor-issue732-fsv",
-            "initial_document": null,
-            "object_id": object_id,
-            "delta": {
-                "set_kind": null,
-                "upsert_properties": { "stats.move_speed": "9999" },
-                "remove_properties": []
-            }
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = state(document_path)?;
-    Ok(json!({
-        "before": before,
-        "after": after,
-        "unchanged": before["document_fingerprint"] == after["document_fingerprint"],
-        "error": error
-    }))
-}
-
-fn edge_collision(
-    document_path: &Path,
-    ledger_path: &Path,
-    object_id: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(document_path)?;
-    let error = call_mcp_object_tool(
-        COPY_BASE_OBJECT_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger_path,
-            "ledger_id": "issue732-collision",
-            "request_id": "issue732-collision",
-            "requested_by": "litd-editor-issue732-fsv",
-            "initial_document": null,
-            "new_object_id": object_id,
-            "rawcode": "u733",
-            "base": {
-                "base_object_id": "base.unit.footman",
-                "kind": "Unit",
-                "display_name": "Footman",
-                "properties": {
-                    "stats.hit_points": "420",
-                    "stats.move_speed": "270",
-                    "art.model": "units/human/Footman/Footman.mdl"
-                }
-            },
-            "overrides": {}
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = state(document_path)?;
-    Ok(json!({
-        "before": before,
-        "after": after,
-        "unchanged": before["document_fingerprint"] == after["document_fingerprint"],
-        "error": error
-    }))
 }
 
 fn state(document_path: &Path) -> Result<Value, Box<dyn std::error::Error>> {

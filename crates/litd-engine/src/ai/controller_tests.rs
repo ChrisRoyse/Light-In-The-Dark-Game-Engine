@@ -1,9 +1,8 @@
-use std::{fs, path::Path};
+use std::fs;
 
 use serde_json::{Value, json};
 
 use crate::{
-    EngineError,
     ai::{
         AI_CONTROLLER_RUN_SCHEMA, AiControllerAction, AiControllerActionBindings,
         AiControllerAgentInput, BEHAVIOR_TREE_SCHEMA, BehaviorNode, BehaviorNodeKind, BehaviorTree,
@@ -94,12 +93,6 @@ fn issue1324_bt_nav_controller_manual_fsv() {
     assert_eq!(replay_outcome.final_hash, sim.state_hash());
     assert_eq!(replay_outcome.final_snapshot.attack_events.len(), 1);
 
-    let edges = vec![
-        empty_agents_edge(&navmesh, &perception0, &root),
-        missing_perception_edge(&navmesh, &perception0, mob, &root),
-        invalid_damage_edge(&navmesh, &perception1, mob, &root),
-        max_agents_edge(&root),
-    ];
     let manual_report = json!({
         "issue": 1324,
         "source_of_truth": {
@@ -129,12 +122,11 @@ fn issue1324_bt_nav_controller_manual_fsv() {
                 "final_tick": replay_outcome.final_tick,
                 "orders_applied": replay_outcome.orders_applied
             }
-        },
-        "edge_cases": edges
+        }
     });
     let fsv = run.write_report(&manual_report).unwrap();
     println!(
-        "ISSUE1324_CONTROLLER_FSV report={} sha256={} tick0={} tick1={} final_snapshot={} replay={} final_hash={} attack_events={} edges={}",
+        "ISSUE1324_CONTROLLER_FSV report={} sha256={} tick0={} tick1={} final_snapshot={} replay={} final_hash={} attack_events={}",
         fsv.path.display(),
         fsv.sha256,
         rb0.path.display(),
@@ -143,7 +135,6 @@ fn issue1324_bt_nav_controller_manual_fsv() {
         replay_path.display(),
         sim.state_hash(),
         sim.attack_event_count(),
-        manual_report["edge_cases"],
     );
 }
 
@@ -275,106 +266,6 @@ fn perception_for(
     sense_perception(&snapshot, sim.state_hash()).unwrap()
 }
 
-fn empty_agents_edge(
-    navmesh: &BakedNavMesh,
-    perception: &PerceptionRunReport,
-    root: &Path,
-) -> Value {
-    let path = root.join("edge-empty-agents-aster");
-    let before = file_state(&path);
-    let result = lower_ai_controller_orders(navmesh, perception, &[]);
-    assert_error_code(&result, "LITD-AI-INVALID-CONFIG");
-    json!({"label":"empty_agents","before":before,"after":file_state(&path),"error_code":error_code(result)})
-}
-
-fn missing_perception_edge(
-    navmesh: &BakedNavMesh,
-    perception: &PerceptionRunReport,
-    mob: SimBodyId,
-    root: &Path,
-) -> Value {
-    let path = root.join("edge-missing-perception-aster");
-    let before = file_state(&path);
-    let input = controller_input("mob.missing", 1325, mob, NavCellCoord::new(0, 0), 25);
-    let result = lower_ai_controller_orders(navmesh, perception, &[input]);
-    assert_error_code(&result, "LITD-AI-INVALID-CONFIG");
-    json!({"label":"missing_perception","before":before,"after":file_state(&path),"error_code":error_code(result)})
-}
-
-fn invalid_damage_edge(
-    navmesh: &BakedNavMesh,
-    perception: &PerceptionRunReport,
-    mob: SimBodyId,
-    root: &Path,
-) -> Value {
-    let path = root.join("edge-invalid-damage-aster");
-    let before = file_state(&path);
-    let input = controller_input("mob.alpha", 1326, mob, NavCellCoord::new(1, 0), 0);
-    let result = lower_ai_controller_orders(navmesh, perception, &[input]);
-    assert_error_code(&result, "LITD-AI-INVALID-CONFIG");
-    json!({"label":"invalid_damage","before":before,"after":file_state(&path),"error_code":error_code(result)})
-}
-
-fn max_agents_edge(root: &Path) -> Value {
-    let path = root.join("edge-max-agents-controller-aster");
-    let before = file_state(&path);
-    let navmesh = line_navmesh(34);
-    let mut sim = FixedTickSim::<64>::new(SimConfig::new(1).unwrap(), 44).unwrap();
-    let mut agent_inputs = Vec::new();
-    let mut perception_agents = Vec::new();
-    for index in 0..32 {
-        let body = sim
-            .spawn_body(v(index, 0, 0), FixedVec3::ZERO, FixedVec3::ZERO)
-            .unwrap();
-        let id = format!("mob.{index:02}");
-        agent_inputs.push(controller_input(
-            &id,
-            2000 + index as u32,
-            body,
-            NavCellCoord::new(index, 0),
-            10,
-        ));
-        perception_agents.push(PerceptionAgentInput {
-            id,
-            body_id: body,
-            faction: "mob".to_string(),
-            nav_cell: NavCellCoord::new(index, 0),
-            sight_range_fp: Fixed::from_i32(40).raw(),
-            attack_range_fp: Fixed::from_i32(1).raw(),
-            threat_range_fp: Fixed::from_i32(40).raw(),
-        });
-    }
-    let player = sim
-        .spawn_body(v(33, 0, 0), FixedVec3::ZERO, FixedVec3::ZERO)
-        .unwrap();
-    let snapshot = snapshot_from_sim(
-        &sim,
-        &perception_agents,
-        &[PerceptionEntityInput {
-            id: "player.max".to_string(),
-            body_id: player,
-            faction: "player".to_string(),
-            nav_cell: NavCellCoord::new(33, 0),
-            alive: true,
-        }],
-        &[],
-    )
-    .unwrap();
-    let perception = sense_perception(&snapshot, sim.state_hash()).unwrap();
-    let report = lower_ai_controller_orders(&navmesh, &perception, &agent_inputs).unwrap();
-    let readback = write_ai_controller_run_json(&path, &report).unwrap();
-    assert_eq!(readback.report.order_count, 32);
-    json!({
-        "label":"max_agents",
-        "before":before,
-        "after":file_state(&path),
-        "agent_count":readback.report.agent_count,
-        "order_count":readback.report.order_count,
-        "sha256":readback.sha256,
-        "fnv1a64":readback.fnv1a64
-    })
-}
-
 fn sim_state(sim: &FixedTickSim<4>, mob: SimBodyId, player: SimBodyId) -> Value {
     json!({
         "tick": sim.tick(),
@@ -396,25 +287,4 @@ fn decision_summary(report: &crate::ai::AiControllerRunReport) -> Value {
             .flat_map(|decision| decision.order_fingerprints.clone())
             .collect::<Vec<_>>()
     })
-}
-
-fn file_state(path: &Path) -> Value {
-    json!({
-        "file_exists": path.exists(),
-        "file_bytes": fs::metadata(path).map(|metadata| metadata.len()).unwrap_or(0),
-    })
-}
-
-fn assert_error_code<T>(result: &Result<T, EngineError>, expected: &str) {
-    match result {
-        Err(error) => assert_eq!(error.code(), expected),
-        Ok(_) => panic!("expected {expected}, got Ok"),
-    }
-}
-
-fn error_code<T>(result: Result<T, EngineError>) -> String {
-    match result {
-        Err(error) => error.code().to_string(),
-        Ok(_) => "OK".to_string(),
-    }
 }

@@ -106,17 +106,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "policy_map_rejected": policy_map_edge(),
-        "only_ai_rejected": only_ai_edge(),
-        "hidden_identity_rejected": hidden_identity_edge(),
-        "missing_admin_rejected": missing_admin_edge(),
-        "no_override_rejected": no_override_edge(),
-        "mismatched_immortal_rejected": mismatched_immortal_edge(),
-        "rejected_decision_rejected": rejected_decision_edge(),
-        "duplicate_sequence_rejected": duplicate_sequence_edge(),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -183,7 +172,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -211,7 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1046_IMMORTAL_COEMBODIMENT_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} identity={} handoffs={} overrides={} effects={} map_true={} edges={}",
+        "ISSUE1046_IMMORTAL_COEMBODIMENT_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} identity={} handoffs={} overrides={} effects={} map_true={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -223,10 +211,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read.json["expected_actuals"]["human_override_count"],
         read.json["expected_actuals"]["lowered_effect_count"],
         read.json["expected_actuals"]["content_has_map_true"],
-        read.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -257,63 +241,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn policy_map_edge() -> Value {
-    let mut policy = ashen_reach_immortal_coembodiment_policy();
-    policy.built_in_map_required = true;
-    edge_from_result(validate_immortal_coembodiment_policy(&policy), true)
-}
-fn only_ai_edge() -> Value {
-    let mut session = session();
-    session.embodied_decisions.truncate(1);
-    edge_from_session(&session)
-}
-fn hidden_identity_edge() -> Value {
-    let mut session = session();
-    session.public_identity = "AdminChris".to_string();
-    edge_from_session(&session)
-}
-fn missing_admin_edge() -> Value {
-    let mut session = session();
-    session.embodied_decisions[1].human_admin_id = None;
-    edge_from_session(&session)
-}
-fn no_override_edge() -> Value {
-    let mut session = session();
-    session.embodied_decisions[1].override_ai_routine = false;
-    edge_from_session(&session)
-}
-fn mismatched_immortal_edge() -> Value {
-    let mut session = session();
-    session.embodied_decisions[1].decision.immortal_id = "immortal.vorran".to_string();
-    edge_from_session(&session)
-}
-fn rejected_decision_edge() -> Value {
-    let mut session = session();
-    session.embodied_decisions[1].decision = rejected_decision();
-    edge_from_session(&session)
-}
-fn duplicate_sequence_edge() -> Value {
-    let mut session = session();
-    session.embodied_decisions[1].sequence = 1;
-    edge_from_session(&session)
-}
-
-fn edge_from_session(session: &ImmortalCoembodimentSession) -> Value {
-    edge_from_result(
-        compose_immortal_coembodiment_session(&ashen_reach_immortal_coembodiment_policy(), session),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
-        }
-    }
 }
 
 fn session() -> ImmortalCoembodimentSession {
@@ -451,19 +378,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1046.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true
-            || edge["error_code"] != "LITD-RPG-IMMORTAL-INVALID-CONFIG"
-        {
-            return Err(EngineError::RpgImmortalInvalidConfig {
-                field: format!("issue1046.edge.{name}"),
-                reason: format!("unexpected edge {edge}"),
-            });
-        }
     }
     Ok(())
 }

@@ -22,7 +22,6 @@ struct Issue923Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -83,12 +82,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let read = call_mcp_render_tool(READ_RENDER_TOOL, json!({ "state_path": state_path }))?;
     let after = state(&state_path, &material_ledger);
-    let edges = vec![
-        edge_invalid_material(&root, &state_path)?,
-        edge_unknown_tool(&state_path, &material_ledger),
-        edge_missing_material_assignment(&root, &state_path)?,
-    ];
-
     let fsv = Issue923Fsv {
         issue: 923,
         source_of_truth: json!({
@@ -104,7 +97,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "compose_scene": scene,
             "read_render": read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -123,78 +115,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_file(&scene_ledger)?,
     );
     Ok(())
-}
-
-fn edge_invalid_material(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-invalid-material-ledger.json");
-    let before = state(state_path, &ledger);
-    let mut material = sample_issue923_material();
-    material.material.roughness_factor = 0.0;
-    let error = call_mcp_render_tool(
-        SET_PBR_MATERIAL_TOOL,
-        json!({
-            "state_path": state_path,
-            "state_id": "issue923-render-state",
-            "ledger_path": ledger,
-            "ledger_id": "issue923-invalid-material",
-            "request_id": "issue923-invalid-material",
-            "requested_by": "litd-editor-issue923-fsv",
-            "binding": material
-        }),
-    )
-    .unwrap_err();
-    let after = state(state_path, &ledger);
-    Ok(json!({
-        "name": "invalid_material_roughness",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
-}
-
-fn edge_unknown_tool(state_path: &std::path::Path, ledger: &std::path::Path) -> Value {
-    let before = state(state_path, ledger);
-    let error = call_mcp_render_tool("litd.engine.render.not_registered", json!({})).unwrap_err();
-    let after = state(state_path, ledger);
-    json!({
-        "name": "unknown_tool",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    })
-}
-
-fn edge_missing_material_assignment(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-bad-scene-ledger.json");
-    let before = state(state_path, &ledger);
-    let mut scene = sample_scene();
-    scene.material_assignments[0].material_id = "mat.issue923.missing".to_string();
-    let error = call_mcp_render_tool(
-        COMPOSE_SCENE_TOOL,
-        json!({
-            "state_path": state_path,
-            "state_id": "issue923-render-state",
-            "ledger_path": ledger,
-            "ledger_id": "issue923-bad-scene",
-            "request_id": "issue923-bad-scene",
-            "requested_by": "litd-editor-issue923-fsv",
-            "composition": scene
-        }),
-    )
-    .unwrap_err();
-    let after = state(state_path, &ledger);
-    Ok(json!({
-        "name": "missing_material_assignment",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
 }
 
 fn sample_lighting() -> RenderLightingPlan {

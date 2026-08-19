@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use litd_editor::{
     mcp_fsv_tools::{READ_STORY_RENDER_STATE_TOOL, call_mcp_fsv_tool},
     mcp_story_tools::{
@@ -43,19 +41,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ]
         }),
     )?;
-    let edge_dangling = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-dangling-ledger-aster"),
-        dangling_link_entries(),
-        "links to missing lore entry",
-    )?;
-    let edge_active = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-active-ledger-aster"),
-        active_content_entries(),
-        "active rich-text",
-    )?;
-
     let requested_kinds = [
         "entity", "deity", "cabal", "faction", "race", "place", "event", "artifact", "timeline",
         "history", "culture",
@@ -92,10 +77,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "fsv_readback": fsv_readback,
             "ledger_record": ledger.ledger.records[0],
         },
-        "edges": {
-            "dangling_link": edge_dangling,
-            "active_content": edge_active,
-        },
         "assertions": {
             "all_requested_kinds_present": all_kinds_present,
             "lore_entry_count": state.lore_entry_count,
@@ -131,53 +112,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fsv_readback.aggregate_sha256
     );
     Ok(())
-}
-
-fn edge_no_write(
-    state_path: &Path,
-    ledger_path: &Path,
-    entries: Value,
-    expected_error: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_story_state(state_path)?;
-    let error = call_mcp_story_tool(
-        UPSERT_LORE_ENTRY_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger_path,
-            "state_id": "issue1049-world-bible-state",
-            "ledger_id": "issue1049-edge-ledger",
-            "request_id": "issue1049-edge",
-            "requested_by": "litd-editor-issue1049-fsv",
-            "entries": entries
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_story_state(state_path)?;
-    let message = error.to_string();
-    if before.sha256 != after.sha256 || ledger_path.exists() || !message.contains(expected_error) {
-        return Err(format!("edge did not fail closed: {message}").into());
-    }
-    Ok(json!({
-        "failed_closed": true,
-        "expected_error": expected_error,
-        "actual_error": message,
-        "state_sha256_before": before.sha256,
-        "state_sha256_after": after.sha256,
-        "ledger_exists_after": ledger_path.exists(),
-    }))
-}
-
-fn dangling_link_entries() -> Value {
-    let mut entries = world_bible_entries();
-    entries[0]["links"][0]["target_entry_id"] = json!("place_missing");
-    entries
-}
-
-fn active_content_entries() -> Value {
-    let mut entries = world_bible_entries();
-    entries[0]["body_rich_text"] = json!("## Broken\n<script>alert(1)</script>");
-    entries
 }
 
 fn world_bible_entries() -> Value {

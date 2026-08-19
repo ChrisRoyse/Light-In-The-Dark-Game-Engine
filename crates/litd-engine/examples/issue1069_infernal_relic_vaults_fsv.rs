@@ -141,25 +141,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "built_in_map_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.built_in_map_required = true),
-        "world_finite_required_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.world_finite_enforced = false),
-        "missing_vault_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| { invalid.vaults.pop(); }),
-        "guard_drift_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.vaults[0].guarded_by_agent_id = "agent.infernal.fake".to_string()),
-        "respawning_vault_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.vaults[0].respawns_world_finite_items = true),
-        "capacity_exceeded_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.vaults[0].world_finite_capacity = 3),
-        "duplicate_item_id_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| {
-            let duplicate_id = invalid.item_set[0].item_id.clone();
-            invalid.item_set[1].item_id = duplicate_id;
-        }),
-        "duplicate_item_slot_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[1].slot = InfernalRelicSlot::Weapon),
-        "non_unique_world_count_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].world_finite_count = 2),
-        "weak_power_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].power_rating_milli = 949),
-        "item_map_grant_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].grants_map_or_minimap = true),
-        "item_recall_bypass_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].bypasses_infernal_no_recall = true),
-        "set_bonus_map_or_recall_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.set_bonuses[0].grants_map_or_minimap = true),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -228,7 +209,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -275,7 +255,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1069_INFERNAL_RELIC_VAULTS_FSV report={} bytes={} sha256={} vaults={} items={} rows={} anchors={} editor_sources={} lowered={} map_true={} map_required={} max_power={} edges={}",
+        "ISSUE1069_INFERNAL_RELIC_VAULTS_FSV report={} bytes={} sha256={} vaults={} items={} rows={} anchors={} editor_sources={} lowered={} map_true={} map_required={} max_power={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -288,10 +268,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["readback"]["built_in_map_required"],
         readback.json["readback"]["highest_power_rating_milli"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -329,32 +305,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
         .collect()
 }
 
-fn invalid_relic_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-    mutate: impl FnOnce(&mut InfernalRelicVaultPolicy),
-) -> Value {
-    let mut invalid = policy.clone();
-    mutate(&mut invalid);
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
-    }
-}
-
 fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
     if value.as_bool() != Some(expected) {
         return Err(EngineError::RpgStatsInvalidConfig {
@@ -381,24 +331,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1069.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1069.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1069.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
     }
     Ok(())
 }

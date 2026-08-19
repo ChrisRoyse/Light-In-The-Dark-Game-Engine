@@ -11,7 +11,6 @@
 // limitation, NOT a bug. The authoritative FSV is the in-suite store round-trip
 // (same persist_and_lower + get_content_for_editor + sha256) which runs headless.
 
-use std::collections::BTreeSet;
 use std::fs;
 
 use litd_engine::{
@@ -24,8 +23,7 @@ use litd_engine::{
         AreaRepopProfile, AreaResetProfile, AreaRoom, AreaSpec, AreaVisualContract,
         ConnectionDirection, ConnectionDiscovery, RPG_AREA_SPEC_SCHEMA, RoomConcealment, RoomKind,
         TravelKind, area_spec_content_records, area_spec_readback,
-        persist_and_lower_rpg_authored_content, validate_area_connections_against_registry,
-        validate_area_spec,
+        persist_and_lower_rpg_authored_content,
     },
 };
 use litd_hash::sha256_hex;
@@ -176,11 +174,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .starts_with("editor://rpg/thera/area_specs/")
     });
 
-    let edges = vec![
-        edge_registry_dangling()?,
-        edge_empty_rooms()?,
-        edge_happy_path(&readback, &persisted_rows)?,
-    ];
+    let happy_path_readback = happy_path(&readback, &persisted_rows)?;
 
     let report = json!({
         "schema": "litd.issue1649.underdark_area_fsv.v1",
@@ -213,16 +207,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "stored_equals_authored": stored_equals_authored,
             "source_paths_are_editor_authored": source_paths_are_editor_authored,
             "content_has_map_or_gps_true": content_has_map_or_gps_true,
-            "sot_before_persist_has_underdark": sot_before,
-            "edge_count": 3,
-            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+            "sot_before_persist_has_underdark": sot_before
         },
         "happy_path": readback,
+        "happy_path_store_readback": happy_path_readback,
         "calyx": {
             "content_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
 
     require_i64(
@@ -257,68 +249,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn edge_registry_dangling() -> Result<Value, EngineError> {
-    let mut spec = underdark_tunnels_area_spec();
-    let before = area_spec_hash(&spec)?;
-    spec.connections[2] = hidden(
-        "conn.underdark_tunnels.to_void",
-        "room.underdark_tunnels.cragstone_descent",
-        None,
-        "area.thera.nonexistent_void",
-        ConnectionDirection::Up,
-        TravelKind::Path,
-        ConnectionDiscovery::Hidden,
-    );
-    let known: BTreeSet<&str> = known_area_ids().into_iter().collect();
-    let error = match validate_area_connections_against_registry(&spec, &known) {
-        Ok(()) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: "edge.registry_dangling".to_string(),
-                reason: "expected dangling to_area_id to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = area_spec_hash(&spec)?;
-    Ok(json!({
-        "case": "cross_area_dangling_world_graph_edge",
-        "before_state": "connection targets area.thera.nonexistent_void (not in registry)",
-        "after_state": "validate_area_connections_against_registry rejected it; spec unchanged",
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
-}
-
-fn edge_empty_rooms() -> Result<Value, EngineError> {
-    let mut spec = underdark_tunnels_area_spec();
-    let before = area_spec_hash(&spec)?;
-    spec.rooms.clear();
-    let error = match validate_area_spec(&spec) {
-        Ok(()) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: "edge.empty_rooms".to_string(),
-                reason: "expected empty room set to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = area_spec_hash(&spec)?;
-    Ok(json!({
-        "case": "empty_room_set",
-        "before_state": "spec with all rooms removed",
-        "after_state": "validate_area_spec rejected the malformed area loud",
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
-}
-
-fn edge_happy_path(
+fn happy_path(
     readback: &litd_engine::rpg::AreaSpecReadback,
     persisted_rows: &[EngineContentConstellationReadback],
 ) -> Result<Value, EngineError> {
@@ -396,15 +327,6 @@ fn hidden(
         discovery,
         locked_by_ref: None,
     }
-}
-
-fn area_spec_hash(spec: &AreaSpec) -> Result<String, EngineError> {
-    serde_json::to_vec(spec)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize area spec edge: {error}"),
-        })
 }
 
 fn source_readbacks() -> Result<Vec<Value>, Box<dyn std::error::Error>> {

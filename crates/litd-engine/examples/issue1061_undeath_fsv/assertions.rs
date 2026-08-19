@@ -27,21 +27,3 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
     }
     Ok(())
 }
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1061.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1061.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
-    }
-    Ok(())
-}

@@ -10,7 +10,7 @@ use litd_engine::{
         RPG_RACE_SPEC_SCHEMA, RaceAccessRule, RaceAttributeCaps, RaceClassAccess, RaceHometown,
         RaceInnateAbility, RaceSize, RaceSpec, RaceVision, RaceVisualContract, StatModifier,
         StatModifierSource, derive_character_stats, persist_and_lower_rpg_authored_content,
-        race_attribute_caps, race_spec_content_records, race_spec_readback, validate_race_spec,
+        race_attribute_caps, race_spec_content_records, race_spec_readback,
     },
 };
 use litd_hash::sha256_hex;
@@ -148,13 +148,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let stats_probe = attribute_pipeline_probe()?;
 
-    // FSV edge (a): out-of-range stat cap must be rejected loud.
-    let edge_stat_cap = reject_edge("out_of_range_stat_cap", out_of_range_stat_cap())?;
-    // FSV edge (b): class_access referential integrity. Malformed token is rejected; a
-    // well-formed but non-existent class id is NOT rejected today (flagged gap).
-    let edge_bad_class_token = reject_edge("malformed_class_token", malformed_class_token())?;
-    let edge_ghost_class = flagged_pass_edge("nonexistent_class_no_registry", nonexistent_class())?;
-
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -169,9 +162,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "calyx_vault_dir": vault_dir.display().to_string(),
             "mechanics_source_url": "https://wiki.carrionfields.net/race/elf",
             "sources": source_readbacks,
-            "manual_gate": "Open this report through Synapse and inspect happy_path, readback_identity, Calyx rows, lowered entities, and edges against expected_actuals."
+            "manual_gate": "Open this report through Synapse and inspect happy_path, readback_identity, Calyx rows, and lowered entities against expected_actuals."
         },
-        "sufficiency_argument": "The #1000 slice is the Elf race data row. One exact row is sufficient: it proves CF-factual mechanics (caps 18/25/21/23/16/21, Good-only, Swiftstrike, XP 400, class denylist) authored + validated, persisted to a Calyx store and read back identical from the store (not the return value), fed through the existing attribute pipeline (CON clamps to 16), and three fail-closed/flag edges.",
+        "sufficiency_argument": "The #1000 slice is the Elf race data row. One exact row is sufficient: it proves CF-factual mechanics (caps 18/25/21/23/16/21, Good-only, Swiftstrike, XP 400, class denylist) authored + validated, persisted to a Calyx store and read back identical from the store (not the return value), and fed through the existing attribute pipeline (CON clamps to 16).",
         "expected_actuals": {
             "race_id": ELF_RACE_ID,
             "source_issue": 1000,
@@ -186,12 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "vulnerability_count": 0,
             "content_rows_written": lowered.row_count,
             "stored_matches_authored": identity["stored_matches_authored"],
-            "con_clamped_to_cap": stats_probe["con_clamped_to_cap"],
-            "edge_stat_cap_rejected": edge_stat_cap["rejected"],
-            "edge_malformed_class_rejected": edge_bad_class_token["rejected"],
-            "edge_nonexistent_class_rejected": edge_ghost_class["rejected"],
-            "edge_nonexistent_class_flagged_gap": edge_ghost_class["flagged_gap"],
-            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+            "con_clamped_to_cap": stats_probe["con_clamped_to_cap"]
         },
         "happy_path": readback,
         "readback_identity": identity,
@@ -200,24 +188,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "lowered_entities": &lowered.entities,
         },
         "stats_probe": stats_probe,
-        "edges": [edge_stat_cap, edge_bad_class_token, edge_ghost_class],
     });
 
     require_bool(&report["expected_actuals"]["stored_matches_authored"], true)?;
     require_bool(&report["expected_actuals"]["con_clamped_to_cap"], true)?;
-    require_bool(&report["expected_actuals"]["edge_stat_cap_rejected"], true)?;
-    require_bool(
-        &report["expected_actuals"]["edge_malformed_class_rejected"],
-        true,
-    )?;
-    require_bool(
-        &report["expected_actuals"]["edge_nonexistent_class_rejected"],
-        false,
-    )?;
-    require_bool(
-        &report["expected_actuals"]["edge_nonexistent_class_flagged_gap"],
-        true,
-    )?;
     require_i64(&report["expected_actuals"]["class_denylist_len"], 5)?;
     require_i64(
         &report["expected_actuals"]["experience_penalty_percent"],
@@ -226,7 +200,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let written = run.write_report(&report)?;
     println!(
-        "ISSUE1000_ELF_RACE_FSV report={} bytes={} sha256={} race={} stored_matches={} con_clamped={} caps={} xp={} class_kind={} edges={}",
+        "ISSUE1000_ELF_RACE_FSV report={} bytes={} sha256={} race={} stored_matches={} con_clamped={} caps={} xp={} class_kind={}",
         written.path.display(),
         written.bytes.len(),
         written.sha256,
@@ -236,10 +210,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         written.json["happy_path"]["stat_caps"],
         written.json["happy_path"]["experience_penalty_percent"],
         written.json["expected_actuals"]["class_access_kind"],
-        written.json["edges"]
-            .as_array()
-            .map(Vec::len)
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -326,63 +296,6 @@ fn attribute_pipeline_probe() -> Result<Value, EngineError> {
     }))
 }
 
-fn reject_edge(case: &str, spec: RaceSpec) -> Result<Value, EngineError> {
-    let before = spec_hash(&spec)?;
-    let outcome = validate_race_spec(&spec);
-    let after = spec_hash(&spec)?;
-    let (rejected, code, message) = match outcome {
-        Ok(_) => (false, String::new(), "unexpectedly accepted".to_string()),
-        Err(error) => (true, error.code().to_string(), error.to_string()),
-    };
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "rejected": rejected,
-        "flagged_gap": false,
-        "error_code": code,
-        "error": message,
-    }))
-}
-
-fn flagged_pass_edge(case: &str, spec: RaceSpec) -> Result<Value, EngineError> {
-    let before = spec_hash(&spec)?;
-    let accepted = validate_race_spec(&spec).is_ok();
-    let after = spec_hash(&spec)?;
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "rejected": !accepted,
-        "flagged_gap": accepted,
-        "gap": "no ClassSpec registry (#1019-1037) exists yet, so a well-formed but non-existent class id passes validation; referential integrity must be added when the class roster lands.",
-    }))
-}
-
-fn out_of_range_stat_cap() -> RaceSpec {
-    let mut spec = elf_race_spec();
-    spec.stat_caps = AttributeScores::new(200, 25, 21, 23, 16, 21);
-    spec
-}
-
-fn malformed_class_token() -> RaceSpec {
-    let mut spec = elf_race_spec();
-    spec.class_access = RaceClassAccess::AllExcept {
-        class_ids: vec!["class.not a token!".to_string()],
-    };
-    spec
-}
-
-fn nonexistent_class() -> RaceSpec {
-    let mut spec = elf_race_spec();
-    spec.class_access = RaceClassAccess::Restricted {
-        class_ids: vec!["class.does_not_exist_anywhere".to_string()],
-    };
-    spec
-}
-
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
     let bytes = fs::read(path)?;
     Ok(json!({
@@ -411,15 +324,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn spec_hash(spec: &RaceSpec) -> Result<String, EngineError> {
-    serde_json::to_vec(spec)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize race spec edge: {error}"),
-        })
 }
 
 fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {

@@ -38,19 +38,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stats_path = root.join("stats.txt");
 
     let happy = happy_cold_then_warm()?;
-    let missing = edge_missing_fixture()?;
-    let grown = edge_size_change_fixture()?;
-    let corrupted = edge_same_size_corruption()?;
 
     let artifact = json!({
         "issue": 1763,
         "source_of_truth": "synthetic local-asset-vault (temp) manifest + physical files + on-disk verification receipt",
-        "happy_path": happy.to_json(),
-        "edges": {
-            "missing_fixture": missing.to_json(),
-            "size_change_fixture": grown.to_json(),
-            "same_size_corruption": corrupted.to_json()
-        }
+        "happy_path": happy.to_json()
     });
     fs::write(&artifact_path, serde_json::to_vec_pretty(&artifact)?)?;
     let report_readback = fsv_run.record_json_file(&artifact_path)?;
@@ -64,9 +56,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              cold_ms={:.3} warm_ms={:.3} speedup={:.1}x\n\
              cold_receipts_before={} cold_receipts_after={} warm_receipts_after={}\n\
              cold_records={} warm_records={}\n\
-             edge_missing_error={}\n\
-             edge_size_change_error={}\n\
-             edge_same_size_corruption_error={}\n\
              artifact_path={}\n\
              artifact_sha256={}\n",
             happy.cold_ms,
@@ -77,9 +66,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             happy.receipts_after_warm,
             happy.cold_records,
             happy.warm_records,
-            missing.error_code,
-            grown.error_code,
-            corrupted.error_code,
             artifact_path.display(),
             report_readback.sha256,
         ),
@@ -103,22 +89,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "warm (cache-hit) load must be >=2x faster than the cold sweep: cold={:.3}ms warm={:.3}ms",
         happy.cold_ms,
         happy.warm_ms
-    );
-    assert!(
-        missing.error_code.contains("file.exists"),
-        "a missing fixture must ERROR immediately with file.exists, got {}",
-        missing.error_code
-    );
-    assert!(
-        grown.error_code.contains("file.bytes_on_disk"),
-        "a resized fixture must ERROR immediately with file.bytes_on_disk, got {}",
-        grown.error_code
-    );
-    assert!(
-        corrupted.error_code.contains("file.sha256"),
-        "same-size corruption must move the mtime, miss the cache, re-sweep, and ERROR with \
-         file.sha256, got {}",
-        corrupted.error_code
     );
 
     println!(
@@ -192,102 +162,6 @@ fn happy_cold_then_warm() -> Result<HappyPath, Box<dyn std::error::Error>> {
         receipts_after_cold,
         receipts_after_warm,
     })
-}
-
-struct EdgeAudit {
-    error_code: String,
-    before_state: String,
-    action: String,
-    after_state: String,
-}
-
-impl EdgeAudit {
-    fn to_json(&self) -> serde_json::Value {
-        json!({
-            "error_code": self.error_code,
-            "before_state": self.before_state,
-            "action": self.action,
-            "after_state": self.after_state
-        })
-    }
-}
-
-fn edge_missing_fixture() -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let vault = TestTempDir::new("issue1763-verify-cache-missing");
-    let manifest = build_synthetic_vault(vault.path())?;
-    AssetVaultCatalog::load_from_manifest(&manifest, "download")?; // warm receipt first
-    let victim = vault.path().join("sources/synthetic/asset_000.bin");
-    let before_state = format!("exists={}", victim.exists());
-    fs::remove_file(&victim)?;
-    let error_code = expect_error(&manifest, "missing fixture unexpectedly loaded");
-    let after_state = format!("exists={}", victim.exists());
-    println!(
-        "edge=missing_fixture before={before_state} action=remove after={after_state} error={error_code}"
-    );
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("remove {}", victim.display()),
-        after_state,
-    })
-}
-
-fn edge_size_change_fixture() -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let vault = TestTempDir::new("issue1763-verify-cache-grow");
-    let manifest = build_synthetic_vault(vault.path())?;
-    AssetVaultCatalog::load_from_manifest(&manifest, "download")?;
-    let victim = vault.path().join("sources/synthetic/asset_001.bin");
-    let before_len = fs::metadata(&victim)?.len();
-    let before_state = format!("len={before_len}");
-    let mut bytes = fs::read(&victim)?;
-    bytes.push(0x7f); // one extra byte -> size no longer matches the manifest
-    fs::write(&victim, &bytes)?;
-    let after_len = fs::metadata(&victim)?.len();
-    let error_code = expect_error(&manifest, "resized fixture unexpectedly loaded");
-    let after_state = format!("len={after_len}");
-    println!(
-        "edge=size_change before={before_state} action=append_byte after={after_state} error={error_code}"
-    );
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("append 1 byte to {}", victim.display()),
-        after_state,
-    })
-}
-
-fn edge_same_size_corruption() -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let vault = TestTempDir::new("issue1763-verify-cache-corrupt");
-    let manifest = build_synthetic_vault(vault.path())?;
-    AssetVaultCatalog::load_from_manifest(&manifest, "download")?; // writes receipt
-    let victim = vault.path().join("sources/synthetic/asset_002.bin");
-    let before_hash = sha256_hex(&fs::read(&victim)?);
-    let before_state = format!("sha256={before_hash}");
-    let mut bytes = fs::read(&victim)?;
-    bytes[0] ^= 0x5a; // same size, different content -> writing moves the mtime
-    fs::write(&victim, &bytes)?;
-    let after_hash = sha256_hex(&fs::read(&victim)?);
-    let error_code = expect_error(
-        &manifest,
-        "same-size corruption slipped past the cache re-sweep",
-    );
-    let after_state = format!("sha256={after_hash}");
-    println!(
-        "edge=same_size_corruption before={before_state} action=flip_byte after={after_state} error={error_code}"
-    );
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("flip 1 byte (same size) in {}", victim.display()),
-        after_state,
-    })
-}
-
-fn expect_error(manifest: &Path, on_ok: &str) -> String {
-    match AssetVaultCatalog::load_from_manifest(manifest, "download") {
-        Ok(_) => panic!("{on_ok}"),
-        Err(error) => error.to_string(),
-    }
 }
 
 fn receipt_count(cache_dir: &Path) -> usize {

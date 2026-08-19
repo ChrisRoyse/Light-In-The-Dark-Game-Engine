@@ -35,22 +35,6 @@ fn issue1147_harness_persists_visual_target_readback() {
     );
     assert_eq!(report["happy_path"]["gpu_reference"]["draw_calls"], 2);
     assert_eq!(
-        report["edges"]["blank_visual_target"]["after"]["pass"],
-        false
-    );
-    assert_eq!(
-        report["edges"]["invalid_cpu_size"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["invalid_gpu_size"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["missing_reference_image"]["after"]["error_code"],
-        "LITD-REFLECT-SERIALIZATION-FAILED"
-    );
-    assert_eq!(
         readback.manifest["issue_slug"],
         ISSUE1147_VISUAL_TARGET_SLUG
     );

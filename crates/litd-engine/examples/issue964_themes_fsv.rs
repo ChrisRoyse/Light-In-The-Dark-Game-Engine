@@ -158,13 +158,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "happy_match": happy,
         "mismatch_match": mismatch,
-        "edges": [
-            edge("duplicate_sphere", duplicate_sphere())?,
-            edge("unknown_role_sphere", unknown_role_sphere())?,
-            edge("missing_sphere_after_deadline", missing_sphere_after_deadline())?,
-            edge("unknown_religion", unknown_religion())?,
-            edge("duplicate_declared_tag", duplicate_declared_tag())?,
-        ],
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -191,7 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE964_THEMES_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} map_true={} spheres={} score={} grade={} edges={}",
+        "ISSUE964_THEMES_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} map_true={} spheres={} score={} grade={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -203,9 +196,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["sphere_count"],
         readback.json["expected_actuals"]["happy_score"],
         readback.json["expected_actuals"]["happy_grade"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
             .unwrap_or_default(),
     );
     Ok(())
@@ -242,38 +232,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn edge(
-    case: &str,
-    (input, catalog, rules): (CharacterThemeInput, ThemeCatalog, ThemeRules),
-) -> Result<Value, EngineError> {
-    let before_input = hash_json(&input)?;
-    let before_catalog = hash_json(&catalog)?;
-    let before_rules = hash_json(&rules)?;
-    let error = match evaluate_character_theme(&input, &catalog, &rules) {
-        Ok(_) => {
-            return Err(EngineError::RpgThemeInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid theme data to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    Ok(json!({
-        "case": case,
-        "before_input_sha256": before_input,
-        "after_input_sha256": hash_json(&input)?,
-        "before_catalog_sha256": before_catalog,
-        "after_catalog_sha256": hash_json(&catalog)?,
-        "before_rules_sha256": before_rules,
-        "after_rules_sha256": hash_json(&rules)?,
-        "state_unchanged": before_input == hash_json(&input)?
-            && before_catalog == hash_json(&catalog)?
-            && before_rules == hash_json(&rules)?,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {

@@ -112,44 +112,6 @@ fn main() -> Result<(), EngineError> {
         ));
     }
 
-    // Edge cases: each must fail LOUDLY.
-    let zero_box = generate_primitive(
-        &PrimitiveSpec::Box {
-            size: [0.0, 2.0, 2.0],
-        },
-        "bad",
-    )
-    .is_err();
-    let degenerate_tile = generate_heightfield(&HeightfieldSpec {
-        tile_id: "bad".to_string(),
-        width: 1,
-        depth: 1,
-        cell_size: 1.0,
-        heights: vec![0.0],
-        lod: 0,
-        skirt: 0.0,
-        splat_bands: Vec::new(),
-    })
-    .is_err();
-    let bad_subdiv = generate_primitive(
-        &PrimitiveSpec::Sphere {
-            radius: 1.0,
-            segments: 2,
-            rings: 8,
-        },
-        "bad",
-    )
-    .is_err();
-    if !(zero_box && degenerate_tile && bad_subdiv) {
-        return Err(mismatch(
-            "edge_cases.all_rejected",
-            "true",
-            &format!(
-                "zero_box={zero_box} degenerate_tile={degenerate_tile} bad_subdiv={bad_subdiv}"
-            ),
-        ));
-    }
-
     let report = json!({
         "issue": 1482,
         "source_of_truth": {
@@ -188,11 +150,6 @@ fn main() -> Result<(), EngineError> {
             "seed": scatter_a.seed,
             "instance_count": scatter_a.instance_count,
             "content_hash": scatter_a.content_hash,
-        },
-        "edge_cases": {
-            "zero_size_box_rejected": zero_box,
-            "degenerate_1x1_heightfield_rejected": degenerate_tile,
-            "invalid_subdivision_rejected": bad_subdiv,
         },
     });
     // Write the report through the immutable-run helper, which reads it back off

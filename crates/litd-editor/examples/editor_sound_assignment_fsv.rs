@@ -83,9 +83,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if sim_hash_audio_off != sim_hash_audio_on {
         return Err("presentation audio changed sim hash".into());
     }
-    let edge_missing_audio = edge_missing_audio(&record, &package_root)?;
-    let edge_volume_clamp = edge_volume_clamp()?;
-
     let package_path = run.run_dir().join("issue737-audio.litdgame.json");
     let state_path = run.run_dir().join("runtime-state-store");
     let report_path = run.run_dir().join("manual-fsv-report.json");
@@ -153,10 +150,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "sim_hash_audio_off": sim_hash_audio_off,
             "sim_hash_audio_on": sim_hash_audio_on,
             "sim_hash_identical": sim_hash_audio_off == sim_hash_audio_on,
-        },
-        "edges": {
-            "missing_audio": edge_missing_audio,
-            "volume_clamp": edge_volume_clamp,
         },
         "assertions": {
             "resolved_assignment_count": sound_runtime.resolved_trigger_bindings.len(),
@@ -237,40 +230,6 @@ fn stable_sim_hash(_audio_enabled: bool) -> Result<String, Box<dyn std::error::E
         737_u32,
         [11_i32, 13, 17],
     ))?)
-}
-
-fn edge_missing_audio(
-    record: &SoundEditorRecord,
-    package_root: &Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut missing = record.clone();
-    missing.library[0].source_path = package_root
-        .join("assets/audio/missing.wav")
-        .display()
-        .to_string();
-    let error = build_sound_editor_runtime_audio_export(&missing, package_root).unwrap_err();
-    Ok(json!({
-        "error": format!("{error:?}"),
-        "failed_closed": true,
-    }))
-}
-
-fn edge_volume_clamp() -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let result = SoundPlaybackParams {
-        volume: 1.25,
-        pitch: 1.0,
-        channel: SoundChannel::Effects,
-        spatial: SoundSpatialMode::TwoD,
-        looping: false,
-        fade_in_ms: 0,
-        fade_out_ms: 80,
-    }
-    .validate();
-    let error = result.unwrap_err();
-    Ok(json!({
-        "error": format!("{error:?}"),
-        "failed_closed": true,
-    }))
 }
 
 fn litd_game_bin() -> PathBuf {

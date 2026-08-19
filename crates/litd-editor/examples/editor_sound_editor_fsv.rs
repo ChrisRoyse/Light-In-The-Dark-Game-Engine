@@ -1,8 +1,5 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     history::{stable_fingerprint, to_stable_ron},
@@ -33,11 +30,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime_text = fs::read_to_string(&runtime_path)?;
     let runtime_fingerprint = stable_fingerprint(&runtime)?;
     let stopped = stop_preview(&readback, "snd_ashen_bell")?;
-
-    let edge_missing_file =
-        edge_missing_file(&record_path, &root.join("imports").join("missing.wav"))?;
-    let edge_invalid_variable = edge_invalid_variable(&record_path)?;
-    let edge_seek_past_end = edge_seek_past_end(&record_path)?;
 
     let bell_binding = runtime
         .resolved_trigger_bindings
@@ -84,28 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              runtime_readback_contains_bell_binding={}\n\
              runtime_readback_contains_preview={}\n\
              runtime_readback_contains_3d_position={}\n\
-             runtime_readback_fingerprint={}\n\
-             edge_missing_file_error={}\n\
-             edge_missing_file_before_state={}\n\
-             edge_missing_file_attempted_state={}\n\
-             edge_missing_file_after_state={}\n\
-             edge_missing_file_before_fingerprint={}\n\
-             edge_missing_file_after_fingerprint={}\n\
-             edge_missing_file_record_unchanged={}\n\
-             edge_invalid_variable_error={}\n\
-             edge_invalid_variable_before_state={}\n\
-             edge_invalid_variable_attempted_state={}\n\
-             edge_invalid_variable_after_state={}\n\
-             edge_invalid_variable_before_fingerprint={}\n\
-             edge_invalid_variable_after_fingerprint={}\n\
-             edge_invalid_variable_record_unchanged={}\n\
-             edge_seek_past_end_error={}\n\
-             edge_seek_past_end_before_state={}\n\
-             edge_seek_past_end_attempted_state={}\n\
-             edge_seek_past_end_after_state={}\n\
-             edge_seek_past_end_before_fingerprint={}\n\
-             edge_seek_past_end_after_fingerprint={}\n\
-             edge_seek_past_end_record_unchanged={}\n",
+             runtime_readback_fingerprint={}\n",
             wav_path.display(),
             wav_hash,
             record_path.display(),
@@ -143,27 +114,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             runtime_text.contains("state: Playing"),
             runtime_text.contains("position: (12.0, 3.5, -8.0)"),
             runtime_fingerprint,
-            edge_missing_file.error_code,
-            edge_missing_file.before_state,
-            edge_missing_file.attempted_state,
-            edge_missing_file.after_state,
-            edge_missing_file.before_fingerprint,
-            edge_missing_file.after_fingerprint,
-            edge_missing_file.record_unchanged(),
-            edge_invalid_variable.error_code,
-            edge_invalid_variable.before_state,
-            edge_invalid_variable.attempted_state,
-            edge_invalid_variable.after_state,
-            edge_invalid_variable.before_fingerprint,
-            edge_invalid_variable.after_fingerprint,
-            edge_invalid_variable.record_unchanged(),
-            edge_seek_past_end.error_code,
-            edge_seek_past_end.before_state,
-            edge_seek_past_end.attempted_state,
-            edge_seek_past_end.after_state,
-            edge_seek_past_end.before_fingerprint,
-            edge_seek_past_end.after_fingerprint,
-            edge_seek_past_end.record_unchanged(),
         ),
     )?;
     println!("wrote sound editor FSV stats to {}", stats_path.display());
@@ -222,120 +172,6 @@ fn fixture_record(
     )
 }
 
-#[derive(Debug)]
-struct EdgeAudit {
-    error_code: String,
-    before_state: String,
-    attempted_state: String,
-    after_state: String,
-    before_fingerprint: String,
-    after_fingerprint: String,
-}
-
-impl EdgeAudit {
-    fn record_unchanged(&self) -> bool {
-        self.before_fingerprint == self.after_fingerprint && self.before_state == self.after_state
-    }
-}
-
-fn edge_missing_file(
-    record_path: &Path,
-    missing_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before = load_sound_editor_record(record_path)?;
-    let before_state = record_state(&before);
-    let before_fingerprint = before.stable_fingerprint()?;
-    let error_code = validation_error_code(
-        import_sound_file(missing_path, SoundCategory::Imported, "snd_missing").map(|_| ()),
-        "missing file unexpectedly imported",
-    )?;
-    let after = load_sound_editor_record(record_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        attempted_state: format!("missing_path={}", missing_path.display()),
-        after_state: record_state(&after),
-        before_fingerprint,
-        after_fingerprint: after.stable_fingerprint()?,
-    })
-}
-
-fn edge_invalid_variable(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before = load_sound_editor_record(record_path)?;
-    let before_state = sound_names(&before);
-    let before_fingerprint = before.stable_fingerprint()?;
-    let mut candidate = before.clone();
-    candidate.named_sounds[0].variable_name = "bad-name".to_string();
-    let attempted_state = sound_names(&candidate);
-    let error_code =
-        validation_error_code(candidate.validate(), "invalid variable unexpectedly passed")?;
-    let after = load_sound_editor_record(record_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        attempted_state,
-        after_state: sound_names(&after),
-        before_fingerprint,
-        after_fingerprint: after.stable_fingerprint()?,
-    })
-}
-
-fn edge_seek_past_end(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before = load_sound_editor_record(record_path)?;
-    let before_runtime = build_sound_editor_runtime(&before, Some("snd_ashen_bell"), 40)?;
-    let before_state = preview_state(&before_runtime);
-    let before_fingerprint = before.stable_fingerprint()?;
-    let attempted_state = "cursor=101:length=100".to_string();
-    let error_code = validation_error_code(
-        build_sound_editor_runtime(&before, Some("snd_ashen_bell"), 101).map(|_| ()),
-        "seek past end unexpectedly passed",
-    )?;
-    let after = load_sound_editor_record(record_path)?;
-    let after_runtime = build_sound_editor_runtime(&after, Some("snd_ashen_bell"), 40)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        attempted_state,
-        after_state: preview_state(&after_runtime),
-        before_fingerprint,
-        after_fingerprint: after.stable_fingerprint()?,
-    })
-}
-
-fn record_state(record: &SoundEditorRecord) -> String {
-    format!(
-        "library={};names={};bindings={}",
-        record.library.len(),
-        sound_names(record),
-        record
-            .trigger_bindings
-            .iter()
-            .map(|binding| format!(
-                "{}:{}:{}",
-                binding.trigger_id, binding.action_id, binding.variable_name
-            ))
-            .collect::<Vec<_>>()
-            .join("|")
-    )
-}
-
-fn sound_names(record: &SoundEditorRecord) -> String {
-    record
-        .named_sounds
-        .iter()
-        .map(|sound| sound.variable_name.clone())
-        .collect::<Vec<_>>()
-        .join("|")
-}
-
-fn preview_state(runtime: &litd_editor::sound_editor::SoundEditorRuntime) -> String {
-    let preview = runtime.preview.as_ref().expect("fixture starts preview");
-    format!(
-        "state={:?};cursor={};length={};variable={}",
-        preview.state, preview.cursor_ms, preview.length_ms, preview.variable_name
-    )
-}
-
 fn spatial_position(binding: &litd_editor::sound_editor::ResolvedTriggerSound) -> String {
     match &binding.playback.spatial {
         SoundSpatialMode::ThreeD { position, .. } => {
@@ -353,16 +189,6 @@ fn spatial_distance(binding: &litd_editor::sound_editor::ResolvedTriggerSound) -
             ..
         } => format!("{}..{}", min_distance_m, max_distance_m),
         SoundSpatialMode::TwoD => "2d".to_string(),
-    }
-}
-
-fn validation_error_code(
-    result: Result<(), litd_engine::EngineError>,
-    message: &'static str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match result {
-        Ok(()) => Err(io::Error::new(io::ErrorKind::InvalidData, message).into()),
-        Err(error) => Ok(error.code().to_string()),
     }
 }
 

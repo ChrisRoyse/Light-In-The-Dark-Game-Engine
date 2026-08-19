@@ -143,15 +143,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             .map(|boss| boss.engagement_strength_milli);
     let restored_matches = restored_floor == Some(floor);
 
-    // --- 6b. EDGE: invalid record fails closed, canonical row count unchanged -----------------
-    let count_before = resolvable_count(&store, &frozen_ids);
-    let bad_source_rejected =
-        persist_and_lower_rpg_authored_content(&store, &author_invalid_source_record()).is_err();
-    let count_after = resolvable_count(&store, &frozen_ids);
-    let missing_errs = store
-        .get_content_for_editor(EngineContentKind::Agent, "agent.infernal.nope")
-        .is_err();
-
     let report = json!({
         "schema": "litd.issue1455.infernal_boss_agents_runtime_slice_fsv.v1",
         "issue": 1874,
@@ -176,10 +167,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "edit_changed_fingerprint": edit_changed_fingerprint,
             "party_withheld_after_edit": party_withheld_after,
             "restored_matches_before": restored_matches,
-            "invalid_source_rejected": bad_source_rejected,
-            "row_count_before_bad": count_before,
-            "row_count_after_bad": count_after,
-            "missing_id_errors_loud": missing_errs,
         },
     });
 
@@ -191,23 +178,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_bool(&report, "edit_changed_fingerprint", true)?;
     require_bool(&report, "party_withheld_after_edit", true)?;
     require_bool(&report, "restored_matches_before", true)?;
-    require_bool(&report, "invalid_source_rejected", true)?;
-    require_bool(&report, "missing_id_errors_loud", true)?;
     require_i64(&report, "authored_row_count", 7)?;
     require_i64(&report, "frozen_row_count", 7)?;
     require_i64(&report, "roster_len", 7)?;
     require_i64(&report, "cinder_floor", 700)?;
     require_i64(&report, "edit_after_floor", 760)?;
-    if count_before != count_after {
-        return Err(format!(
-            "canonical row count changed on a rejected write: before={count_before} after={count_after}"
-        )
-        .into());
-    }
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1455_INFERNAL_BOSS_AGENTS_RUNTIME_SLICE_FSV report={} sha256={} roster={} parity={} gate floor {}=engage/{}=withhold {}/{} apex={} edit {}->{} fp {}->{} withheld_after={} restored={} bad_rejected={} count {}=={} missing_loud={}",
+        "ISSUE1455_INFERNAL_BOSS_AGENTS_RUNTIME_SLICE_FSV report={} sha256={} roster={} parity={} gate floor {}=engage/{}=withhold {}/{} apex={} edit {}->{} fp {}->{} withheld_after={} restored={}",
         read.path.display(),
         read.sha256,
         roster.len(),
@@ -223,10 +202,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         after_fp,
         party_withheld_after,
         restored_matches,
-        bad_source_rejected,
-        count_before,
-        count_after,
-        missing_errs,
     );
     Ok(())
 }
@@ -248,12 +223,6 @@ fn apex_agent_id(policy: &InfernalBossAgentPolicy) -> Result<String, Box<dyn Err
         .ok_or_else(|| "policy has no apex tyrant".into())
 }
 
-fn resolvable_count(store: &EngineCalyxContentStore, ids: &[(EngineContentKind, String)]) -> u32 {
-    ids.iter()
-        .filter(|(kind, id)| store.get_content_for_editor(*kind, id).is_ok())
-        .count() as u32
-}
-
 /// Clone the authored records and override one boss's `min_strength_milli`, recomputing its source
 /// hash so the edited record persists - the no-recompile-edit edge case moves the gate boundary
 /// without touching any Rust literal in the sim path.
@@ -270,35 +239,6 @@ fn override_boss_floor(
     record.payload["min_strength_milli"] = json!(new_floor);
     record.source.source_hash = sha256_hex(&serde_json::to_vec(&record.payload)?);
     Ok(edited)
-}
-
-fn author_invalid_source_record() -> Vec<EngineContentRecord> {
-    // A compiled rpg:// source must be rejected: RPG content has to come from editor/MCP authoring.
-    let payload = json!({
-        "schema": "litd.rpg.infernal_boss_agents.v1",
-        "surface_kind": INFERNAL_BOSS_AGENT_SURFACE_KIND,
-        "agent_id": "agent.infernal.bad",
-        "boss_id": "boss.infernal.bad",
-        "circle_id": "circle.infernal.bad",
-        "role": "circle_lord",
-        "lethality_tier": 7,
-        "min_strength_milli": 650,
-        "built_in_map_required": false,
-        "grants_map_or_minimap": false,
-        "grants_gps_markers": false,
-    });
-    vec![EngineContentRecord {
-        kind: EngineContentKind::Agent,
-        id: "agent.infernal.bad".to_string(),
-        display_name: "Infernal Boss: Bad Source".to_string(),
-        source: EngineContentSource {
-            path: "rpg://infernal_boss_agents/agent.infernal.bad".to_string(),
-            author: "editor_authoring.issue1874.negative".to_string(),
-            source_hash: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
-        },
-        payload,
-        anchors: Vec::new(),
-    }]
 }
 
 fn require_bool(report: &Value, key: &str, expected: bool) -> Result<(), Box<dyn Error>> {

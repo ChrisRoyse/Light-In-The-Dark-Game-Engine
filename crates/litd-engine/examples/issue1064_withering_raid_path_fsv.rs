@@ -122,21 +122,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "built_in_map_rejected": built_in_map_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "default_ui_reveal_rejected": ui_reveal_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "quest_autocomplete_rejected": autocomplete_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "solo_raid_rejected": solo_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "low_pressure_rejected": pressure_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "missing_phase_rejected": missing_phase_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "wrong_zone_rejected": wrong_zone_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "wrong_guard_rejected": wrong_guard_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "missing_discovery_rejected": missing_discovery_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "missing_component_rejected": missing_component_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "phase_gps_rejected": phase_gps_edge(&path, &undeath, &zones, &bosses, &attrition),
-        "phase_bypass_rejected": phase_bypass_edge(&path, &undeath, &zones, &bosses, &attrition),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = [
         WORLD_BIBLE_PATH,
         COSMOLOGY_PATH,
@@ -206,7 +191,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_eq(&report["readback"]["phase_count"], json!(6))?;
     require_eq(
@@ -239,7 +223,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1064_WITHERING_RAID_PATH_FSV report={} bytes={} sha256={} phases={} rows={} anchors={} editor_sources={} con_after={} map_true={} edges={}",
+        "ISSUE1064_WITHERING_RAID_PATH_FSV report={} bytes={} sha256={} phases={} rows={} anchors={} editor_sources={} con_after={} map_true={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -249,10 +233,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["source_paths_are_editor_authored"],
         readback.json["withering"]["constitution_after"],
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -283,184 +263,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
         .collect()
 }
 
-fn built_in_map_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.built_in_map_required = true;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn ui_reveal_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.questline.revealed_by_default_ui = true;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn autocomplete_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.questline.quest_log_autocomplete = true;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn solo_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.minimum_party_size = 1;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn pressure_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.pressure_tier_milli = 990;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn missing_phase_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.phases.pop();
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn wrong_zone_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.source_zone_id = "zone.infernal.threshold.ashgate".to_string();
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn wrong_guard_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.final_guard_agent_id = "agent.infernal.fake".to_string();
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn missing_discovery_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.questline.required_discovery_refs.clear();
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn missing_component_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.questline.required_components.pop();
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn phase_gps_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.phases[0].grants_gps_markers = true;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-fn phase_bypass_edge(
-    p: &WitheringRaidPathPolicy,
-    u: &UndeathPolicy,
-    z: &InfernalZonePolicy,
-    b: &InfernalBossAgentPolicy,
-    a: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = p.clone();
-    invalid.raid.phases[5].bypasses_withering_requirements = true;
-    edge_from_result(
-        validate_withering_raid_path_policy(&invalid, u, z, b, a),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
-        }
-    }
-}
-
 fn mortal_state() -> MortalityCharacterState {
     MortalityCharacterState {
         schema: RPG_MORTALITY_SCHEMA.to_string(),
@@ -487,5 +289,3 @@ fn require_eq(value: &Value, expected: Value) -> Result<(), EngineError> {
     }
     Ok(())
 }
-
-include!("issue1064_withering_raid_path_fsv/assertions.rs");

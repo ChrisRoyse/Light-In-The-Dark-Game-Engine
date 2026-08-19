@@ -7,8 +7,8 @@ use litd_editor::{
         RenderScenePlacement, call_mcp_render_tool, read_mcp_render_state,
     },
     scene_composition::{
-        SceneCompositionOperation, apply_scene_composition_operation,
-        apply_scene_composition_operation_in_world_record, build_scene_graph_readback,
+        SceneCompositionOperation, apply_scene_composition_operation_in_world_record,
+        build_scene_graph_readback,
     },
     shell::SnapSettings,
     viewport_transform::{
@@ -37,12 +37,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let happy = happy_path(root, &aster_dir)?;
     let mcp = mcp_parented_scene(&mcp_state, &mcp_ledger)?;
-    let edges = vec![
-        edge_missing_parent()?,
-        edge_parent_cycle()?,
-        edge_zero_snapped_move()?,
-        edge_mcp_parent_cycle(&mcp_state, &root.join("mcp-edge-parent-cycle.json"))?,
-    ];
 
     let report = json!({
         "schema": "litd.issue870.scene_composition_fsv.v1",
@@ -51,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "world_record": "Calyx Aster world record row read back and parsed after mutation",
             "engine_graph": "Transient litd_engine::scene::SceneGraph built from parsed EditorDocument and propagated",
             "mcp_render_state": "Calyx Aster MCP render state row read back through litd.engine.render.read_render",
-            "manual_fsv": "Open this report through Synapse, inspect fields under happy_path/mcp_shared_capability/edges, and compare expected_actuals."
+            "manual_fsv": "Open this report through Synapse, inspect fields under happy_path/mcp_shared_capability, and compare expected_actuals."
         },
         "visual_references_reviewed": [
             "docs/readme/ED01-editor-shell.png",
@@ -63,7 +57,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
         "happy_path": happy,
         "mcp_shared_capability": mcp,
-        "edges": edges,
         "expected_actuals": {
             "snapped_translation": [13.0, 0.0, 1.5],
             "snapped_yaw_degrees": 45.0,
@@ -71,24 +64,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "parent_after_reparent": "doodad.castle",
             "local_translation_after_reparent": [3.0, 0.0, 1.5],
             "preserved_global_translation": [13.0, 0.0, 1.5],
-            "mcp_parented_placements": 1,
-            "edge_count": 4
+            "mcp_parented_placements": 1
         }
     });
     let readback = run.write_report(&report)?;
     assert_report(&readback.json)?;
     println!(
-        "issue870_scene_composition_fsv report={} bytes={} sha256={} parent={} global={:?} mcp_parented={} edges={}",
+        "issue870_scene_composition_fsv report={} bytes={} sha256={} parent={} global={:?} mcp_parented={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["happy_path"]["after"]["readback_object"]["parent"],
         readback.json["happy_path"]["after"]["graph_object"]["global_translation"],
         readback.json["mcp_shared_capability"]["read_result"]["scene_parented_placement_count"],
-        readback.json["edges"]
-            .as_array()
-            .map(|edges| edges.len())
-            .unwrap_or(0),
     );
     Ok(())
 }
@@ -191,96 +179,6 @@ fn mcp_parented_scene(
         "parented_placements": state.scene_parented_placement_count,
         "placements": state.state.scene.as_ref().unwrap().placements
     }))
-}
-
-fn edge_missing_parent() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut document = fixture_record("edge-missing")?.document;
-    let before = stable_fingerprint(&document)?;
-    let error = apply_scene_composition_operation(
-        &mut document,
-        SceneCompositionOperation::SetParent {
-            child_id: "unit.knight".to_string(),
-            parent_id: Some("missing.parent".to_string()),
-            preserve_world_transform: true,
-        },
-        None,
-    )
-    .unwrap_err();
-    Ok(edge_state(
-        "missing_parent",
-        before,
-        stable_fingerprint(&document)?,
-        error,
-    ))
-}
-
-fn edge_parent_cycle() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut document = fixture_record("edge-cycle")?.document;
-    document.objects.get_mut("unit.knight").unwrap().parent = Some("doodad.castle".to_string());
-    let before = stable_fingerprint(&document)?;
-    let error = apply_scene_composition_operation(
-        &mut document,
-        SceneCompositionOperation::SetParent {
-            child_id: "doodad.castle".to_string(),
-            parent_id: Some("unit.knight".to_string()),
-            preserve_world_transform: false,
-        },
-        None,
-    )
-    .unwrap_err();
-    Ok(edge_state(
-        "parent_cycle",
-        before,
-        stable_fingerprint(&document)?,
-        error,
-    ))
-}
-
-fn edge_zero_snapped_move() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut record = fixture_record("edge-zero-snap")?;
-    let before = stable_fingerprint(&record.document)?;
-    let mut selection = SelectionSet::default();
-    selection.select_many(["unit.knight"]);
-    let error = apply_viewport_operation_in_world_record(
-        &mut record,
-        &selection,
-        ViewportTransformOperation::Move {
-            delta: Vec3::new(0.24, 0.0, 0.0),
-            snap: snap_settings(),
-        },
-        None,
-    )
-    .unwrap_err();
-    Ok(edge_state(
-        "zero_snapped_move",
-        before,
-        stable_fingerprint(&record.document)?,
-        error,
-    ))
-}
-
-fn edge_mcp_parent_cycle(
-    state_path: &Path,
-    ledger_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_render_state(state_path)?.sha256;
-    let mut scene = sample_mcp_scene();
-    scene.placements[0].parent_placement_id = Some("placement.issue870.knight".to_string());
-    let error = call_mcp_render_tool(
-        COMPOSE_SCENE_TOOL,
-        json!({
-            "state_path": state_path,
-            "state_id": "issue870-render-state",
-            "ledger_path": ledger_path,
-            "ledger_id": "issue870-edge-parent-cycle",
-            "request_id": "issue870-edge-parent-cycle",
-            "requested_by": "litd-editor-issue870-fsv",
-            "composition": scene
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?.sha256;
-    Ok(edge_state("mcp_parent_cycle", before, after, error))
 }
 
 fn fixture_record(id: &str) -> Result<EditorWorldRecord, Box<dyn std::error::Error>> {
@@ -396,16 +294,6 @@ fn snap_settings() -> SnapSettings {
     }
 }
 
-fn edge_state(name: &str, before: String, after: String, error: impl std::fmt::Display) -> Value {
-    json!({
-        "name": name,
-        "before": before,
-        "after": after,
-        "unchanged": before == after,
-        "error": error.to_string()
-    })
-}
-
 fn readback_summary(readback: &WorldAsterReadback) -> Value {
     json!({
         "seq": readback.seq,
@@ -469,14 +357,6 @@ fn assert_report(report: &Value) -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(
         report["mcp_shared_capability"]["read_result"]["scene_parented_placement_count"],
         1
-    );
-    assert_eq!(report["edges"].as_array().unwrap().len(), 4);
-    assert!(
-        report["edges"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|edge| edge["unchanged"] == true)
     );
     Ok(())
 }

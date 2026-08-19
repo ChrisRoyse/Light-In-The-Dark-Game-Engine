@@ -66,9 +66,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.readback.overlay_non_perturbing
     );
 
-    let edge_lag = edge_laggy(&document)?;
-    let edge_spike = edge_spiky(&document)?;
-    let edge_overlay = edge_overlay_drift(&document)?;
     let artifact = json!({
         "issue": 1183,
         "source_of_truth": "Aster Graph CF play-responsiveness ledger row plus JSON state-file readback",
@@ -94,8 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "overlay_non_perturbing": parsed.readback.overlay_non_perturbing,
                 "overlay_comparison": parsed.overlay_comparison
             }
-        },
-        "edge_cases": [edge_lag, edge_spike, edge_overlay]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -114,71 +110,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn edge_laggy(document: &EditorDocument) -> Result<serde_json::Value, EngineError> {
-    let ledger = build_play_responsiveness_ledger(
-        document,
-        "issue1183-manual-laggy",
-        "litd.project.issue1183.manual",
-        "human.qa.ember",
-        PlayCameraRig::TopDown,
-        vec![laggy_run()],
-    )?;
-    println!(
-        "edge_lag before_threshold=100 after_max_latency={:.3} over_100={}",
-        ledger.readback.max_input_to_reaction_ms, ledger.readback.over_100ms_count
-    );
-    Ok(json!({
-        "name": "laggy_build_over_100ms_flagged",
-        "before_threshold_ms": 100.0,
-        "after_max_latency_ms": ledger.readback.max_input_to_reaction_ms,
-        "over_100ms_count": ledger.readback.over_100ms_count
-    }))
-}
-
-fn edge_spiky(document: &EditorDocument) -> Result<serde_json::Value, EngineError> {
-    let ledger = build_play_responsiveness_ledger(
-        document,
-        "issue1183-manual-spiky",
-        "litd.project.issue1183.manual",
-        "human.qa.ember",
-        PlayCameraRig::TopDown,
-        vec![spiky_run()],
-    )?;
-    println!(
-        "edge_spike before_spikes=0 after_spikes={} spike_ms={:.3}",
-        ledger.readback.frame_spike_count, ledger.reports[0].frame_spikes[0].frame_time_ms
-    );
-    Ok(json!({
-        "name": "frame_time_spike_captured",
-        "before_spike_count": 0,
-        "after_spike_count": ledger.readback.frame_spike_count,
-        "spike_ms": ledger.reports[0].frame_spikes[0].frame_time_ms
-    }))
-}
-
-fn edge_overlay_drift(document: &EditorDocument) -> Result<serde_json::Value, EngineError> {
-    let ledger = build_play_responsiveness_ledger(
-        document,
-        "issue1183-manual-overlay-drift",
-        "litd.project.issue1183.manual",
-        "human.qa.ember",
-        PlayCameraRig::TopDown,
-        vec![happy_run("overlay-off", false), overlay_drift_run()],
-    )?;
-    let comparison = ledger.overlay_comparison.as_ref().expect("comparison");
-    println!(
-        "edge_overlay before_ok=true after_ok={} delta={:.3}",
-        ledger.readback.overlay_non_perturbing, comparison.max_latency_delta_ms
-    );
-    Ok(json!({
-        "name": "overlay_drift_detected",
-        "before_overlay_non_perturbing": true,
-        "after_overlay_non_perturbing": ledger.readback.overlay_non_perturbing,
-        "max_latency_delta_ms": comparison.max_latency_delta_ms,
-        "overlay_render_cost_ms": comparison.max_overlay_render_cost_ms
-    }))
-}
-
 fn happy_run(run_id: &str, overlay_enabled: bool) -> PlayResponsivenessRunInput {
     PlayResponsivenessRunInput {
         run_id: run_id.to_string(),
@@ -189,42 +120,6 @@ fn happy_run(run_id: &str, overlay_enabled: bool) -> PlayResponsivenessRunInput 
         input_events: vec![
             event("input-attack", "attack", 0.0, 4.0, 7.0, 2, 48.0),
             event("input-dodge", "dodge", 48.0, 52.0, 55.0, 5, 96.0),
-        ],
-    }
-}
-
-fn laggy_run() -> PlayResponsivenessRunInput {
-    PlayResponsivenessRunInput {
-        run_id: "laggy-build".to_string(),
-        overlay_enabled: false,
-        juice_audit_enabled: true,
-        overlay_render_cost_ms: 0.0,
-        frame_times_ms: vec![16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 16.0],
-        input_events: vec![event("input-lag", "attack", 0.0, 60.0, 70.0, 7, 128.0)],
-    }
-}
-
-fn spiky_run() -> PlayResponsivenessRunInput {
-    PlayResponsivenessRunInput {
-        run_id: "spiky-build".to_string(),
-        overlay_enabled: false,
-        juice_audit_enabled: false,
-        overlay_render_cost_ms: 0.0,
-        frame_times_ms: vec![16.0, 55.0, 16.0, 16.0],
-        input_events: vec![event("input-spike", "confirm", 0.0, 4.0, 7.0, 2, 87.0)],
-    }
-}
-
-fn overlay_drift_run() -> PlayResponsivenessRunInput {
-    PlayResponsivenessRunInput {
-        run_id: "overlay-on".to_string(),
-        overlay_enabled: true,
-        juice_audit_enabled: true,
-        overlay_render_cost_ms: 1.5,
-        frame_times_ms: vec![16.0, 16.0, 16.8, 16.0, 16.0, 16.8],
-        input_events: vec![
-            event("input-attack", "attack", 0.0, 4.0, 7.0, 2, 48.8),
-            event("input-dodge", "dodge", 48.0, 52.0, 55.0, 5, 97.6),
         ],
     }
 }

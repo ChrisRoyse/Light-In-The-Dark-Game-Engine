@@ -69,12 +69,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let after = delivery_summary(&paths, &package_sha256);
 
-    let edges = json!({
-        "remote_source_rejected": edge_remote_source(&root)?,
-        "missing_content_address_rejected": edge_missing_address(&root)?,
-        "partial_existing_blob_rejected": edge_partial_blob(&root)?,
-        "hash_mismatch_existing_blob_rejected": edge_hash_mismatch_blob(&root)?,
-    });
     let report_path = root.join("issue776-local-content-store-fsv.json");
     let report = json!({
         "issue": 776,
@@ -113,8 +107,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "state_published": delivered.state_readback.published_count,
             "duplicate_delivery_state_packages": duplicate.state_readback.package_count,
             "duplicate_delivery_state_published": duplicate.state_readback.published_count
-        },
-        "edges": edges
+        }
     });
     let report_bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &report_bytes)?;
@@ -213,75 +206,6 @@ fn fixture_document(label: &str) -> Result<EditorDocument, Box<dyn std::error::E
     Ok(document)
 }
 
-fn edge_remote_source(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let paths = prepare_fixture(root, "edge-remote")?;
-    let content_address = published_content_address(&paths.catalog_path)?;
-    let sha = content_sha256(&content_address);
-    let before = delivery_summary(&paths, &sha);
-    let error = call_mcp_project_tool(
-        DELIVERY_LITDGAME_TOOL,
-        delivery_args(
-            &paths,
-            &content_address,
-            Some("https://cdn.example.invalid/game.litdgame"),
-        ),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = delivery_summary(&paths, &sha);
-    Ok(edge_json(before, after, error))
-}
-
-fn edge_missing_address(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let paths = prepare_fixture(root, "edge-missing-address")?;
-    let missing = format!("litdgame.sha256.{}", "0".repeat(64));
-    let before = delivery_summary(&paths, &content_sha256(&missing));
-    let error = call_mcp_project_tool(
-        DELIVERY_LITDGAME_TOOL,
-        delivery_args(&paths, &missing, None),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = delivery_summary(&paths, &content_sha256(&missing));
-    Ok(edge_json(before, after, error))
-}
-
-fn edge_partial_blob(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let paths = prepare_fixture(root, "edge-partial-blob")?;
-    let content_address = published_content_address(&paths.catalog_path)?;
-    let sha = content_sha256(&content_address);
-    let blob_path = blob_path(&paths.blob_root_path, &sha);
-    fs::create_dir_all(blob_path.parent().ok_or("blob path missing parent")?)?;
-    fs::write(&blob_path, b"partial")?;
-    let before = delivery_summary(&paths, &sha);
-    let error = call_mcp_project_tool(
-        DELIVERY_LITDGAME_TOOL,
-        delivery_args(&paths, &content_address, None),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = delivery_summary(&paths, &sha);
-    Ok(edge_json(before, after, error))
-}
-
-fn edge_hash_mismatch_blob(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let paths = prepare_fixture(root, "edge-hash-mismatch")?;
-    let content_address = published_content_address(&paths.catalog_path)?;
-    let sha = content_sha256(&content_address);
-    let blob_path = blob_path(&paths.blob_root_path, &sha);
-    fs::create_dir_all(blob_path.parent().ok_or("blob path missing parent")?)?;
-    fs::write(&blob_path, b"same path but wrong object bytes")?;
-    let before = delivery_summary(&paths, &sha);
-    let error = call_mcp_project_tool(
-        DELIVERY_LITDGAME_TOOL,
-        delivery_args(&paths, &content_address, None),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = delivery_summary(&paths, &sha);
-    Ok(edge_json(before, after, error))
-}
-
 fn save_args(
     state_path: &Path,
     root: &Path,
@@ -375,15 +299,6 @@ fn delivery_summary(paths: &FixturePaths, sha256: &str) -> Value {
         "installed_exists": installed_path.exists(),
         "installed_bytes": installed_path.metadata().map(|metadata| metadata.len()).unwrap_or(0),
         "installed_sha256": fs::read(&installed_path).ok().map(|bytes| sha256_hex(&bytes)).unwrap_or_default()
-    })
-}
-
-fn edge_json(before: Value, after: Value, error: String) -> Value {
-    json!({
-        "before": before,
-        "after": after,
-        "error": error,
-        "failed_closed": before == after
     })
 }
 

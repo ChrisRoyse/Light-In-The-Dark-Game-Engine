@@ -1,10 +1,7 @@
 use std::path::Path;
 
 use litd_editor::{
-    agent_object_binding::{
-        AgentObjectBindingRunArgs, AgentObjectBindingRunLedger, BoundAgentObject,
-        lower_bound_agent_orders, write_agent_object_binding_ledger,
-    },
+    agent_object_binding::{AgentObjectBindingRunArgs, BoundAgentObject},
     mcp_agent_tools::{
         BIND_AGENT_TOOL, SET_PROMPT_MODEL_TOOL, SET_WARD_ENVELOPE_TOOL, call_mcp_agent_tool,
     },
@@ -22,7 +19,7 @@ use litd_engine::{
         bake_navmesh,
     },
     sim::{FixedTickSim, SimBodyId, SimConfig},
-    sim_replay::{SimReplayOutcome, SimReplayRecord},
+    sim_replay::SimReplayOutcome,
 };
 use serde_json::{Value, json};
 
@@ -184,172 +181,6 @@ pub(crate) fn perception_for(
         &[],
     )?;
     sense_perception(&snapshot, sim.state_hash())
-}
-
-pub(crate) fn edge_no_decision(
-    root: &Path,
-    state_path: &Path,
-    world: &Issue788World,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let (sim, agent, target) = duel_sim(world, 0, 10)?;
-    let result = lower_bound_agent_orders(
-        &run_args(
-            root,
-            state_path,
-            "edge-no-decision",
-            world,
-            agent,
-            NavCellCoord::new(0, 0),
-        ),
-        &line_navmesh(11),
-        &perception_for(
-            world,
-            &sim,
-            agent,
-            target,
-            NavCellCoord::new(0, 0),
-            NavCellCoord::new(10, 0),
-            2,
-        )?,
-        &sim,
-    );
-    Ok(ai_edge(
-        "no_decision",
-        result,
-        "orders",
-        "no deterministic order",
-    ))
-}
-
-pub(crate) fn edge_illegal_order(
-    root: &Path,
-    world: &Issue788World,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let state_path = root.join("edge-illegal-state-aster");
-    write_agent_state(&state_path, root, world, &["intent.attack"], &[])?;
-    let (sim, agent, target) = duel_sim(world, 0, 2)?;
-    let result = lower_bound_agent_orders(
-        &run_args(
-            root,
-            &state_path,
-            "edge-illegal-order",
-            world,
-            agent,
-            NavCellCoord::new(0, 0),
-        ),
-        &line_navmesh(3),
-        &perception_for(
-            world,
-            &sim,
-            agent,
-            target,
-            NavCellCoord::new(0, 0),
-            NavCellCoord::new(2, 0),
-            world.sight_range,
-        )?,
-        &sim,
-    );
-    Ok(ai_edge(
-        "illegal_ward_order",
-        result,
-        "allowed_intents",
-        "intent.chase",
-    ))
-}
-
-pub(crate) fn edge_agent_death(
-    root: &Path,
-    state_path: &Path,
-    world: &Issue788World,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let (mut sim, agent, target) = duel_sim(world, 0, 2)?;
-    let perception = perception_for(
-        world,
-        &sim,
-        agent,
-        target,
-        NavCellCoord::new(0, 0),
-        NavCellCoord::new(2, 0),
-        world.sight_range,
-    )?;
-    sim.despawn_body(agent)?;
-    let result = lower_bound_agent_orders(
-        &run_args(
-            root,
-            state_path,
-            "edge-agent-death",
-            world,
-            agent,
-            NavCellCoord::new(0, 0),
-        ),
-        &line_navmesh(3),
-        &perception,
-        &sim,
-    );
-    Ok(ai_edge("agent_death", result, "body_id", "absent from sim"))
-}
-
-pub(crate) fn edge_tampered_binding_ledger(
-    root: &Path,
-    ledger: &AgentObjectBindingRunLedger,
-) -> Value {
-    let mut tampered = ledger.clone();
-    tampered.decisions[0].intent_id = "intent.tampered".to_string();
-    let result = write_agent_object_binding_ledger(
-        root.join("edge-tampered-binding-ledger-aster"),
-        &tampered,
-    );
-    ai_edge(
-        "tampered_binding_ledger",
-        result,
-        "fingerprint",
-        "fingerprint mismatch",
-    )
-}
-
-pub(crate) fn edge_replay_hash_mismatch(record: &SimReplayRecord) -> Value {
-    let mut tampered = record.clone();
-    tampered.expected_final_hash ^= 1;
-    engine_edge(
-        "replay_hash_mismatch",
-        tampered.replay::<4, 8>(),
-        "LITD-REFLECT-FINGERPRINT-MISMATCH",
-        "fingerprint mismatch",
-    )
-}
-
-fn ai_edge<T>(label: &str, result: Result<T, EngineError>, field: &str, reason: &str) -> Value {
-    match result {
-        Err(EngineError::AiInvalidConfig {
-            field: actual,
-            reason: actual_reason,
-        }) => json!({
-            "label": label,
-            "matched": actual.contains(field) && actual_reason.contains(reason),
-            "error_code": "LITD-AI-INVALID-CONFIG",
-            "field": actual,
-            "reason": actual_reason
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error_code": error.code(),
-            "unexpected_error": error.to_string()
-        }),
-        Ok(_) => json!({"label": label, "matched": false, "unexpected": "operation succeeded"}),
-    }
-}
-
-fn engine_edge<T>(label: &str, result: Result<T, EngineError>, code: &str, text: &str) -> Value {
-    match result {
-        Err(error) => json!({
-            "label": label,
-            "matched": error.code() == code && error.to_string().contains(text),
-            "error_code": error.code(),
-            "message": error.to_string()
-        }),
-        Ok(_) => json!({"label": label, "matched": false, "unexpected": "operation succeeded"}),
-    }
 }
 
 pub(crate) fn replay_json(outcome: &SimReplayOutcome) -> Value {

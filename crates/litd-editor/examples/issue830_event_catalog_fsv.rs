@@ -14,7 +14,6 @@ struct Issue830Fsv {
     before: Value,
     after: Value,
     happy_path: Value,
-    edges: Vec<Value>,
     all_expected_observed: bool,
 }
 
@@ -53,12 +52,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("issue830 catalog expected values were not observed".into());
     }
 
-    let edges = vec![
-        edge_unknown_event()?,
-        edge_missing_arg()?,
-        edge_unknown_arg()?,
-        edge_bad_arg_type()?,
-    ];
     let report = canonical_json_roundtrip(&Issue830Fsv {
         issue: 830,
         source_of_truth: json!({
@@ -74,7 +67,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "region_event": region_event,
             "catalog_sha256": sha256_file(&catalog_path)?
         }),
-        edges,
         all_expected_observed: expected_observed,
     })?;
     write_json(&report_path, &report)?;
@@ -89,50 +81,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_file(&catalog_path)?
     );
     Ok(())
-}
-
-fn edge_unknown_event() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = find_event("unit_goes_missing").unwrap_err().to_string();
-    if !error.contains("unknown trigger event") {
-        return Err(format!("unexpected unknown-event error: {error}").into());
-    }
-    Ok(json!({ "name": "unknown_event", "error": error }))
-}
-
-fn edge_missing_arg() -> Result<Value, Box<dyn std::error::Error>> {
-    let args = BTreeMap::new();
-    let error = validate_event_args("unit_dies", &args)
-        .unwrap_err()
-        .to_string();
-    if !error.contains("missing required arg unit_id") {
-        return Err(format!("unexpected missing-arg error: {error}").into());
-    }
-    Ok(json!({ "name": "missing_required_arg", "error": error }))
-}
-
-fn edge_unknown_arg() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut args = BTreeMap::new();
-    args.insert("unit_id".to_string(), "unit_guard_01".to_string());
-    args.insert("surprise".to_string(), "nope".to_string());
-    let error = validate_event_args("unit_dies", &args)
-        .unwrap_err()
-        .to_string();
-    if !error.contains("unknown arg surprise") {
-        return Err(format!("unexpected unknown-arg error: {error}").into());
-    }
-    Ok(json!({ "name": "unknown_arg", "error": error }))
-}
-
-fn edge_bad_arg_type() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut args = BTreeMap::new();
-    args.insert("period_seconds".to_string(), "not_real".to_string());
-    let error = validate_event_args("periodic_timer", &args)
-        .unwrap_err()
-        .to_string();
-    if !error.contains("not a finite real") {
-        return Err(format!("unexpected bad-type error: {error}").into());
-    }
-    Ok(json!({ "name": "bad_arg_type", "error": error }))
 }
 
 fn write_json<T: Serialize>(

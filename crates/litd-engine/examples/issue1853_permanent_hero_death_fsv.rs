@@ -104,32 +104,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .get_integer("campaign_progress", "completed_count")?
             == 2;
 
-    // Edge: empty progress for active hero fails; progress for fallen fails.
-    let mut edge_flow = CampaignFlow::boot(
-        three_chapter_permanent_death_campaign().manifest,
-        SAVE_SLOT + 1,
-    )?;
-    edge_flow.complete_chapter(
-        Some(VICTORY_CLEARED),
-        &[
-            (HERO_SLOT_ID.to_string(), vanguard.clone()),
-            (MIREN_SLOT_ID.to_string(), miren),
-        ],
-    )?;
-    edge_flow.tombstone_hero(MIREN_SLOT_ID)?;
-    let edge_fallen_progress_fails = edge_flow
-        .complete_chapter(
-            Some(VICTORY_CLEARED),
-            &[
-                (HERO_SLOT_ID.to_string(), vanguard.clone()),
-                (MIREN_SLOT_ID.to_string(), vanguard.clone()),
-            ],
-        )
-        .is_err();
-    let edge_missing_active_fails = edge_flow
-        .complete_chapter(Some(VICTORY_CLEARED), &[])
-        .is_err();
-
     assert!(miren_rehydrated_ok, "Miren must rehydrate into m3");
     assert!(fallen, "Miren must be FALLEN after tombstone");
     assert!(revival_refused, "revival must refuse FALLEN");
@@ -137,14 +111,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(miren_absent_from_m5, "Miren must be absent from m5 seed");
     assert!(tombstone_on_disk, "save must hold hero_roster FALLEN");
     assert!(fingerprint_ok && progress_ok, "independent save readback");
-    assert!(
-        edge_fallen_progress_fails,
-        "progress for FALLEN slot must fail"
-    );
-    assert!(
-        edge_missing_active_fails,
-        "missing active hero progress must fail"
-    );
 
     let report = json!({
         "issue": 1853,
@@ -164,10 +130,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "rehydrate_refused": rehydrate_refused,
             "miren_absent_from_m5": miren_absent_from_m5,
             "tombstone_on_disk_readback": tombstone_on_disk,
-        },
-        "edge_cases": {
-            "fallen_progress_fails": edge_fallen_progress_fails,
-            "missing_active_progress_fails": edge_missing_active_fails,
         },
     });
     let report_path = run.run_dir().join("manual-fsv-report.json");

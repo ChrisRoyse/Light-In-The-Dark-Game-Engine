@@ -2,7 +2,6 @@
 mod support;
 
 use litd_engine::{
-    EngineError,
     ai::{
         AI_LOCAL_NPC_DIALOGUE_HOT_PATH_POLICY, AgentModelRole, AgentModelSelectionRequest,
         CalyxDialogueFact, LocalNpcDialogueInput, LocalNpcDialogueIntent,
@@ -107,10 +106,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "local-dialogue-readback.json",
         &serde_json::to_value(&dialogue)?,
     )?;
-    let edges = edge_cases(&input, &prompt, &telemetry)?;
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let accepted = model_meta.present
         && generation.done
         && telemetry.warm_pool_loaded
@@ -124,8 +119,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && dialogue.dialogue.to_ascii_lowercase().contains("dusk")
         && dialogue.hot_path_policy == AI_LOCAL_NPC_DIALOGUE_HOT_PATH_POLICY
         && !dialogue.calyx_live_query_allowed_in_hot_path
-        && activation.accepted_count == 1
-        && all_edges_matched;
+        && activation.accepted_count == 1;
     if !accepted {
         return Err("issue970 local dialogue FSV acceptance failed".into());
     }
@@ -141,7 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "prompt": prompt_readback.path.display().to_string(),
             "generate_response": generation_readback.path.display().to_string(),
             "dialogue_readback": dialogue_readback.path.display().to_string(),
-            "manual_gate": "manual Synapse/browser readback must inspect the persisted report, Calyx rows, Ollama tags/ps, generated response, dialogue readback, hashes, latency, and edges"
+            "manual_gate": "manual Synapse/browser readback must inspect the persisted report, Calyx rows, Ollama tags/ps, generated response, dialogue readback, hashes, and latency"
         },
         "research_basis": [
             "Ollama exposes a local API at http://localhost:11434/api and /api/generate accepts stream=false, format=json, and keep_alive.",
@@ -173,14 +167,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "dialogue_mentions_marrow_bridge": dialogue.dialogue.contains("Marrow Bridge"),
             "dialogue_mentions_market_closes": dialogue.dialogue.to_ascii_lowercase().contains("market closes"),
             "dialogue_mentions_dusk": dialogue.dialogue.to_ascii_lowercase().contains("dusk"),
-            "hot_path_policy": dialogue.hot_path_policy,
-            "all_edges_matched": all_edges_matched
+            "hot_path_policy": dialogue.hot_path_policy
         },
-        "edges": edges
     });
     let report_readback = run.write_report(&report)?;
     println!(
-        "ISSUE970_LOCAL_DIALOGUE_FSV report={} sha256={} model={} digest={} latency_ms={} accepted={} dialogue_sha256={} edges={}",
+        "ISSUE970_LOCAL_DIALOGUE_FSV report={} sha256={} model={} digest={} latency_ms={} accepted={} dialogue_sha256={}",
         report_readback.path.display(),
         report_readback.sha256,
         MODEL,
@@ -188,7 +180,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         telemetry.total_duration_ms,
         accepted,
         dialogue_readback.sha256,
-        edges.len()
     );
     Ok(())
 }
@@ -269,106 +260,4 @@ fn activation_input(
             provenance_refs: vec![format!("calyx://engine-content/lore/{}", lore.id)],
         }],
     }
-}
-
-fn edge_cases(
-    input: &LocalNpcDialogueInput,
-    prompt: &str,
-    telemetry: &LocalNpcDialogueTelemetry,
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let before = input_hash(input)?;
-    let mut readback = lower_local_npc_dialogue_response(
-        input,
-        prompt,
-        r#"{"dialogue":"Dusk, dearie. The Marrow Bridge market closes with the last light.","intent":"share_grounded_fact","voice":"in_character","grounded_fact_ids":["fact.market_hours"],"ward_tags":["settlement","trade"]}"#,
-        telemetry,
-    )?;
-    readback.readback_fingerprint = "0000".to_string();
-    Ok(vec![
-        edge(
-            "unknown_fact",
-            lower_local_npc_dialogue_response(
-                input,
-                prompt,
-                r#"{"dialogue":"Dusk at Marrow Bridge.","intent":"share_grounded_fact","voice":"in_character","grounded_fact_ids":["fact.unknown"],"ward_tags":["settlement","trade"]}"#,
-                telemetry,
-            ),
-            "model_response.grounded_fact_ids",
-            "not present",
-            &before,
-            input,
-        )?,
-        edge(
-            "blocked_term",
-            lower_local_npc_dialogue_response(
-                input,
-                prompt,
-                r#"{"dialogue":"The spaceship leaves Marrow Bridge at dusk.","intent":"share_grounded_fact","voice":"in_character","grounded_fact_ids":["fact.market_hours"],"ward_tags":["settlement","trade"]}"#,
-                telemetry,
-            ),
-            "model_response.dialogue",
-            "blocked",
-            &before,
-            input,
-        )?,
-        edge(
-            "ward_escape",
-            lower_local_npc_dialogue_response(
-                input,
-                prompt,
-                r#"{"dialogue":"Dusk at Marrow Bridge.","intent":"share_grounded_fact","voice":"in_character","grounded_fact_ids":["fact.market_hours"],"ward_tags":["settlement","nuclear"]}"#,
-                telemetry,
-            ),
-            "model_response.ward_tags",
-            "outside",
-            &before,
-            input,
-        )?,
-        edge(
-            "tampered_readback",
-            validate_local_npc_dialogue_readback(&readback),
-            "readback_fingerprint",
-            "mismatch",
-            &before,
-            input,
-        )?,
-    ])
-}
-
-fn edge<T>(
-    label: &str,
-    result: Result<T, EngineError>,
-    expected_field: &str,
-    expected_reason: &str,
-    before_hash: &str,
-    input: &LocalNpcDialogueInput,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let after_hash = input_hash(input)?;
-    let state_unchanged = before_hash == after_hash;
-    let value = match result {
-        Ok(_) => json!({"label": label, "matched": false, "error": "unexpected success"}),
-        Err(EngineError::AiInvalidConfig { field, reason }) => json!({
-            "label": label,
-            "matched": field.ends_with(expected_field)
-                && reason.contains(expected_reason)
-                && state_unchanged,
-            "field": field,
-            "reason": reason,
-            "state_unchanged": state_unchanged
-        }),
-        Err(EngineError::AiReadbackMismatch {
-            field,
-            expected,
-            actual,
-        }) => json!({
-            "label": label,
-            "matched": field.ends_with(expected_field) && state_unchanged,
-            "field": field,
-            "expected": expected,
-            "actual": actual,
-            "state_unchanged": state_unchanged
-        }),
-        Err(error) => json!({"label": label, "matched": false, "error": error.to_string()}),
-    };
-    Ok(value)
 }

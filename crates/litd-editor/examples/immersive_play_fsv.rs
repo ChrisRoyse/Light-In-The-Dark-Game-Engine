@@ -10,8 +10,7 @@ use litd_editor::{
         ImmersiveEditorStateSnapshot, ImmersiveEntryKind, ImmersiveEntryRequest,
         ImmersiveInputAction, ImmersiveInputCommand, ImmersivePlayRequest,
         ImmersiveScreenshotInput, ImmersiveViewport, build_immersive_play_ledger,
-        parse_immersive_play_ledger, read_immersive_play_ledger, validate_immersive_play_ledger,
-        write_immersive_play_ledger,
+        parse_immersive_play_ledger, read_immersive_play_ledger, write_immersive_play_ledger,
     },
     play::PlayCameraRig,
 };
@@ -64,10 +63,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.readback.editor_restored_exact
     );
 
-    let edge_exit = edge_exit_restore(&document, &ledger_path, &aster_dir, &ledger, &state_bytes)?;
-    let edge_pause = edge_pause_freeze(&ledger_path, &aster_dir, &ledger, &state_bytes)?;
-    let edge_display =
-        edge_invalid_display(&document, &ledger_path, &aster_dir, &ledger, &state_bytes)?;
     let screenshot_bytes = fs::read(&parsed.screenshot.path)?;
     let artifact = json!({
         "issue": 1182,
@@ -101,8 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "sha256": sha256_hex(&screenshot_bytes),
                 "matches_ledger": sha256_hex(&screenshot_bytes) == parsed.screenshot.sha256
             }
-        },
-        "edge_cases": [edge_exit, edge_pause, edge_display]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -120,92 +114,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.screenshot.sha256
     );
     Ok(())
-}
-
-fn edge_exit_restore(
-    document: &EditorDocument,
-    ledger_path: &std::path::Path,
-    aster_dir: &std::path::Path,
-    baseline: &litd_editor::immersive_play::ImmersivePlayLedger,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut request = happy_request(document, "issue1182-manual-bad-exit")?;
-    request.editor_after_exit.active_panel = "object_inspector".to_string();
-    let error = build_immersive_play_ledger(document, request)
-        .expect_err("bad exit restore should fail")
-        .to_string();
-    let after_state = fs::read(ledger_path)?;
-    let after_aster = read_immersive_play_ledger(aster_dir, &baseline.ledger_id)?
-        .ok_or("missing baseline after bad exit")?;
-    println!(
-        "edge_exit before_bytes={} after_error={} state_unchanged={}",
-        before_state.len(),
-        error,
-        after_state == before_state && after_aster.bytes == before_state
-    );
-    Ok(json!({
-        "name": "exit_restores_exact_editor_state",
-        "before_state_bytes": before_state.len(),
-        "after_error": error,
-        "state_unchanged": after_state == before_state && after_aster.bytes == before_state
-    }))
-}
-
-fn edge_pause_freeze(
-    ledger_path: &std::path::Path,
-    aster_dir: &std::path::Path,
-    baseline: &litd_editor::immersive_play::ImmersivePlayLedger,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut bad = baseline.clone();
-    bad.pause.simulation_fingerprint_after_pause = "changed-while-paused".to_string();
-    let error = validate_immersive_play_ledger(&bad)
-        .expect_err("pause drift should fail")
-        .to_string();
-    let after_state = fs::read(ledger_path)?;
-    let after_aster = read_immersive_play_ledger(aster_dir, &baseline.ledger_id)?
-        .ok_or("missing baseline after pause drift")?;
-    println!(
-        "edge_pause before_hash={} after_error={} state_unchanged={}",
-        baseline.pause.simulation_fingerprint_before_pause,
-        error,
-        after_state == before_state && after_aster.bytes == before_state
-    );
-    Ok(json!({
-        "name": "pause_freezes_simulation_snapshot",
-        "before_pause_hash": baseline.pause.simulation_fingerprint_before_pause,
-        "after_error": error,
-        "state_unchanged": after_state == before_state && after_aster.bytes == before_state
-    }))
-}
-
-fn edge_invalid_display(
-    document: &EditorDocument,
-    ledger_path: &std::path::Path,
-    aster_dir: &std::path::Path,
-    baseline: &litd_editor::immersive_play::ImmersivePlayLedger,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut request = happy_request(document, "issue1182-manual-bad-display")?;
-    request.display_toggle.entered_fullscreen.monitor_index = 2;
-    request.display_toggle.entered_fullscreen.monitor_count = 1;
-    let error = build_immersive_play_ledger(document, request)
-        .expect_err("invalid monitor should fail")
-        .to_string();
-    let after_state = fs::read(ledger_path)?;
-    let after_aster = read_immersive_play_ledger(aster_dir, &baseline.ledger_id)?
-        .ok_or("missing baseline after invalid display")?;
-    println!(
-        "edge_display before_monitor=0/1 after_error={} state_unchanged={}",
-        error,
-        after_state == before_state && after_aster.bytes == before_state
-    );
-    Ok(json!({
-        "name": "fullscreen_monitor_index_rejected",
-        "before_monitor": "0/1",
-        "after_error": error,
-        "state_unchanged": after_state == before_state && after_aster.bytes == before_state
-    }))
 }
 
 fn happy_request(

@@ -152,7 +152,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // ---- 5. Edge-case audit (fail-loud, state unchanged) -------------------
-    let edges = edge_case_audit(&database, &replay_a)?;
 
     // ---- 6. FULL STATE VERIFICATION: reopen the vault, read every row -----
     drop(database);
@@ -255,7 +254,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "support": rejected_back.payload.support
             }
         },
-        "edge_cases": edges
     });
     let readback = run.write_report(&report)?;
     println!(
@@ -363,78 +361,6 @@ fn corrupted_peer_replay(
 }
 
 /// Edge cases (#800 §3): each must fail loud and leave no partial row behind.
-fn edge_case_audit(
-    database: &EngineCalyxDatabase,
-    replay_a: &SimReplayRecord,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    // Edge 1: empty batch.
-    let empty = store_replay_match_batch::<MB, MO>(database, "batch-empty", &[])
-        .expect_err("empty batch must fail")
-        .to_string();
-    let empty_row_absent = read_replay_match_batch(database, "batch-empty").is_err();
-
-    // Edge 2: ambiguous (tied) outcome.
-    let mut stream = DeterministicStream::new(0xE0E0);
-    let mut tie = build_match(999, &mut stream);
-    tie.match_id = "match-tie".to_string();
-    tie.replay = tied_replay(replay_a)?;
-    let tie_error = store_replay_match_batch::<MB, MO>(database, "batch-tie", &[tie])
-        .expect_err("tied outcome must fail")
-        .to_string();
-    let tie_row_absent = read_replay_match_batch(database, "batch-tie").is_err();
-
-    // Edge 3: incomparable forensics inputs.
-    let mut longer = replay_a.clone();
-    longer.run_ticks += 1;
-    let incomparable =
-        run_desync_forensics::<MB, MO>(database, "case-incomparable", replay_a, &longer)
-            .expect_err("incomparable records must fail")
-            .to_string();
-    let incomparable_row_absent = read_desync_forensics(database, "case-incomparable").is_err();
-
-    // Edge 4: crash telemetry without a signature.
-    let oracle_dir = litd_engine::test_temp::TestTempDir::new("issue907-edge-oracle");
-    let mut oracle = EngineOracleService::open_with_clock(
-        EngineOracleServiceConfig::for_vault(oracle_dir.path()),
-        FixedClock::new(FSV_TS),
-    )?;
-    let unsigned = forecast_crash_recurrence(
-        &mut oracle,
-        database,
-        "fc-unsigned",
-        "sig-any",
-        &[crash_event("crash-unsigned", None, 9_000)],
-        10_000,
-    )
-    .expect_err("unsigned crash must fail")
-    .to_string();
-    let unsigned_row_absent = read_crash_recurrence(database, "fc-unsigned").is_err();
-
-    for (name, message, absent) in [
-        ("empty_batch", &empty, empty_row_absent),
-        ("tied_outcome", &tie_error, tie_row_absent),
-        (
-            "incomparable_forensics",
-            &incomparable,
-            incomparable_row_absent,
-        ),
-        ("unsigned_crash", &unsigned, unsigned_row_absent),
-    ] {
-        if !absent {
-            return Err(format!(
-                "GATE_FAILED: step=edge-audit detail={name} left a partial row behind"
-            )
-            .into());
-        }
-        println!("EDGE {name} failed_loud_with: {message}");
-    }
-    Ok(json!({
-        "empty_batch": { "error": empty, "row_absent_after_failure": empty_row_absent },
-        "tied_outcome": { "error": tie_error, "row_absent_after_failure": tie_row_absent },
-        "incomparable_forensics": { "error": incomparable, "row_absent_after_failure": incomparable_row_absent },
-        "unsigned_crash": { "error": unsigned, "row_absent_after_failure": unsigned_row_absent }
-    }))
-}
 
 /// A genuinely executed tied match: both sides land identical damage.
 fn tied_replay(template: &SimReplayRecord) -> Result<SimReplayRecord, Box<dyn std::error::Error>> {

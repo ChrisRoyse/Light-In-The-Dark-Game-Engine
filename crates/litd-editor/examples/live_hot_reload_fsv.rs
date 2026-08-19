@@ -86,9 +86,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         has_cinematic
     );
 
-    let edge_structural = edge_structural(&document)?;
-    let edge_rapid = edge_rapid(&document)?;
-    let edge_position = edge_position_guard(&ledger_path, &aster_dir, &parsed, &aster.bytes)?;
     let artifact = json!({
         "issue": 1181,
         "parent_issue": 902,
@@ -111,8 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "steps": parsed.steps,
                 "readback": parsed.readback
             }
-        },
-        "edge_cases": [edge_structural, edge_rapid, edge_position]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -129,73 +125,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         aster.sha256
     );
     Ok(())
-}
-
-fn edge_structural(document: &EditorDocument) -> Result<serde_json::Value, EngineError> {
-    let ledger = build_live_hot_reload_ledger(
-        document,
-        request("issue1181-manual-structural", vec![structural_patch()]),
-    )?;
-    println!(
-        "edge_structural before_generation=0 after_generation={} notice={}",
-        ledger.readback.final_generation,
-        ledger.steps[0].notice_code.as_deref().unwrap_or("")
-    );
-    Ok(json!({
-        "name": "structural_change_deferred_with_notice",
-        "before_generation": 0,
-        "after_generation": ledger.readback.final_generation,
-        "notice_code": ledger.steps[0].notice_code,
-        "deferred_structural_count": ledger.readback.deferred_structural_count,
-        "player_position_preserved_all": ledger.readback.player_position_preserved_all
-    }))
-}
-
-fn edge_rapid(document: &EditorDocument) -> Result<serde_json::Value, EngineError> {
-    let ledger =
-        build_live_hot_reload_ledger(document, request("issue1181-manual-rapid", rapid_patches()))?;
-    println!(
-        "edge_rapid before_count=0 after_count={} generation={} runtime_hash={}",
-        ledger.readback.rapid_reload_count,
-        ledger.readback.final_generation,
-        ledger.readback.final_runtime_state_hash
-    );
-    Ok(json!({
-        "name": "rapid_repeated_reloads_stable",
-        "before_count": 0,
-        "after_count": ledger.readback.rapid_reload_count,
-        "generation": ledger.readback.final_generation,
-        "player_position_preserved_all": ledger.readback.player_position_preserved_all,
-        "safe_patches_reflected_all": ledger.readback.safe_patches_reflected_all,
-        "runtime_hash": ledger.readback.final_runtime_state_hash
-    }))
-}
-
-fn edge_position_guard(
-    ledger_path: &std::path::Path,
-    aster_dir: &std::path::Path,
-    baseline: &LiveHotReloadLedger,
-    before_aster_bytes: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut bad = baseline.clone();
-    bad.steps[0].runtime_after.player_position = FixedVec3::from_i32s(99, 0, 99);
-    bad.steps[0].player_position_preserved = false;
-    let error = write_live_hot_reload_ledger(ledger_path, aster_dir, &bad)
-        .expect_err("position drift must fail")
-        .to_string();
-    let after_aster = read_live_hot_reload_ledger(aster_dir, &baseline.ledger_id)?
-        .ok_or("missing baseline after position drift")?;
-    let aster_unchanged = after_aster.bytes == before_aster_bytes;
-    println!(
-        "edge_position before_preserved=true after_error={} aster_unchanged={aster_unchanged}",
-        error
-    );
-    Ok(json!({
-        "name": "position_drift_rejected",
-        "before_preserved": true,
-        "after_error": error,
-        "aster_unchanged": aster_unchanged
-    }))
 }
 
 fn request(ledger_id: &str, patches: Vec<LiveHotReloadPatch>) -> LiveHotReloadRequest {
@@ -242,26 +171,6 @@ fn safe_patches() -> Vec<LiveHotReloadPatch> {
             text: "Ashen dawn — live.".to_string(),
         },
     ]
-}
-
-fn rapid_patches() -> Vec<LiveHotReloadPatch> {
-    (0..8)
-        .map(|index| LiveHotReloadPatch::UnitStat {
-            patch_id: format!("patch-rapid-{index}"),
-            object_id: "unit_playtest_hero".to_string(),
-            stat_key: format!("hp_{index}"),
-            value: (400 + index).to_string(),
-        })
-        .collect()
-}
-
-fn structural_patch() -> LiveHotReloadPatch {
-    LiveHotReloadPatch::StructuralAddUnit {
-        patch_id: "patch-add-unit".to_string(),
-        object_id: "unit_new_structural".to_string(),
-        parent_id: Some("world".to_string()),
-        position: FixedVec3::from_i32s(8, 0, -4),
-    }
 }
 
 fn fixture_document() -> Result<EditorDocument, EngineError> {

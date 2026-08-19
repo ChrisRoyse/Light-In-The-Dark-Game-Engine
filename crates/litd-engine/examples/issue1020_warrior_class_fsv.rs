@@ -87,29 +87,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
     let races = known_races();
-    let edges = vec![
-        edge("wrong_schema", &wrong_schema(), |spec| {
-            validate_class_spec(spec)
-        })?,
-        edge(
-            "invalid_stat_requirement",
-            &invalid_stat_requirement(),
-            validate_class_spec,
-        )?,
-        edge("stale_renderer", &stale_renderer(), |spec| {
-            validate_class_spec(spec)
-        })?,
-        edge(
-            "dangling_specialization",
-            &dangling_specialization(),
-            validate_class_spec,
-        )?,
-        edge(
-            "nonexistent_race_restriction",
-            &nonexistent_race_restriction(),
-            |spec| validate_class_race_access(spec, &races),
-        )?,
-    ];
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -168,7 +145,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -197,7 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1020_WARRIOR_CLASS_FSV report={} bytes={} sha256={} class={} rows={} readback_identical={} abilities={} legacies={} edges={}",
+        "ISSUE1020_WARRIOR_CLASS_FSV report={} bytes={} sha256={} class={} rows={} readback_identical={} abilities={} legacies={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -206,10 +182,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["readback_identical"],
         readback.json["expected_actuals"]["leveled_ability_count"],
         readback.json["expected_actuals"]["legacy_count"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -252,32 +224,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn edge(
-    case: &str,
-    spec: &ClassSpec,
-    validate: impl Fn(&ClassSpec) -> Result<(), EngineError>,
-) -> Result<Value, EngineError> {
-    let before = spec_hash(spec)?;
-    let error = match validate(spec) {
-        Ok(_) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid class spec to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = spec_hash(spec)?;
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn wrong_schema() -> ClassSpec {

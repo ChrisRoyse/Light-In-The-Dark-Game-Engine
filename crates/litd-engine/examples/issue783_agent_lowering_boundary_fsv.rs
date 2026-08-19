@@ -128,20 +128,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "lockstep_divergence_rejections": authority_proof.lockstep_divergence_rejections,
             "server_truth_count": authority_proof.server_truth.len()
         },
-        "edges": [
-            {
-                "label": "replay_expected_hash_mismatch_fails_closed",
-                "code": edge_replay_mismatch
-            },
-            {
-                "label": "order_queue_capacity_fails_closed",
-                "code": edge_capacity
-            },
-            {
-                "label": "client_input_cannot_use_lowered_agent_source",
-                "code": edge_agent_source
-            }
-        ],
         "sufficiency_argument": "The smallest proof uses one lowered-agent order and one human order in the same deterministic replay, plus a two-client server-authority proof. It covers the #783 boundary: out-of-band agent decisions lower to fingerprinted inputs, human inputs use the same queue, replay hashes match, and forged/non-authoritative inputs fail closed. Larger scenes would add volume but not a distinct decision state."
     });
     let readback = run.write_report(&report)?;

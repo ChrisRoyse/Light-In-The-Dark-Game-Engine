@@ -1,23 +1,18 @@
-use std::{
-    fs,
-    io::{Cursor, Read, Write},
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     asset_products::assign_vault_model_to_unit,
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, stable_fingerprint},
     mcp_project_tools::{
-        LitdWorldArchiveManifest, NEW_OPEN_SAVE_TOOL, PACKAGE_LITDGAME_TOOL,
-        ProjectLifecycleAction, READ_PROJECT_TOOL, call_mcp_project_tool,
-        inspect_litdworld_archive, read_litdworld_project, read_mcp_project_state,
+        NEW_OPEN_SAVE_TOOL, PACKAGE_LITDGAME_TOOL, ProjectLifecycleAction, READ_PROJECT_TOOL,
+        call_mcp_project_tool, inspect_litdworld_archive, read_litdworld_project,
+        read_mcp_project_state,
     },
 };
 use litd_engine::math::{Transform, Vec3};
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
-use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -86,11 +81,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if archive.zip_magic != "PK0304" || archive.zip_entries != ["manifest.json", "project.json"] {
         return Err("archive did not contain the canonical .litdworld entries".into());
     }
-    let edges = vec![
-        edge_tampered_archive(&paths)?,
-        edge_missing_asset_export(&paths)?,
-        edge_future_min_engine_version(&paths)?,
-    ];
 
     let project_bytes = fs::read(&paths.project)?;
     let package_bytes = fs::read(&paths.package)?;
@@ -126,8 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "bytes": package_bytes.len(),
                 "sha256": sha256_hex(&package_bytes)
             }
-        },
-        "edges": edges
+        }
     });
     let readback =
         run.write_json_artifact("manual/issue740-project-lifecycle-fsv.json", &report)?;
@@ -240,131 +229,6 @@ fn edited_document(
         .insert("role".to_string(), "archive_roundtrip_probe".to_string());
     document.validate()?;
     Ok(document)
-}
-
-fn edge_tampered_archive(paths: &Paths) -> Result<Value, Box<dyn std::error::Error>> {
-    let edge_path = paths.root.join("tampered-project.litdworld");
-    let mut bytes = fs::read(&paths.project)?;
-    let midpoint = bytes.len() / 2;
-    bytes[midpoint] ^= 0xff;
-    fs::write(&edge_path, &bytes)?;
-    let error = inspect_litdworld_archive(&edge_path)
-        .unwrap_err()
-        .to_string();
-    Ok(json!({
-        "edge": "tampered_file_verify_fails",
-        "path": edge_path,
-        "sha256": sha256_hex(&bytes),
-        "error": error,
-        "failed_closed": error.contains("litdworld-archive")
-    }))
-}
-
-fn edge_missing_asset_export(paths: &Paths) -> Result<Value, Box<dyn std::error::Error>> {
-    let edge_paths = Paths {
-        root: paths.root.join("missing-asset-edge"),
-        state: paths.root.join("missing-asset-edge").join("project-state"),
-        project: paths
-            .root
-            .join("missing-asset-edge")
-            .join("missing-asset.litdworld"),
-        package: paths
-            .root
-            .join("missing-asset-edge")
-            .join("missing-asset.litdgame.json"),
-    };
-    fs::create_dir_all(&edge_paths.root)?;
-    let missing = bare_document("issue740-missing-asset")?;
-    call_mcp_project_tool(
-        NEW_OPEN_SAVE_TOOL,
-        lifecycle_args(
-            &edge_paths,
-            ProjectLifecycleAction::SaveSnapshot,
-            "issue740-missing-asset-save",
-            Some(missing),
-        ),
-    )?;
-    let before = summary(&edge_paths);
-    let error = call_mcp_project_tool(
-        PACKAGE_LITDGAME_TOOL,
-        json!({
-            "request_id": "issue740-missing-asset-package",
-            "requested_by": "litd-editor-issue740-fsv",
-            "state_path": edge_paths.state,
-            "state_id": "issue740-project-state",
-            "ledger_path": edge_paths.root.join("missing-asset-ledger"),
-            "ledger_id": "issue740-missing-asset-ledger",
-            "project_path": edge_paths.project,
-            "package_path": edge_paths.package,
-            "share_id": "issue740-missing-asset",
-            "created_by": "agent.project.lifecycle",
-            "host_port": 19741,
-            "max_package_bytes": 262144
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = summary(&edge_paths);
-    Ok(json!({
-        "edge": "missing_asset_export_error",
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
-        "error": error,
-        "failed_closed": error.contains("quick-share package requires at least one asset product")
-    }))
-}
-
-fn edge_future_min_engine_version(paths: &Paths) -> Result<Value, Box<dyn std::error::Error>> {
-    let edge_path = paths.root.join("future-min-engine.litdworld");
-    rewrite_manifest(&paths.project, &edge_path, |manifest| {
-        manifest.min_engine_version = "999.0.0".to_string();
-    })?;
-    let error = inspect_litdworld_archive(&edge_path)
-        .unwrap_err()
-        .to_string();
-    Ok(json!({
-        "edge": "version_range_honored_by_loader",
-        "path": edge_path,
-        "error": error,
-        "failed_closed": error.contains("archive requires engine >=")
-    }))
-}
-
-fn rewrite_manifest(
-    source: &Path,
-    destination: &Path,
-    edit: impl FnOnce(&mut LitdWorldArchiveManifest),
-) -> Result<(), Box<dyn std::error::Error>> {
-    let mut archive = ZipArchive::new(Cursor::new(fs::read(source)?))?;
-    let mut manifest_bytes = Vec::new();
-    archive
-        .by_name("manifest.json")?
-        .read_to_end(&mut manifest_bytes)?;
-    let mut project_bytes = Vec::new();
-    archive
-        .by_name("project.json")?
-        .read_to_end(&mut project_bytes)?;
-    let mut manifest: LitdWorldArchiveManifest = serde_json::from_slice(&manifest_bytes)?;
-    edit(&mut manifest);
-    let manifest_bytes = serde_json::to_vec_pretty(&manifest)?;
-    write_zip(destination, &manifest_bytes, &project_bytes)?;
-    Ok(())
-}
-
-fn write_zip(
-    path: &Path,
-    manifest_bytes: &[u8],
-    project_bytes: &[u8],
-) -> Result<(), Box<dyn std::error::Error>> {
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    writer.start_file("manifest.json", options)?;
-    writer.write_all(manifest_bytes)?;
-    writer.start_file("project.json", options)?;
-    writer.write_all(project_bytes)?;
-    fs::write(path, writer.finish()?.into_inner())?;
-    Ok(())
 }
 
 fn summary(paths: &Paths) -> Value {

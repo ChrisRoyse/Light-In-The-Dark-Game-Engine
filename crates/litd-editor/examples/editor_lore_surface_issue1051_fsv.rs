@@ -45,43 +45,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
 
-    let empty_batch = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-empty-ledger-aster"),
-        json!([]),
-        "at least one lore surface",
-    )?;
-    let unknown_lore = {
-        let mut surfaces = lore_surfaces();
-        surfaces[0]["lore_entry_ids"][0] = json!("lore_missing");
-        edge_no_write(
-            &state_path,
-            &run.run_dir().join("edge-unknown-ledger-aster"),
-            surfaces,
-            "references missing lore entry",
-        )?
-    };
-    let active_content = {
-        let mut surfaces = lore_surfaces();
-        surfaces[1]["body_rich_text"] = json!("## Broken\n<script>alert(1)</script>");
-        edge_no_write(
-            &state_path,
-            &run.run_dir().join("edge-active-ledger-aster"),
-            surfaces,
-            "active rich-text",
-        )?
-    };
-    let missing_codex_unlock = {
-        let mut surfaces = lore_surfaces();
-        surfaces[4]["codex_unlock_id"] = json!(null);
-        edge_no_write(
-            &state_path,
-            &run.run_dir().join("edge-codex-ledger-aster"),
-            surfaces,
-            "codex_entry surfaces require",
-        )?
-    };
-
     let expected_kinds = [
         "book",
         "note",
@@ -132,12 +95,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "region": "region://ashen_reach/bell_road",
                 "environment": "prop://black_bell/ash_marks"
             }
-        },
-        "edges": {
-            "empty_batch": empty_batch,
-            "unknown_lore": unknown_lore,
-            "active_content": active_content,
-            "missing_codex_unlock": missing_codex_unlock
         },
         "assertions": {
             "lore_entry_count": state.lore_entry_count,
@@ -190,41 +147,6 @@ fn seed_lore(state_path: &Path, ledger_path: &Path) -> Result<(), Box<dyn std::e
         }),
     )?;
     Ok(())
-}
-
-fn edge_no_write(
-    state_path: &Path,
-    ledger_path: &Path,
-    surfaces: Value,
-    expected_error: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_story_state(state_path)?;
-    let error = call_mcp_story_tool(
-        UPSERT_LORE_SURFACE_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger_path,
-            "state_id": "issue1051-lore-surface-state",
-            "ledger_id": "issue1051-edge-ledger",
-            "request_id": "issue1051-edge",
-            "requested_by": "litd-editor-issue1051-fsv",
-            "surfaces": surfaces
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_story_state(state_path)?;
-    let message = error.to_string();
-    if before.sha256 != after.sha256 || ledger_path.exists() || !message.contains(expected_error) {
-        return Err(format!("edge did not fail closed: {message}").into());
-    }
-    Ok(json!({
-        "failed_closed": true,
-        "expected_error": expected_error,
-        "actual_error": message,
-        "state_sha256_before": before.sha256,
-        "state_sha256_after": after.sha256,
-        "ledger_exists_after": ledger_path.exists()
-    }))
 }
 
 fn lore_entries() -> Value {

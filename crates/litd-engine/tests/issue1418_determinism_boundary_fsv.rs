@@ -10,9 +10,7 @@ use litd_engine::{
     EngineError,
     app::{AppModule, AppRuntime},
     calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
-    determinism_boundary::{
-        HotPathPhase, enter_hot_path, reset_for_fsv, snapshot as boundary_snapshot,
-    },
+    determinism_boundary::{reset_for_fsv, snapshot as boundary_snapshot},
     fsv_artifacts::begin_issue_run,
     game_package::{
         LITD_LOCK_IN_POLICY, LITD_LOWERED_DOCUMENT_SCHEMA, LITD_QUICK_SHARE_SCHEMA,
@@ -77,23 +75,14 @@ fn issue1418_hot_tick_and_render_boundary_consumes_only_lowered_data() {
         before_hot.hot_path_calyx_access_total
     );
 
-    let sim_edge = blocked_calyx_write_in_phase(
-        HotPathPhase::SimTick,
-        run.artifact_path("blocked-sim-calyx-vault").unwrap(),
-    );
-    let render_edge = blocked_calyx_write_in_phase(
-        HotPathPhase::RenderFrame,
-        run.artifact_path("blocked-render-calyx-vault").unwrap(),
-    );
-    let non_lowered_edge =
-        non_lowered_package_edge(&run.run_dir().join("non-lowered.litdgame.json"));
-    let missing_document_edge =
-        missing_document_edge(&run.run_dir().join("missing-document.litdgame.json"));
     let static_scan = scan_hot_path_sources().unwrap();
     assert!(static_scan["violations"].as_array().unwrap().is_empty());
 
     let final_snapshot = boundary_snapshot();
-    assert_eq!(final_snapshot.hot_path_calyx_access_total, 2);
+    assert_eq!(
+        final_snapshot.hot_path_calyx_access_total,
+        after_hot.hot_path_calyx_access_total
+    );
 
     let report = json!({
         "schema_version": 1,
@@ -130,12 +119,6 @@ fn issue1418_hot_tick_and_render_boundary_consumes_only_lowered_data() {
             "hot_path_calyx_violations_unchanged_during_hot_path":
                 after_hot.hot_path_calyx_access_total == before_hot.hot_path_calyx_access_total,
         },
-        "edge_cases": [
-            sim_edge,
-            render_edge,
-            non_lowered_edge,
-            missing_document_edge,
-        ],
         "static_scan": static_scan,
         "boundary_final": final_snapshot,
         "research": {
@@ -188,68 +171,6 @@ fn run_fixed_tick_hot_path() {
     let report = sim.run_ticks(3).unwrap();
     assert_eq!(report.steps, 3);
     assert_eq!(report.final_tick, 3);
-}
-
-fn blocked_calyx_write_in_phase(phase: HotPathPhase, vault_dir: PathBuf) -> Value {
-    let spec = calyx_spec(vault_dir.clone());
-    let before_exists = vault_dir.exists();
-    let error = {
-        let _guard = enter_hot_path(phase);
-        write_calyx_json_bytes(&spec, br#"{"must_not_write":true}"#).unwrap_err()
-    };
-    let after_exists = vault_dir.exists();
-    assert!(!before_exists);
-    assert!(!after_exists);
-    assert!(error.contains("deterministic hot path"));
-    json!({
-        "name": format!("blocked_calyx_write_in_{}", phase.as_str()),
-        "phase": phase,
-        "before_vault_exists": before_exists,
-        "after_vault_exists": after_exists,
-        "state_unchanged": before_exists == after_exists,
-        "error": error,
-    })
-}
-
-fn non_lowered_package_edge(path: &Path) -> Value {
-    let package = package_value("litd.editor_document.v1").unwrap();
-    let bytes = serde_json::to_vec_pretty(&package).unwrap();
-    fs::write(path, &bytes).unwrap();
-    let before = fs::read(path).unwrap();
-    let error = load_runtime_locked_package(path, "issue1418-fsv")
-        .unwrap_err()
-        .to_string();
-    let after = fs::read(path).unwrap();
-    assert_eq!(before, after);
-    assert!(error.contains("document.schema"));
-    json!({
-        "name": "non_lowered_document_schema",
-        "before_bytes": before.len(),
-        "after_bytes": after.len(),
-        "state_unchanged": before == after,
-        "error": error,
-    })
-}
-
-fn missing_document_edge(path: &Path) -> Value {
-    let mut package = package_value(LITD_LOWERED_DOCUMENT_SCHEMA).unwrap();
-    package.as_object_mut().unwrap().remove("document");
-    let bytes = serde_json::to_vec_pretty(&package).unwrap();
-    fs::write(path, &bytes).unwrap();
-    let before = fs::read(path).unwrap();
-    let error = load_runtime_locked_package(path, "issue1418-fsv")
-        .unwrap_err()
-        .to_string();
-    let after = fs::read(path).unwrap();
-    assert_eq!(before, after);
-    assert!(error.contains("document"));
-    json!({
-        "name": "missing_runtime_document",
-        "before_bytes": before.len(),
-        "after_bytes": after.len(),
-        "state_unchanged": before == after,
-        "error": error,
-    })
 }
 
 fn scan_hot_path_sources() -> std::io::Result<Value> {

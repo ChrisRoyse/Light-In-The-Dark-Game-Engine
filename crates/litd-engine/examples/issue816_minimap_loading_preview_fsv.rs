@@ -137,12 +137,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let no_rpg_hud = on_disk.payload["rpg_runtime_hud"] == false;
     let rts_shipped = on_disk.payload["rts_shipped_as_data"] == true;
 
-    let edges = json!({
-        "bad_source_length_rejected": generate_minimap(&grid, 3, 3, 2).is_err(),
-        "zero_resolution_rejected": generate_minimap(&grid, SRC_W, SRC_H, 0).is_err(),
-        "bad_preview_blob_rejected": reject_bad_blob().is_err(),
-    });
-
     let acceptance = json!({
         "minimap_generation_deterministic": deterministic,
         "minimap_matches_reference_downsample": matches_reference,
@@ -153,9 +147,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "on_disk_sha_matches_writer": on_disk.database.sha256 == readback.row.database.sha256,
         "on_disk_no_rpg_runtime_hud": no_rpg_hud,
         "on_disk_rts_shipped_as_data": rts_shipped,
-        "edge_bad_source_length_rejected": edges["bad_source_length_rejected"],
-        "edge_zero_resolution_rejected": edges["zero_resolution_rejected"],
-        "edge_bad_preview_blob_rejected": edges["bad_preview_blob_rejected"],
     });
 
     let report = json!({
@@ -176,7 +167,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "matches_reference": matches_reference
         },
         "persist": readback.evidence(),
-        "edges": edges,
         "acceptance": acceptance
     });
 

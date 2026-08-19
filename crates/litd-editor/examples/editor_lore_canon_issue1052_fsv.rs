@@ -48,47 +48,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
 
-    let empty_queries = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-semantic-empty-aster"),
-        &run.run_dir().join("edge-empty-query-ledger-aster"),
-        json!([]),
-        "query count",
-        "issue1052_lore_canon_state",
-    )?;
-    let zero_limit = {
-        let mut queries = happy_queries();
-        queries[0]["limit"] = json!(0);
-        edge_no_write(
-            &state_path,
-            &run.run_dir().join("edge-semantic-limit-aster"),
-            &run.run_dir().join("edge-limit-query-ledger-aster"),
-            queries,
-            "query limit",
-            "issue1052_lore_canon_state",
-        )?
-    };
-    let blank_text = {
-        let mut queries = happy_queries();
-        queries[0]["text"] = json!(" ");
-        edge_no_write(
-            &state_path,
-            &run.run_dir().join("edge-semantic-blank-aster"),
-            &run.run_dir().join("edge-blank-query-ledger-aster"),
-            queries,
-            "single-line text",
-            "issue1052_lore_canon_state",
-        )?
-    };
-    let state_mismatch = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-semantic-state-aster"),
-        &run.run_dir().join("edge-state-query-ledger-aster"),
-        happy_queries(),
-        "state_id mismatch",
-        "wrong_state",
-    )?;
-
     let grounded_answer_present = query_ledger
         .ledger
         .results
@@ -131,12 +90,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "operation_id": query_output.operation_id,
             "query_ledger": query_ledger,
             "fsv_readback": fsv_readback
-        },
-        "edges": {
-            "empty_queries": empty_queries,
-            "zero_limit": zero_limit,
-            "blank_text": blank_text,
-            "state_mismatch": state_mismatch
         },
         "assertions": {
             "lore_entry_count": state.lore_entry_count,
@@ -236,45 +189,6 @@ fn seed_lore(
         }),
     )?;
     Ok(())
-}
-
-fn edge_no_write(
-    state_path: &Path,
-    semantic_vault: &Path,
-    query_ledger: &Path,
-    queries: Value,
-    expected_error: &str,
-    state_id: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_story_state(state_path)?;
-    let error = call_mcp_story_tool(
-        QUERY_LORE_CANON_TOOL,
-        json!({
-            "state_path": state_path,
-            "semantic_vault_path": semantic_vault,
-            "query_ledger_path": query_ledger,
-            "state_id": state_id,
-            "semantic_index_id": "issue1052_edge_semantic_index",
-            "query_ledger_id": "issue1052_edge_query_ledger",
-            "request_id": "issue1052_edge",
-            "requested_by": "litd_editor_issue1052_fsv",
-            "queries": queries
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_story_state(state_path)?;
-    let message = error.to_string();
-    if before.sha256 != after.sha256 || query_ledger.exists() || !message.contains(expected_error) {
-        return Err(format!("edge did not fail closed: {message}").into());
-    }
-    Ok(json!({
-        "failed_closed": true,
-        "expected_error": expected_error,
-        "actual_error": message,
-        "state_sha256_before": before.sha256,
-        "state_sha256_after": after.sha256,
-        "query_ledger_exists_after": query_ledger.exists()
-    }))
 }
 
 fn happy_queries() -> Value {

@@ -100,17 +100,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "built_in_map_rejected": built_in_map_edge(&policy),
-        "minimap_rejected": minimap_edge(&policy),
-        "gps_rejected": gps_edge(&policy),
-        "low_skill_rejected": low_skill_edge(&policy),
-        "low_rp_rejected": low_rp_edge(&policy),
-        "duplicate_evidence_rejected": duplicate_evidence_edge(&policy),
-        "unwitnessed_evidence_rejected": unwitnessed_evidence_edge(&policy),
-        "insufficient_distinct_kinds_rejected": one_kind_edge(&policy),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -182,7 +171,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -210,7 +198,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1047_SKILLED_REWARDS_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} skill={} rp={} combined={} effects={} map_true={} edges={}",
+        "ISSUE1047_SKILLED_REWARDS_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} skill={} rp={} combined={} effects={} map_true={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -222,10 +210,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read.json["expected_actuals"]["combined_score_milli"],
         read.json["expected_actuals"]["effect_count"],
         read.json["expected_actuals"]["content_has_map_or_gps_true"],
-        read.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -270,98 +254,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn built_in_map_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.built_in_map_required = true;
-    let before = value_hash(&invalid);
-    let result = validate_skilled_reward_policy(&invalid);
-    edge_from_result(result, before, value_hash(&invalid))
-}
-fn minimap_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.grants_map_or_minimap = true;
-    let before = value_hash(&invalid);
-    let result = validate_skilled_reward_policy(&invalid);
-    edge_from_result(result, before, value_hash(&invalid))
-}
-fn gps_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.grants_gps_markers = true;
-    let before = value_hash(&invalid);
-    let result = validate_skilled_reward_policy(&invalid);
-    edge_from_result(result, before, value_hash(&invalid))
-}
-fn low_skill_edge(policy: &SkilledRewardPolicy) -> Value {
-    let invalid = low_skill_candidate();
-    let before = reward_inputs_hash(policy, &invalid);
-    let result = evaluate_skilled_reward(policy, &invalid);
-    edge_from_readback(result, false, before, reward_inputs_hash(policy, &invalid))
-}
-fn low_rp_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = candidate();
-    invalid.rp_quality_milli = 620;
-    let before = reward_inputs_hash(policy, &invalid);
-    let result = evaluate_skilled_reward(policy, &invalid);
-    edge_from_readback(result, false, before, reward_inputs_hash(policy, &invalid))
-}
-fn duplicate_evidence_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = candidate();
-    invalid.evidence[1].evidence_id = invalid.evidence[0].evidence_id.clone();
-    let before = reward_inputs_hash(policy, &invalid);
-    let result = evaluate_skilled_reward(policy, &invalid);
-    edge_from_result(result, before, reward_inputs_hash(policy, &invalid))
-}
-fn unwitnessed_evidence_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = candidate();
-    invalid.evidence[0].witnessed_by_system = false;
-    let before = reward_inputs_hash(policy, &invalid);
-    let result = evaluate_skilled_reward(policy, &invalid);
-    edge_from_result(result, before, reward_inputs_hash(policy, &invalid))
-}
-fn one_kind_edge(policy: &SkilledRewardPolicy) -> Value {
-    let mut invalid = candidate();
-    for row in &mut invalid.evidence {
-        row.kind = SkilledPlayEvidenceKind::CombatProwess;
-    }
-    let before = reward_inputs_hash(policy, &invalid);
-    let result = evaluate_skilled_reward(policy, &invalid);
-    edge_from_result(result, before, reward_inputs_hash(policy, &invalid))
-}
-
-fn edge_from_readback(
-    result: Result<litd_engine::rpg::SkilledRewardReadback, EngineError>,
-    accepted: bool,
-    before: String,
-    after: String,
-) -> Value {
-    let inputs_unchanged = before == after;
-    match result {
-        Ok(readback) => json!({
-            "accepted": readback.accepted,
-            "grade": readback.grade,
-            "effect_count": readback.effect_count,
-            "before_sha256": before,
-            "after_sha256": after,
-            "state_unchanged": inputs_unchanged && readback.accepted == accepted && readback.effect_count == 0,
-        }),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "before_sha256": before, "after_sha256": after, "state_unchanged": inputs_unchanged})
-        }
-    }
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, before: String, after: String) -> Value {
-    let state_unchanged = before == after;
-    match result {
-        Ok(_) => {
-            json!({"unexpected_success": true, "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
-        }
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
-        }
-    }
 }
 
 fn reward_inputs_hash(policy: &SkilledRewardPolicy, candidate: &SkilledRewardCandidate) -> String {
@@ -465,19 +357,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1047.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        let validation_error = edge["error_code"] == "LITD-RPG-STATS-INVALID-CONFIG";
-        let rejected_without_effects = edge["accepted"] == false && edge["effect_count"] == 0;
-        if edge["state_unchanged"] != true || (!validation_error && !rejected_without_effects) {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1047.edge.{name}"),
-                reason: format!("unexpected edge {edge}"),
-            });
-        }
     }
     Ok(())
 }

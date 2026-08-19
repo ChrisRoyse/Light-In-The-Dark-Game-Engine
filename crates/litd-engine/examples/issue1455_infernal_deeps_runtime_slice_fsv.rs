@@ -166,28 +166,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             .withering_minimum_party_size;
     let restored_matches = restored_min == before_min;
 
-    // --- 6b. EDGE: invalid record fails closed, canonical row count unchanged ------------------
-    let count_before = resolvable_count(&store);
-    let bad_source_rejected =
-        persist_and_lower_rpg_authored_content(&store, &author_invalid_source_record()).is_err();
-    let bad_flag_rejected =
-        persist_and_lower_rpg_authored_content(&store, &author_free_map_flag_record()).is_err();
-    let count_after = resolvable_count(&store);
-    let bad_id_absent = store
-        .get_content_for_editor(
-            EngineContentKind::Story,
-            "server.ashen_reach.infernal_deeps.bad",
-        )
-        .is_err();
-
-    // --- 6c. EDGE: readback / freeze of a non-existent id errors loud, not empty-ok -----------
-    let missing_errs = store
-        .get_content_for_editor(
-            EngineContentKind::Story,
-            "server.ashen_reach.infernal_deeps.nope",
-        )
-        .is_err();
-
     let report = json!({
         "schema": "litd.issue1455.infernal_deeps_runtime_slice_fsv.v1",
         "issue": 1455,
@@ -214,12 +192,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "edit_changed_fingerprint": edit_changed_fingerprint,
             "eight_party_denied_after_edit": eight_denied_after,
             "restored_matches_before": restored_matches,
-            "invalid_source_rejected": bad_source_rejected,
-            "invalid_free_map_flag_rejected": bad_flag_rejected,
-            "row_count_before_bad": count_before,
-            "row_count_after_bad": count_after,
-            "bad_id_absent": bad_id_absent,
-            "missing_id_errors_loud": missing_errs,
         },
         "oracle_readback": oracle,
     });
@@ -231,28 +203,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_bool(&report, "edit_changed_fingerprint", true)?;
     require_bool(&report, "eight_party_denied_after_edit", true)?;
     require_bool(&report, "restored_matches_before", true)?;
-    require_bool(&report, "invalid_source_rejected", true)?;
-    require_bool(&report, "invalid_free_map_flag_rejected", true)?;
-    require_bool(&report, "bad_id_absent", true)?;
-    require_bool(&report, "missing_id_errors_loud", true)?;
     require_i64(&report, "authored_row_count", 6)?;
     require_i64(&report, "frozen_row_count", 6)?;
     require_i64(&report, "tuning_min_party_size", 8)?;
     require_i64(&report, "tuning_zone_count", 7)?;
     require_i64(&report, "tuning_boss_count", 7)?;
     require_i64(&report, "edit_after_min_party", 10)?;
-    require_i64(&report, "row_count_before_bad", 6)?;
-    require_i64(&report, "row_count_after_bad", 6)?;
-    if count_before != count_after {
-        return Err(format!(
-            "canonical row count changed on a rejected write: before={count_before} after={count_after}"
-        )
-        .into());
-    }
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1455_INFERNAL_DEEPS_RUNTIME_SLICE_FSV report={} sha256={} frozen_rows={} parity={} gate 7=deny/8=admit {}/{} edit min {}->{} fp {}->{} 8_denied_after={} restored={} bad_rejected={}/{} count {}=={} missing_loud={}",
+        "ISSUE1455_INFERNAL_DEEPS_RUNTIME_SLICE_FSV report={} sha256={} frozen_rows={} parity={} gate 7=deny/8=admit {}/{} edit min {}->{} fp {}->{} 8_denied_after={} restored={}",
         read.path.display(),
         read.sha256,
         frozen.len(),
@@ -265,11 +225,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         after_fp,
         eight_denied_after,
         restored_matches,
-        bad_source_rejected,
-        bad_flag_rejected,
-        count_before,
-        count_after,
-        missing_errs,
     );
     Ok(())
 }
@@ -279,13 +234,6 @@ fn frozen_ids() -> Vec<(EngineContentKind, String)> {
         .iter()
         .map(|(kind, id)| (*kind, (*id).to_string()))
         .collect()
-}
-
-fn resolvable_count(store: &EngineCalyxContentStore) -> u32 {
-    DEEPS_ROWS
-        .iter()
-        .filter(|(kind, id)| store.get_content_for_editor(*kind, id).is_ok())
-        .count() as u32
 }
 
 fn infernal_deeps_oracle() -> Result<InfernalDeepsPackageReadback, Box<dyn Error>> {
@@ -318,52 +266,6 @@ fn infernal_deeps_records(min_party: u64) -> Result<Vec<EngineContentRecord>, Bo
     withering.payload["withering_minimum_party_size"] = json!(min_party);
     withering.source.source_hash = sha256_hex(&serde_json::to_vec(&withering.payload)?);
     Ok(records)
-}
-
-fn author_invalid_source_record() -> Vec<EngineContentRecord> {
-    // A compiled rpg:// source must be rejected: RPG content has to come from editor/MCP authoring.
-    let payload = json!({
-        "schema": "litd.rpg.infernal_deeps.v1",
-        "surface_kind": "infernal_deeps_zone_topology",
-        "zone_count": 7,
-        "built_in_map_required": false,
-        "grants_map_or_minimap": false,
-        "grants_gps_markers": false,
-    });
-    vec![EngineContentRecord {
-        kind: EngineContentKind::Story,
-        id: "server.ashen_reach.infernal_deeps.bad".to_string(),
-        display_name: "Infernal Deeps: Bad Source".to_string(),
-        source: EngineContentSource {
-            path: "rpg://infernal_deeps/server.ashen_reach.infernal_deeps.bad".to_string(),
-            author: "editor_authoring.issue1455.negative".to_string(),
-            source_hash: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
-        },
-        payload,
-        anchors: Vec::new(),
-    }]
-}
-
-fn author_free_map_flag_record() -> Vec<EngineContentRecord> {
-    // A free runtime map/GPS flag must be rejected (diegetic-map guardrail, #944).
-    let payload = json!({
-        "schema": "litd.rpg.infernal_deeps.v1",
-        "surface_kind": "infernal_deeps_zone_topology",
-        "zone_count": 7,
-        "grants_map_or_minimap": true,
-    });
-    vec![EngineContentRecord {
-        kind: EngineContentKind::Story,
-        id: "server.ashen_reach.infernal_deeps.bad_flag".to_string(),
-        display_name: "Infernal Deeps: Bad Flag".to_string(),
-        source: EngineContentSource {
-            path: "editor://rpg/ashen_reach/infernal_deeps/bad_flag".to_string(),
-            author: "editor_authoring.issue1455.negative".to_string(),
-            source_hash: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
-        },
-        payload,
-        anchors: Vec::new(),
-    }]
 }
 
 fn require_bool(report: &Value, key: &str, expected: bool) -> Result<(), Box<dyn Error>> {

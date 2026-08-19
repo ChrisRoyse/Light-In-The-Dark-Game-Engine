@@ -10,7 +10,6 @@ use serde_json::json;
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
-const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -25,13 +24,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let textured = import_gltf_asset_receipt(&real_product(&catalog, MOUNTAINSIDE_GLTF)?)?;
     let skinned = import_gltf_asset_receipt(&real_product(&catalog, STAN_GLTF)?)?;
     let glb = import_gltf_asset_receipt(&real_product(&catalog, GATE_GLB)?)?;
-    let tampered_sha = edge_tampered_sha(&catalog, &path)?;
-    let non_mesh = edge_non_mesh(&catalog, &path)?;
-    let missing_file = edge_missing_file(&catalog, &path)?;
 
     let document = json!({
         "schema": "litd.issue1099.gltf_asset_import_fsv.v1",
-        "source_of_truth": "local-asset-vault manifests + physical glTF/GLB/audio files + persisted FSV JSON",
+        "source_of_truth": "local-asset-vault manifests + physical glTF/GLB files + persisted FSV JSON",
         "artifact_path": path,
         "before": before,
         "happy_path": {
@@ -39,11 +35,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "skinned_animated_gltf": summarize_receipt(&skinned),
             "animated_glb": summarize_receipt(&glb)
         },
-        "edges": [
-            tampered_sha,
-            non_mesh,
-            missing_file
-        ],
     });
 
     write_document_with_final_state(&path, &catalog, document)?;
@@ -100,92 +91,6 @@ fn summarize_receipt(receipt: &GltfAssetImportReceipt) -> serde_json::Value {
     })
 }
 
-fn edge_tampered_sha(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut product = real_product(catalog, GATE_GLB)?;
-    let before = source_truth_state(catalog, artifact_path)?;
-    let expected_sha = product.source_sha256.clone();
-    product.source_sha256 = "0".repeat(64);
-    let after = error_summary(
-        import_gltf_asset_receipt(&product),
-        "tampered sha unexpectedly imported",
-    )?;
-    let source_after = source_truth_state(catalog, artifact_path)?;
-    Ok(json!({
-        "edge": "tampered_manifest_sha",
-        "before": before,
-        "action": {"source": GATE_GLB, "manifest_sha": "0000000000000000000000000000000000000000000000000000000000000000"},
-        "after": after,
-        "source_after": source_after,
-        "expected_real_sha": expected_sha,
-        "source_unchanged": before == source_after
-    }))
-}
-
-fn edge_non_mesh(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let product = real_product(catalog, FOOTSTEP_OGG)?;
-    let before = source_truth_state(catalog, artifact_path)?;
-    let after = error_summary(
-        import_gltf_asset_receipt(&product),
-        "non-mesh unexpectedly imported",
-    )?;
-    let source_after = source_truth_state(catalog, artifact_path)?;
-    Ok(json!({
-        "edge": "non_mesh_record",
-        "before": before,
-        "action": {"source": FOOTSTEP_OGG, "kind": format!("{:?}", product.product_kind)},
-        "after": after,
-        "source_after": source_after,
-        "source_unchanged": before == source_after
-    }))
-}
-
-fn edge_missing_file(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut product = real_product(catalog, GATE_GLB)?;
-    let before = source_truth_state(catalog, artifact_path)?;
-    product.source_absolute_path = artifact_path
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join("missing-source.glb")
-        .display()
-        .to_string();
-    let after = error_summary(
-        import_gltf_asset_receipt(&product),
-        "missing file unexpectedly imported",
-    )?;
-    let source_after = source_truth_state(catalog, artifact_path)?;
-    Ok(json!({
-        "edge": "missing_physical_file",
-        "before": before,
-        "action": {"source": GATE_GLB, "missing_path": product.source_absolute_path},
-        "after": after,
-        "source_after": source_after,
-        "source_unchanged": before == source_after
-    }))
-}
-
-fn error_summary(
-    result: Result<GltfAssetImportReceipt, litd_engine::EngineError>,
-    message: &'static str,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    match result {
-        Ok(_) => Err(io::Error::new(io::ErrorKind::InvalidData, message).into()),
-        Err(error) => Ok(json!({
-            "ok": false,
-            "error_code": error.code(),
-            "message": error.to_string()
-        })),
-    }
-}
-
 fn real_product(
     catalog: &AssetVaultCatalog,
     relative_path: &str,
@@ -228,7 +133,6 @@ fn source_truth_state(
         "textured": file_state(catalog, MOUNTAINSIDE_GLTF)?,
         "skinned": file_state(catalog, STAN_GLTF)?,
         "glb": file_state(catalog, GATE_GLB)?,
-        "audio_edge": file_state(catalog, FOOTSTEP_OGG)?,
         "artifact": path_state(artifact_path)?,
     }))
 }

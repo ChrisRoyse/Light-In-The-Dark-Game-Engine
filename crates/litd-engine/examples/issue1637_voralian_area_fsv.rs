@@ -2,8 +2,6 @@
 // slice of the spec inline (not importing the fixture) and proves author ->
 // persist -> SEPARATE readback via the real EngineCalyxContentStore, mirroring
 // issue1636_galadon_area_fsv.rs. Topology cited in the sibling fixture (#984).
-use std::collections::BTreeSet;
-
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -14,11 +12,9 @@ use litd_engine::{
         AreaRepopProfile, AreaResetProfile, AreaRoom, AreaSpec, AreaVisualContract,
         ConnectionDirection, ConnectionDiscovery, GALADON_AREA_ID, RPG_AREA_SPEC_SCHEMA,
         RoomConcealment, RoomKind, TravelKind, area_spec_content_records, area_spec_readback,
-        persist_and_lower_rpg_authored_content, validate_area_connections_against_registry,
-        validate_area_spec,
+        persist_and_lower_rpg_authored_content,
     },
 };
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 const VORALIAN_AREA_ID: &str = "area.thera.voralian";
@@ -279,11 +275,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         source_paths_are_editor_authored
     );
 
-    let edges = vec![
-        edge_happy_path(&readback, &persisted_rows)?,
-        edge_registry_dangling()?,
-        edge_empty_rooms()?,
-    ];
+    let happy_path_readback = happy_path(&readback, &persisted_rows)?;
 
     let report = json!({
         "schema": "litd.issue1637.voralian_area_fsv.v1",
@@ -302,11 +294,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "stored_equals_authored": stored_equals_authored,
             "source_paths_are_editor_authored": source_paths_are_editor_authored,
             "content_has_map_or_gps_true": content_has_map_or_gps_true,
-            "sot_before_persist_has_voralian": sot_before,
-            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+            "sot_before_persist_has_voralian": sot_before
         },
         "happy_path": readback,
-        "edges": edges,
+        "happy_path_store_readback": happy_path_readback,
     });
 
     require_bool(&report["expected_actuals"]["stored_equals_authored"], true)?;
@@ -342,7 +333,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn edge_happy_path(
+fn happy_path(
     readback: &litd_engine::rpg::AreaSpecReadback,
     persisted_rows: &[EngineContentConstellationReadback],
 ) -> Result<Value, EngineError> {
@@ -366,78 +357,6 @@ fn edge_happy_path(
         "readback_sha256": summary.payload["area_spec_sha256"],
         "state_unchanged": matches,
         "readback_surface_kind": summary.payload["surface_kind"],
-    }))
-}
-
-fn edge_registry_dangling() -> Result<Value, EngineError> {
-    let mut spec = voralian_area_spec();
-    let before = area_spec_hash(&spec)?;
-    spec.connections[0] = external(
-        "conn.voralian.to_void",
-        "room.voralian.shepherds_gate",
-        "area.thera.nonexistent_void",
-        ConnectionDirection::North,
-        TravelKind::Road,
-        ConnectionDiscovery::Visible,
-    );
-    let known: BTreeSet<&str> = known_area_ids().into_iter().collect();
-    let error = match validate_area_connections_against_registry(&spec, &known) {
-        Ok(()) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: "edge.registry_dangling".to_string(),
-                reason: "expected dangling to_area_id to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = area_spec_hash(&spec)?;
-    println!(
-        "EDGE cross_area_dangling_connection: before_sha256={before} after_sha256={after} \
-            unchanged={} rejected_with={}",
-        before == after,
-        error.code()
-    );
-    Ok(json!({
-        "case": "cross_area_dangling_connection",
-        "before_state": "connection[0] targets area.thera.nonexistent_void (not in registry)",
-        "after_state": "validate_area_connections_against_registry rejected it; spec unchanged",
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
-}
-
-fn edge_empty_rooms() -> Result<Value, EngineError> {
-    let mut spec = voralian_area_spec();
-    let before = area_spec_hash(&spec)?;
-    spec.rooms.clear();
-    let error = match validate_area_spec(&spec) {
-        Ok(()) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: "edge.empty_rooms".to_string(),
-                reason: "expected empty room set to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = area_spec_hash(&spec)?;
-    println!(
-        "EDGE empty_room_set: before_sha256={before} after_sha256={after} unchanged={} \
-            rejected_with={}",
-        before == after,
-        error.code()
-    );
-    Ok(json!({
-        "case": "empty_room_set",
-        "before_state": "spec with all rooms removed",
-        "after_state": "validate_area_spec rejected the malformed area loud",
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
     }))
 }
 

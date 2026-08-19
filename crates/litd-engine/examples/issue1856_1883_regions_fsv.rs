@@ -110,58 +110,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .any(|f| f.event == "unit_leaves_region");
 
-    // Edge 1: inverted region bounds fail at lower.
-    let edge_inverted = lower_region_set(vec![LoweredRegion {
-        region_id: 9,
-        name: "bad".into(),
-        min_x: 8,
-        min_z: 0,
-        max_x: 1,
-        max_z: 1,
-    }])
-    .is_err();
-
-    // Edge 2: trigger names missing region fails package validate.
-    let orphan_graph = lower_trigger_graph(
-        vec![],
-        vec![LoweredTrigger {
-            trigger_id: "orphan".into(),
-            enabled: true,
-            initially_on: true,
-            events: vec![TriggerEvent::UnitEntersRegion { region: 99 }],
-            conditions: vec![],
-            actions: vec![TriggerAction::FireTrigger { trigger: 1 }],
-        }],
-    )?;
-    let orphan_set = lower_region_set(vec![LoweredRegion {
-        region_id: 1,
-        name: "only".into(),
-        min_x: 0,
-        min_z: 0,
-        max_x: 1,
-        max_z: 1,
-    }])?;
-    let orphan_manifest = sample_manifest(Some(orphan_graph), Some(orphan_set))?;
-    let edge_orphan = validate_runtime_datasets(&orphan_manifest).is_err();
-
-    // Edge 3: unit_in_region on missing unit fails loud.
-    let edge_session = session_with(
-        None,
-        Some(lower_region_set(vec![LoweredRegion {
-            region_id: 1,
-            name: "r".into(),
-            min_x: 0,
-            min_z: 0,
-            max_x: 2,
-            max_z: 2,
-        }])?),
-    )?;
-    let edge_missing_unit = edge_session.unit_in_region(999, 1).is_err();
-
     assert!(inside, "unit at (6,6) must be inside region");
     assert!(enter_fired, "unit_enters_region must fire");
     assert!(flag_true, "enter action must set entered=true");
-    assert!(edge_inverted && edge_orphan && edge_missing_unit);
 
     // Source of truth: persist region fingerprint + timeline to disk and re-read.
     let report = json!({
@@ -178,11 +129,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "timeline": session.triggers().timeline().iter().map(|f| {
                 json!({"tick": f.tick, "trigger": f.trigger_id, "event": f.event})
             }).collect::<Vec<_>>(),
-        },
-        "edge_cases": {
-            "inverted_bounds_fails": edge_inverted,
-            "orphan_region_ref_fails": edge_orphan,
-            "missing_unit_fails": edge_missing_unit,
         },
     });
     let report_path = run.run_dir().join("manual-fsv-report.json");

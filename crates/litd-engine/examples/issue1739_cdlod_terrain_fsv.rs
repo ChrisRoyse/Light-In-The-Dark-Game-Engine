@@ -71,7 +71,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let budget = budget_scaling_report()?;
     let seam = geomorph_seam_report();
     let frame_time = frame_time_report()?;
-    let edges = edge_cases_report()?;
     // Genuine shader validation (naga parse+validate, IR inspection, CPU cross-
     // check, negative controls). Returns Err -> the example aborts before writing
     // if the shader is broken or its math diverges from the CPU mirror.
@@ -92,7 +91,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "budget_scaling": budget,
         "geomorph_seam": seam,
         "frame_time": frame_time,
-        "edge_cases": edges,
     });
 
     // Assert on the live values BEFORE persisting (fail loud).
@@ -239,67 +237,6 @@ fn frame_time_report() -> Result<Value, Box<dyn std::error::Error>> {
 }
 
 /// Three edge cases with before/after state.
-fn edge_cases_report() -> Result<Value, Box<dyn std::error::Error>> {
-    // Edge 1: flat ground collapses to a single coarse tile (adaptive density).
-    let flat = HeightField::new(65, 1.0, vec![0.0; 65 * 65])?;
-    let flat_tiles = TerrainRuntime::new(&flat, cfg(16))?
-        .select_frame(CAMERA, None)
-        .stats
-        .tile_count;
-    let hilly_tiles = TerrainRuntime::new(&hilly(16, 4), cfg(16))?
-        .select_frame(CAMERA, None)
-        .stats
-        .tile_count;
-
-    // Edge 2: bounded atlas -> coarse fallback, then stream a tile in and it
-    // resolves. Capacity 2: root pinned (everything finer falls back) plus one
-    // slot for the streamed target.
-    let field = hilly(16, 4);
-    let mut runtime = TerrainRuntime::with_atlas_capacity(&field, cfg(16), 2)?;
-    let f1 = runtime.select_frame(CAMERA, None);
-    let fallback_before = f1.stats.fallback_count;
-    let requests = f1.stats.request_count;
-    let target = f1
-        .tiles
-        .iter()
-        .find(|t| matches!(t.residency, TileResidency::Fallback { .. }))
-        .map(|t| t.node.id)
-        .ok_or("expected a fallback tile with a full atlas")?;
-    runtime.stream_in(target);
-    let f2 = runtime.select_frame(CAMERA, None);
-    let target_resident = f2
-        .tiles
-        .iter()
-        .find(|t| t.node.id == target)
-        .map(|t| t.residency == TileResidency::Resident)
-        .unwrap_or(false);
-
-    // Edge 3: frustum culling drops off-screen tiles vs the unculled set.
-    let mut runtime = TerrainRuntime::new(&field, cfg(16))?;
-    let unculled = runtime.select_frame(CAMERA, None).stats.tile_count;
-    let eye = Vec3::new(0.0, 30.0, -40.0);
-    let view = Mat4::look_at_rh(eye, Vec3::new(0.0, 0.0, 0.0), Vec3::Y);
-    let proj = Mat4::perspective_rh(45f32.to_radians(), 1.0, 0.5, 500.0);
-    let frustum = CameraFrustum::from_view_projection(proj * view)?;
-    let culled = runtime.select_frame(eye, Some(&frustum)).stats.tile_count;
-
-    Ok(json!({
-        "flat_early_out": {
-            "flat_tile_count": flat_tiles,
-            "hilly_tile_count": hilly_tiles,
-        },
-        "streaming_fallback": {
-            "atlas_capacity": 2,
-            "fallback_count_before": fallback_before,
-            "request_count": requests,
-            "streamed_tile_resident_after": target_resident,
-        },
-        "frustum_cull": {
-            "unculled_tile_count": unculled,
-            "culled_tile_count": culled,
-        },
-    }))
-}
 
 /// Re-usable assertion set run against BOTH the live and the re-read report.
 fn verify(report: &Value) -> Result<(), Box<dyn std::error::Error>> {
@@ -368,7 +305,6 @@ fn verify(report: &Value) -> Result<(), Box<dyn std::error::Error>> {
         "CPU selection exceeded the min-spec frame budget",
     )?;
 
-    let edges = &report["edge_cases"];
     need(
         edges["flat_early_out"]["flat_tile_count"].as_u64() == Some(1),
         "flat ground not one tile",

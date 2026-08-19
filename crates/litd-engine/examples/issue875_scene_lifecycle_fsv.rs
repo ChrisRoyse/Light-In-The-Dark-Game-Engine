@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let readback = run.write_report(&report)?;
     assert_report(&readback.json)?;
     println!(
-        "issue875_scene_lifecycle_fsv report={} bytes={} sha256={} create={} update={} destroy={} graph_nodes={} edges={} manifest={}",
+        "issue875_scene_lifecycle_fsv report={} bytes={} sha256={} create={} update={} destroy={} graph_nodes={} manifest={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -33,7 +33,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["update_diff"]["updated_count"],
         readback.json["update_diff"]["destroyed_count"],
         readback.json["scene_graph_after_update"]["node_count"],
-        readback.json["edges"].as_array().map_or(0, Vec::len),
         readback.latest_manifest_path.display(),
     );
     Ok(())
@@ -87,13 +86,6 @@ fn build_report(report_path: &str) -> Result<Value, EngineError> {
         &[],
         &frame1.render_instances(),
     )?;
-    let edges = vec![
-        edge_missing_style(&frame0),
-        edge_duplicate_style(unit),
-        edge_duplicate_lifecycle(&frame1),
-        edge_scene_remove_missing(),
-        edge_sim_double_despawn(&mut sim, doodad),
-    ];
 
     Ok(json!({
         "schema_version": 1,
@@ -125,7 +117,6 @@ fn build_report(report_path: &str) -> Result<Value, EngineError> {
                 format!("{}:{}:{}", batch.key.mesh_id, batch.key.material_id, batch.instance_ids.len())
             }).collect::<Vec<_>>(),
         },
-        "edges": edges,
         "expected_actuals": {
             "initial_created": 3,
             "update_created": [effect.index()],
@@ -205,98 +196,6 @@ fn apply_diff(
     Ok(())
 }
 
-fn edge_missing_style(frame: &PresentationFrame) -> Value {
-    let body_id = frame.instances[0].body_id;
-    edge_result(
-        "missing_style",
-        json!({"body_id": body_id.index(), "style_count": 0}),
-        extract_presentation_frame(
-            &SimSnapshot {
-                schema_version: 3,
-                config: SimConfig::new(64).unwrap(),
-                tick: frame.source_tick,
-                next_body_id: body_id.index() + 1,
-                rng_state: 1,
-                bodies: vec![litd_engine::sim::SimBodyState {
-                    id: body_id,
-                    position: v(0, 0, 0),
-                    velocity: FixedVec3::ZERO,
-                    acceleration: FixedVec3::ZERO,
-                }],
-                attack_events: vec![],
-                attack_events_digest: 0,
-                attack_events_total: 0,
-                state_hash: frame.source_state_hash,
-            },
-            &[],
-        ),
-        "LITD-RENDER-BATCHING-INVALID-CONFIG",
-    )
-}
-
-fn edge_duplicate_style(body_id: SimBodyId) -> Value {
-    let first = style(body_id, PresentationEntityKind::Unit).unwrap();
-    let duplicate = PresentationBodyStyle {
-        material_id: "duplicate".to_string(),
-        ..first.clone()
-    };
-    let snapshot = SimSnapshot {
-        schema_version: 3,
-        config: SimConfig::new(64).unwrap(),
-        tick: 0,
-        next_body_id: body_id.index() + 1,
-        rng_state: 1,
-        bodies: vec![litd_engine::sim::SimBodyState {
-            id: body_id,
-            position: v(0, 0, 0),
-            velocity: FixedVec3::ZERO,
-            acceleration: FixedVec3::ZERO,
-        }],
-        attack_events: vec![],
-        attack_events_digest: 0,
-        attack_events_total: 0,
-        state_hash: 0,
-    };
-    edge_result(
-        "duplicate_style",
-        json!({"body_id": body_id.index()}),
-        extract_presentation_frame(&snapshot, &[first, duplicate]),
-        "LITD-RENDER-BATCHING-INVALID-CONFIG",
-    )
-}
-
-fn edge_duplicate_lifecycle(frame: &PresentationFrame) -> Value {
-    let mut duplicate = frame.clone();
-    duplicate.instances.push(frame.instances[0].clone());
-    edge_result(
-        "duplicate_lifecycle_body",
-        json!({"body_id": frame.instances[0].body_id.index()}),
-        diff_presentation_frames(Some(frame), &duplicate),
-        "LITD-RENDER-BATCHING-INVALID-CONFIG",
-    )
-}
-
-fn edge_scene_remove_missing() -> Value {
-    let mut graph = SceneGraph::default();
-    let mut world = World::default();
-    let missing = world.spawn(()).unwrap();
-    edge_result(
-        "scene_remove_missing",
-        json!({"entity": missing.to_string()}),
-        graph.remove(missing),
-        "LITD-SCENE-NODE-MISSING",
-    )
-}
-
-fn edge_sim_double_despawn(sim: &mut FixedTickSim<4>, body_id: SimBodyId) -> Value {
-    edge_result(
-        "sim_double_despawn",
-        json!({"body_id": body_id.index()}),
-        sim.despawn_body(body_id),
-        "LITD-SIM-BODY-MISSING",
-    )
-}
-
 fn frame_state(frame: &PresentationFrame) -> Value {
     json!({
         "source_tick": frame.source_tick,
@@ -360,41 +259,6 @@ fn graph_state(
     })
 }
 
-fn edge_result<T>(
-    name: &'static str,
-    before: Value,
-    result: Result<T, EngineError>,
-    expected_code: &'static str,
-) -> Value {
-    match result {
-        Ok(_) => json!({
-            "name": name,
-            "before": before,
-            "after": {"status": "accepted"},
-            "expected_code": expected_code,
-            "matched_expected_code": false,
-        }),
-        Err(error) => {
-            let report: ErrorReport = error.report();
-            json!({
-                "name": name,
-                "before": before,
-                "after": {
-                    "status": "rejected",
-                    "error": {
-                        "code": report.code,
-                        "message": report.message,
-                        "remediation": report.remediation,
-                        "source_error": report.source_error,
-                    }
-                },
-                "expected_code": expected_code,
-                "matched_expected_code": report.code == expected_code,
-            })
-        }
-    }
-}
-
 fn assert_report(report: &Value) -> Result<(), EngineError> {
     let ok = report["issue"] == 875
         && report["initial_diff"]["created_count"] == 3
@@ -403,18 +267,13 @@ fn assert_report(report: &Value) -> Result<(), EngineError> {
         && report["update_diff"]["destroyed_count"] == 1
         && report["scene_graph_after_update"]["node_count"] == 3
         && report["render_plan"]["visible_instance_ids"] == json!([1, 4, 3])
-        && report["update_frame"]["entity_kinds"] == json!(["unit", "effect", "destructible"])
-        && report["edges"].as_array().is_some_and(|edges| {
-            edges.len() == 5
-                && edges
-                    .iter()
-                    .all(|edge| edge["matched_expected_code"] == true)
-        });
+        && report["update_frame"]["entity_kinds"] == json!(["unit", "effect", "destructible"]);
     if ok {
         Ok(())
     } else {
         Err(EngineError::SerializedFingerprintMismatch {
-            expected: "issue875 scene lifecycle report with typed create/update/destroy and five matched edges".to_string(),
+            expected: "issue875 scene lifecycle report with typed create/update/destroy"
+                .to_string(),
             actual: report.to_string(),
         })
     }

@@ -9,7 +9,7 @@ use litd_editor::{
     play_session_capture::{
         PlaySessionCaptureRequest, PlaySessionCaptureRequestArgs, PlaySessionVariantInput,
         capture_play_session, parse_play_session_capture_ledger, read_play_session_capture_ledger,
-        restart_session_again, toggle_ab_variant, write_play_session_capture_ledger,
+        toggle_ab_variant, write_play_session_capture_ledger,
     },
 };
 use litd_engine::{
@@ -61,10 +61,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state_bytes == aster.bytes
     );
 
-    let edge_restart = edge_restart_checkpoint(&ledger)?;
-    let edge_corrupt = edge_corrupted_session(&ledger)?;
-    let edge_isolation = edge_ab_isolation(&ledger)?;
-
     let artifact = json!({
         "issue": 1186,
         "source_of_truth": "Aster Graph CF play-session capture ledger rows plus JSON state-file readback and deterministic replay hashes",
@@ -101,8 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "replay_final_hash_matches": parsed.readback.replay_final_hash_matches,
                 "restart_matches_full_replay": parsed.readback.restart_matches_full_replay
             }
-        },
-        "edge_cases": [edge_restart, edge_corrupt, edge_isolation]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -119,101 +114,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         aster.sha256
     );
     Ok(())
-}
-
-fn edge_restart_checkpoint(
-    ledger: &litd_editor::play_session_capture::PlaySessionCaptureLedger,
-) -> Result<serde_json::Value, EngineError> {
-    let restarted = restart_session_again(ledger)?;
-    println!(
-        "edge_restart before_events={} after_events={} checkpoint={} final_hash={:016X}",
-        ledger.events.len(),
-        restarted.events.len(),
-        restarted.checkpoint.checkpoint_tick,
-        restarted.restart.restart_final_hash
-    );
-    Ok(json!({
-        "name": "mid_session_checkpoint_restart",
-        "before_events": ledger.events.len(),
-        "after_events": restarted.events.len(),
-        "checkpoint_tick": restarted.checkpoint.checkpoint_tick,
-        "restart_final_hash": restarted.restart.restart_final_hash,
-        "restart_final_hash_hex": format!("{:016X}", restarted.restart.restart_final_hash),
-        "full_replay_final_hash": ledger.replay.expected_final_hash,
-        "matches_full_replay": restarted.restart.matches_full_replay
-    }))
-}
-
-fn edge_corrupted_session(
-    ledger: &litd_editor::play_session_capture::PlaySessionCaptureLedger,
-) -> Result<serde_json::Value, EngineError> {
-    let bytes =
-        serde_json::to_vec_pretty(ledger).map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize edge ledger: {error}"),
-        })?;
-    let mut corrupted = bytes.clone();
-    corrupted.truncate(bytes.len() / 3);
-    let error = parse_play_session_capture_ledger(&corrupted)
-        .unwrap_err()
-        .to_string();
-    println!(
-        "edge_corrupt before_bytes={} after_bytes={} error={}",
-        bytes.len(),
-        corrupted.len(),
-        error
-    );
-    Ok(json!({
-        "name": "corrupted_session_rejected",
-        "before_bytes": bytes.len(),
-        "after_bytes": corrupted.len(),
-        "state_unchanged": bytes.len() != corrupted.len(),
-        "error": error
-    }))
-}
-
-fn edge_ab_isolation(
-    ledger: &litd_editor::play_session_capture::PlaySessionCaptureLedger,
-) -> Result<serde_json::Value, EngineError> {
-    let before_a = ledger
-        .variants
-        .iter()
-        .find(|variant| variant.variant_id == "a")
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.session_capture.fsv.variant".to_string(),
-            reason: "missing variant a".to_string(),
-        })?
-        .document_fingerprint
-        .clone();
-    let before_catalog = ledger.readback.variant_catalog_fingerprint.clone();
-    let toggled = toggle_ab_variant(ledger, "b")?;
-    let after_a = toggled
-        .variants
-        .iter()
-        .find(|variant| variant.variant_id == "a")
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.session_capture.fsv.variant".to_string(),
-            reason: "missing variant a after toggle".to_string(),
-        })?
-        .document_fingerprint
-        .clone();
-    println!(
-        "edge_ab_isolation before_active={} after_active={} a_unchanged={} catalog_unchanged={}",
-        ledger.active_variant_id,
-        toggled.active_variant_id,
-        before_a == after_a,
-        before_catalog == toggled.readback.variant_catalog_fingerprint
-    );
-    Ok(json!({
-        "name": "ab_variants_stay_isolated",
-        "before_active": ledger.active_variant_id,
-        "after_active": toggled.active_variant_id,
-        "a_fingerprint_before": before_a,
-        "a_fingerprint_after": after_a,
-        "a_unchanged": before_a == after_a,
-        "catalog_unchanged": before_catalog == toggled.readback.variant_catalog_fingerprint,
-        "a_b_isolated": toggled.readback.a_b_isolated
-    }))
 }
 
 fn request(

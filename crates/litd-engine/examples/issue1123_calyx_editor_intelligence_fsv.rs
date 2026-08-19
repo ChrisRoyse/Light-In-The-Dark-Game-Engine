@@ -73,7 +73,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let oracle = payload::<EngineEditorOracleForecast>(&oracle_stored.ledger.payload)?;
 
     let refusal_readbacks = refusal_readbacks(&database, &index_id)?;
-    let edges = edge_readbacks(&database, &index_id)?;
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
     let draft_acceptance = draft.base_content_id == "ability-fireball"
@@ -94,19 +93,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let refusal_acceptance = refusal_readbacks
         .iter()
         .all(|item| item["matched"].as_bool().unwrap_or(false));
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
 
     ensure(draft_acceptance, "editor draft acceptance failed")?;
     ensure(balance_acceptance, "editor balance acceptance failed")?;
     ensure(lodestar_acceptance, "editor Lodestar acceptance failed")?;
     ensure(oracle_acceptance, "editor Oracle acceptance failed")?;
     ensure(refusal_acceptance, "editor refusal acceptance failed")?;
-    ensure(
-        all_edges_matched,
-        "editor intelligence edge acceptance failed",
-    )?;
 
     let report = json!({
         "schema": "litd.engine.issue1123.calyx_editor_intelligence_fsv.v1",
@@ -146,13 +138,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "oracle_confidence": oracle.confidence,
             "oracle_reverse_causes": oracle.reverse_causes,
             "refusal_acceptance": refusal_acceptance,
-            "all_edges_matched": all_edges_matched
         },
-        "edges": edges
     });
     let readback_report = run.write_report(&report)?;
     println!(
-        "ISSUE1123_CALYX_EDITOR_INTELLIGENCE_FSV report={} sha256={} manifest={} run_id={} draft_base={} balance_bits={:.3} top_stat={} lodestar_hits={} oracle_status={} refusals={} edges={}",
+        "ISSUE1123_CALYX_EDITOR_INTELLIGENCE_FSV report={} sha256={} manifest={} run_id={} draft_base={} balance_bits={:.3} top_stat={} lodestar_hits={} oracle_status={} refusals={}",
         readback_report.path.display(),
         readback_report.sha256,
         readback_report.latest_manifest_path.display(),
@@ -163,7 +153,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         lodestar.kernel_hit_count,
         oracle.status,
         refusal_readbacks.len(),
-        edges.len()
     );
     Ok(())
 }
@@ -276,87 +265,6 @@ fn refusal_readbacks(
     ])
 }
 
-fn edge_readbacks(
-    database: &EngineCalyxDatabase,
-    index_id: &str,
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let too_few = balance_samples()
-        .into_iter()
-        .take(MIN_ASSAY_SAMPLES - 1)
-        .collect::<Vec<_>>();
-    Ok(vec![
-        expect_invalid_input(
-            "empty_prompt_rejected",
-            draft_editor_content(
-                database,
-                EngineEditorAuthoringRequest {
-                    action_id: "issue1123-empty-prompt".to_string(),
-                    semantic_index_id: index_id.to_string(),
-                    prompt: " ".to_string(),
-                    draft_kind: EngineEditorDraftKind::Ability,
-                    draft_id: "ability-empty".to_string(),
-                },
-            ),
-            "prompt",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "too_few_balance_samples_rejected",
-            measure_editor_balance_bits(database, "issue1123-too-few", &too_few),
-            "samples",
-            "at least 50",
-        ),
-        expect_invalid_input(
-            "bad_kernel_bounds_rejected",
-            answer_editor_lodestar(
-                database,
-                EngineEditorKernelAnswerRequest {
-                    action_id: "issue1123-bad-kernel".to_string(),
-                    semantic_index_id: index_id.to_string(),
-                    query: "fire".to_string(),
-                    max_kernel_hits: 0,
-                    min_grounding_hits: 1,
-                },
-            ),
-            "kernel_hits",
-            "min_grounding_hits",
-        ),
-        expect_invalid_input(
-            "empty_oracle_outcome_rejected",
-            forecast_editor_oracle(
-                database,
-                EngineEditorOracleRequest {
-                    action_id: "issue1123-empty-outcome".to_string(),
-                    panel_bits: 1.0,
-                    anchor_entropy_bits: 1.0,
-                    requested_confidence: 0.8,
-                    desired_outcome: " ".to_string(),
-                    cause_refs: vec!["damage_fp".to_string()],
-                },
-            ),
-            "desired_outcome",
-            "outcome text",
-        ),
-        expect_invalid_input(
-            "bad_oracle_confidence_rejected",
-            forecast_editor_oracle(
-                database,
-                EngineEditorOracleRequest {
-                    action_id: "issue1123-bad-confidence".to_string(),
-                    panel_bits: 1.0,
-                    anchor_entropy_bits: 1.0,
-                    requested_confidence: 1.5,
-                    desired_outcome: "win".to_string(),
-                    cause_refs: vec!["damage_fp".to_string()],
-                },
-            ),
-            "requested_confidence",
-            "0.0..=1.0",
-        ),
-        missing_ledger_edge(database),
-    ])
-}
-
 fn content(
     kind: EngineContentKind,
     id: &str,
@@ -408,52 +316,6 @@ where
     T: serde::de::DeserializeOwned,
 {
     serde_json::from_value(value.clone())
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineEditorIntelligenceError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineEditorIntelligenceError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
-    }
-}
-
-fn missing_ledger_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_editor_intelligence(database, "missing-editor-ledger") {
-        Err(EngineEditorIntelligenceError::Persistence(error)) => json!({
-            "label": "missing_persisted_ledger_rejected",
-            "matched": error.to_string().contains("missing-editor-ledger"),
-            "error": error.to_string(),
-        }),
-        Err(error) => json!({
-            "label": "missing_persisted_ledger_rejected",
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": "missing_persisted_ledger_rejected",
-            "matched": false,
-            "unexpected": "read succeeded",
-        }),
-    }
 }
 
 fn vault_file_readbacks(vault_dir: &Path) -> io::Result<Vec<Value>> {

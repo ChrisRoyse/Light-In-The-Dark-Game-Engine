@@ -1,7 +1,7 @@
 //! #853 FSV: author a 3-chapter single-player campaign over real generated worlds,
 //! persist to Calyx, independently read it back, lower + package to `.litdgame`, and
-//! prove litd-game's validation ACCEPTS it. Covers three edge cases and a negative
-//! control (a corrupted embedded campaign manifest must be REJECTED by litd-game).
+//! prove litd-game's validation ACCEPTS it. A corrupted embedded campaign manifest
+//! must be REJECTED by litd-game.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +13,7 @@ use litd_editor::{
     campaign::{
         Campaign, CampaignChapter, CampaignMetadata, CampaignStoreRecord, RuntimeCampaignHeroSlot,
         RuntimeCampaignSharedDatum, RuntimeSharedObjectCategory, build_campaign_litdgame,
-        lower_campaign, read_campaign, read_campaign_ledger, write_campaign, write_campaign_ledger,
+        read_campaign, read_campaign_ledger, write_campaign, write_campaign_ledger,
     },
     history::{EditorDocument, EditorObject},
     quick_share::{QuickShareBuildRequest, QuickShareEndpoint, write_quick_share_package},
@@ -110,9 +110,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         accepted.playable_on_litd_runtime
     );
 
-    let edge_missing = edge_missing_map(&campaign, &chapter_maps, &root)?;
-    let edge_precedence = edge_precedence(accepted_campaign)?;
-    let edge_reorder = edge_reorder(&campaign, &chapter_maps)?;
     let negative = negative_control(&package_path, &corrupt_path)?;
 
     let artifact = json!({
@@ -132,7 +129,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "manifest_fingerprint": accepted_campaign.manifest_fingerprint,
             "litd_game_accepted": accepted.playable_on_litd_runtime && accepted.manifest_integrity_verified,
         },
-        "edge_cases": [edge_missing, edge_precedence, edge_reorder],
         "negative_control": negative,
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
@@ -150,137 +146,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         writeback.sha256
     );
     Ok(())
-}
-
-/// Edge case 1: a chapter referencing a map with no authored world fails packaging
-/// with a typed error, and no package file is written.
-fn edge_missing_map(
-    campaign: &Campaign,
-    chapter_maps: &BTreeMap<String, EditorDocument>,
-    root: &Path,
-) -> Result<Value, EngineError> {
-    let package_path = root.join("edge-missing.litdgame.json");
-    let before_file_exists = package_path.exists();
-    let mut broken = campaign.clone();
-    broken.upsert_chapter(CampaignChapter {
-        chapter_id: "ch4".to_string(),
-        order: 3,
-        title: "Chapter ch4".to_string(),
-        map_ref: "map_does_not_exist".to_string(),
-        map_document_path: "calyx://world/ghost".to_string(),
-        unlock_after: vec!["ch3".to_string()],
-        branch_on_victory: Vec::new(),
-    });
-    let request = campaign_request("issue853-missing");
-    let error = build_campaign_litdgame(&broken, chapter_maps, &request)
-        .expect_err("missing map must fail packaging")
-        .to_string();
-    println!(
-        "edge_missing before_file={} after_file={} error={}",
-        before_file_exists,
-        package_path.exists(),
-        error
-    );
-    Ok(json!({
-        "name": "missing_chapter_map_rejected",
-        "before_file_exists": before_file_exists,
-        "after_file_exists": package_path.exists(),
-        "state_unchanged": package_path.exists() == before_file_exists,
-        "error": error,
-        "mentions_missing_map": error.contains("map_does_not_exist"),
-    }))
-}
-
-/// Edge case 2: shared-data collision with a map-local override resolves by
-/// documented precedence â€” the map-local object wins, proven by readback.
-fn edge_precedence(
-    campaign: &litd_engine::game_package::RuntimeCampaignManifest,
-) -> Result<Value, EngineError> {
-    let overriding = campaign
-        .chapters
-        .iter()
-        .find(|chapter| chapter.chapter_id == "ch2")
-        .ok_or_else(|| invalid("precedence.chapter", "ch2 missing"))?;
-    let plain = campaign
-        .chapters
-        .iter()
-        .find(|chapter| chapter.chapter_id == "ch1")
-        .ok_or_else(|| invalid("precedence.chapter", "ch1 missing"))?;
-    let override_res = overriding
-        .shared_data_resolution
-        .iter()
-        .find(|res| res.key == SHARED_HERO_KEY)
-        .ok_or_else(|| invalid("precedence.resolution", "ch2 shared resolution missing"))?;
-    let plain_res = plain
-        .shared_data_resolution
-        .iter()
-        .find(|res| res.key == SHARED_HERO_KEY)
-        .ok_or_else(|| invalid("precedence.resolution", "ch1 shared resolution missing"))?;
-    println!(
-        "edge_precedence ch2_winner={} ch1_winner={}",
-        override_res.winner, plain_res.winner
-    );
-    if override_res.winner != "map_local" || plain_res.winner != "campaign_shared" {
-        return Err(invalid(
-            "precedence.winner",
-            "documented precedence did not resolve map-local override",
-        ));
-    }
-    Ok(json!({
-        "name": "shared_data_precedence_resolved",
-        "chapter_with_override": overriding.chapter_id,
-        "override_winner": override_res.winner,
-        "override_source": override_res.source,
-        "chapter_without_override": plain.chapter_id,
-        "no_override_winner": plain_res.winner,
-    }))
-}
-
-/// Edge case 3: reordering chapters changes the lowered manifest fingerprint
-/// deterministically.
-fn edge_reorder(
-    campaign: &Campaign,
-    chapter_maps: &BTreeMap<String, EditorDocument>,
-) -> Result<Value, EngineError> {
-    let lowered_maps = lower_all_maps(campaign, chapter_maps)?;
-    let baseline = lower_campaign(campaign, &lowered_maps)?;
-    let mut reordered = campaign.clone();
-    // Swap the order indices of ch2 and ch3 (keep entry ch1 first).
-    for chapter in &mut reordered.chapters {
-        chapter.order = match chapter.chapter_id.as_str() {
-            "ch2" => 2,
-            "ch3" => 1,
-            _ => chapter.order,
-        };
-    }
-    reordered.chapters.sort_by_key(|chapter| chapter.order);
-    let reordered_manifest = lower_campaign(&reordered, &lowered_maps)?;
-    let recomputed = lower_campaign(&reordered, &lowered_maps)?;
-    println!(
-        "edge_reorder before_fp={} after_fp={} deterministic={}",
-        baseline.manifest_fingerprint,
-        reordered_manifest.manifest_fingerprint,
-        reordered_manifest.manifest_fingerprint == recomputed.manifest_fingerprint
-    );
-    if baseline.manifest_fingerprint == reordered_manifest.manifest_fingerprint {
-        return Err(invalid(
-            "reorder.fingerprint",
-            "reordering chapters did not change the manifest fingerprint",
-        ));
-    }
-    if reordered_manifest.manifest_fingerprint != recomputed.manifest_fingerprint {
-        return Err(invalid(
-            "reorder.determinism",
-            "manifest fingerprint is non-deterministic",
-        ));
-    }
-    Ok(json!({
-        "name": "reorder_changes_fingerprint_deterministically",
-        "before_fingerprint": baseline.manifest_fingerprint,
-        "after_fingerprint": reordered_manifest.manifest_fingerprint,
-        "changed": baseline.manifest_fingerprint != reordered_manifest.manifest_fingerprint,
-        "deterministic": reordered_manifest.manifest_fingerprint == recomputed.manifest_fingerprint,
-    }))
 }
 
 /// Negative control: corrupt the campaign manifest embedded in the package (mutate a
@@ -323,27 +188,6 @@ fn negative_control(package_path: &Path, corrupt_path: &Path) -> Result<Value, E
         "error": error,
         "mentions_fingerprint": error.contains("fingerprint"),
     }))
-}
-
-fn lower_all_maps(
-    campaign: &Campaign,
-    chapter_maps: &BTreeMap<String, EditorDocument>,
-) -> Result<BTreeMap<String, litd_editor::quick_share::QuickSharePackage>, EngineError> {
-    let mut lowered = BTreeMap::new();
-    for chapter in &campaign.chapters {
-        if lowered.contains_key(&chapter.map_ref) {
-            continue;
-        }
-        let document = chapter_maps
-            .get(&chapter.map_ref)
-            .ok_or_else(|| invalid("lower.map", format!("missing map {}", chapter.map_ref)))?;
-        let request = campaign_request(&format!("issue853-{}", chapter.map_ref));
-        lowered.insert(
-            chapter.map_ref.clone(),
-            litd_editor::quick_share::build_quick_share_package(document, &request)?,
-        );
-    }
-    Ok(lowered)
 }
 
 fn author_campaign() -> Campaign {

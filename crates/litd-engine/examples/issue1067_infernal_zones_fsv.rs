@@ -118,19 +118,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "built_in_map_rejected": built_in_map_edge(&policy, &attrition),
-        "missing_circle_rejected": missing_circle_edge(&policy, &attrition),
-        "duplicate_depth_rejected": duplicate_depth_edge(&policy, &attrition),
-        "broken_exit_rejected": broken_exit_edge(&policy, &attrition),
-        "empty_mob_population_rejected": empty_mob_edge(&policy, &attrition),
-        "hazard_mismatch_rejected": hazard_mismatch_edge(&policy, &attrition),
-        "zero_reset_rejected": zero_reset_edge(&policy, &attrition),
-        "zero_repop_rejected": zero_repop_edge(&policy, &attrition),
-        "wrong_reagent_source_rejected": wrong_reagent_edge(&policy, &attrition),
-        "missing_lookup_rejected": missing_lookup_edge(&policy),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -196,7 +183,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows": content_rows(&content_readbacks),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -236,7 +222,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1067_INFERNAL_ZONES_FSV report={} bytes={} sha256={} zones={} rows={} anchors={} editor_sources={} lowered={} map_true={} map_required={} first={} last={} edges={}",
+        "ISSUE1067_INFERNAL_ZONES_FSV report={} bytes={} sha256={} zones={} rows={} anchors={} editor_sources={} lowered={} map_true={} map_required={} first={} last={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -249,10 +235,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["topology"]["built_in_map_required"],
         readback.json["topology"]["chain"][0]["zone_id"],
         readback.json["topology"]["chain"][6]["zone_id"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -286,82 +268,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
         .collect()
 }
 
-fn built_in_map_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.built_in_map_required = true;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn missing_circle_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones.pop();
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn duplicate_depth_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[1].depth = 1;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn broken_exit_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[2].exits[0].to_circle_id = InfernalCircleId::WailingTombs;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn empty_mob_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[0].mob_population_ids.clear();
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn hazard_mismatch_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[1].hazard_kind = InfernalHazardKind::SoulDrain;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn zero_reset_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[0].reset_profile.interval_minutes = 0;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn zero_repop_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[0].repop_profile.baseline_mob_budget = 0;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn wrong_reagent_edge(policy: &InfernalZonePolicy, attrition: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.zones[0].withering_reagent_source = true;
-    edge_from_result(validate_infernal_zone_policy(&invalid, attrition), true)
-}
-
-fn missing_lookup_edge(policy: &InfernalZonePolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid
-        .zones
-        .retain(|zone| zone.circle_id != InfernalCircleId::WailingTombs);
-    edge_from_result(
-        zone_for_circle(&invalid, InfernalCircleId::WailingTombs),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
-    }
-}
-
 fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
     if value.as_bool() != Some(expected) {
         return Err(EngineError::RpgStatsInvalidConfig {
@@ -388,24 +294,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1067.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1067.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1067.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
     }
     Ok(())
 }

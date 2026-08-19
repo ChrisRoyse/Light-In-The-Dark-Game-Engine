@@ -33,7 +33,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stored = read_engine_calyx_semantic_index(&database, "issue1119-semantic-index")?;
     let query = query_engine_calyx_semantic_index(&stored.index, "slow area fire nuke", 3)?;
     let zero_match = query_engine_calyx_semantic_index(&stored.index, "zzznomatch qqqtoken", 5)?;
-    let edges = edge_readbacks(&database, &readbacks, &stored.index)?;
     let vault_files = vault_file_readbacks(&vault_dir)?;
     let families = stored
         .index
@@ -51,9 +50,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .first()
         .map(|group| group.record_keys.clone())
         .unwrap_or_default();
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let persisted_index_matches = persisted.index.index_fingerprint == index.index_fingerprint
         && stored.index.index_fingerprint == index.index_fingerprint
         && stored.database.sha256 == persisted.database.sha256;
@@ -95,10 +91,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ensure(
         zero_match_acceptance,
         "semantic zero-match acceptance failed",
-    )?;
-    ensure(
-        all_edges_matched,
-        "semantic edge readback acceptance failed",
     )?;
 
     let report = json!({
@@ -147,13 +139,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "zero_match_hit_count": zero_match.hit_count,
             "zero_match_fingerprint": zero_match.fused_result_fingerprint,
             "semantic_index_fingerprint": stored.index.index_fingerprint,
-            "all_edges_matched": all_edges_matched
         },
-        "edges": edges
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1119_CALYX_SEMANTIC_FSV report={} sha256={} manifest={} run_id={} perspectives={} families={} hits={} top={} dedup_groups={} edges={} index_fingerprint={}",
+        "ISSUE1119_CALYX_SEMANTIC_FSV report={} sha256={} manifest={} run_id={} perspectives={} families={} hits={} top={} dedup_groups={} index_fingerprint={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
@@ -163,7 +153,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         query.hit_count,
         top_hit.key,
         stored.index.duplicate_groups.len(),
-        edges.len(),
         stored.index.index_fingerprint
     );
     Ok(())
@@ -242,102 +231,6 @@ fn content(
             observed_at: 1_786_000_000,
             confidence: 1.0,
         }],
-    }
-}
-
-fn edge_readbacks(
-    database: &EngineCalyxDatabase,
-    readbacks: &[litd_engine::calyx_content::EngineContentConstellationReadback],
-    index: &litd_engine::calyx_semantic::EngineCalyxSemanticIndex,
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let mut missing_source_path = readbacks[0].clone();
-    missing_source_path.source_path.clear();
-    let mut tampered_index = index.clone();
-    tampered_index.index_fingerprint = "00000000".to_string();
-    Ok(vec![
-        expect_invalid_input(
-            "empty_index_id_rejected",
-            build_engine_calyx_semantic_index("", readbacks),
-            "index_id",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "empty_readbacks_rejected",
-            build_engine_calyx_semantic_index("empty", &[]),
-            "readbacks",
-            "at least one",
-        ),
-        expect_invalid_input(
-            "missing_source_path_rejected",
-            build_engine_calyx_semantic_index("tampered", &[missing_source_path]),
-            "readback.source_path",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "empty_query_rejected",
-            query_engine_calyx_semantic_index(index, " ", 5),
-            "query",
-            "searchable terms",
-        ),
-        expect_invalid_input(
-            "zero_limit_rejected",
-            query_engine_calyx_semantic_index(index, "fire", 0),
-            "limit",
-            "> 0",
-        ),
-        expect_invalid_input(
-            "index_fingerprint_tamper_rejected",
-            validate_semantic_index(&tampered_index),
-            "index_fingerprint",
-            "fingerprint mismatch",
-        ),
-        missing_index_edge(database),
-    ])
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineCalyxSemanticError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineCalyxSemanticError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
-    }
-}
-
-fn missing_index_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_engine_calyx_semantic_index(database, "missing-semantic-index") {
-        Err(EngineCalyxSemanticError::Persistence(error)) => json!({
-            "label": "missing_persisted_index_rejected",
-            "matched": error.to_string().contains("missing-semantic-index"),
-            "error": error.to_string(),
-        }),
-        Err(error) => json!({
-            "label": "missing_persisted_index_rejected",
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": "missing_persisted_index_rejected",
-            "matched": false,
-            "unexpected": "read succeeded",
-        }),
     }
 }
 

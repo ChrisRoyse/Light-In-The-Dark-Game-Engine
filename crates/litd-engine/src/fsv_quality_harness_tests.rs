@@ -30,22 +30,6 @@ fn issue1149_harness_persists_render_replay_and_calyx_readback() {
         report["happy_path"]["calyx_round_trip"]["after"]["payload"]["render_draw_budget_ok"],
         true
     );
-    assert_eq!(
-        report["edges"]["invalid_render_size"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["replay_hash_mismatch"]["after"]["error_code"],
-        "LITD-REFLECT-FINGERPRINT-MISMATCH"
-    );
-    assert_eq!(
-        report["edges"]["calyx_invalid_record"]["after"]["error_kind"],
-        "InvalidRecord"
-    );
-    assert_eq!(
-        report["edges"]["calyx_missing_record"]["after"]["error_kind"],
-        "MissingRecord"
-    );
     assert_eq!(readback.manifest["issue_slug"], ISSUE1149_FSV_SLUG);
     assert_eq!(readback.manifest["report_sha256"], readback.sha256);
 

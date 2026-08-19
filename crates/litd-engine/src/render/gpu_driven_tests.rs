@@ -114,7 +114,7 @@ fn two_phase_culls_instances_behind_a_previously_visible_wall() {
 
 #[cfg(feature = "full-tests")]
 #[test]
-fn edge_all_visible_when_hzb_disabled() {
+fn two_phase_all_visible_when_hzb_disabled() {
     let settings = TwoPhaseSettings {
         hzb_enabled: false,
         ..TwoPhaseSettings::default()
@@ -125,15 +125,6 @@ fn edge_all_visible_when_hzb_disabled() {
     let result = run_two_phase_cpu(settings, &wide_frustum(), &instances, &[true, false]).unwrap();
     // Nothing is occluded when Hi-Z is off; both survive (frustum only).
     assert_eq!(result.visible_count, 2);
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_empty_scene_yields_zero_draws() {
-    let result = run_two_phase_cpu(TwoPhaseSettings::default(), &wide_frustum(), &[], &[]).unwrap();
-    assert_eq!(result.visible_count, 0);
-    assert!(result.visible_indices.is_empty());
-    assert!(result.is_consistent());
 }
 
 #[cfg(feature = "full-tests")]

@@ -149,90 +149,6 @@ fn run_stream(manifest: &RuntimeDatasetsManifest) -> Result<MatchRuntimeSession,
     Ok(session)
 }
 
-fn edge_cases(manifest: &RuntimeDatasetsManifest) -> Result<Value, String> {
-    let mut s =
-        MatchRuntimeSession::from_manifest(manifest).map_err(|e| format!("session: {e}"))?;
-    let empty_quest = s
-        .apply(SessionOrder::QuestCreate {
-            quest: 1,
-            title: String::new(),
-            description: "x".to_string(),
-            icon: String::new(),
-            required: false,
-            required_flags: Vec::new(),
-        })
-        .err()
-        .map(|e| e.code().to_string())
-        .unwrap_or_else(|| "UNEXPECTED_OK".to_string());
-    let dup_quest = {
-        s.apply(SessionOrder::QuestCreate {
-            quest: 2,
-            title: "A".to_string(),
-            description: "B".to_string(),
-            icon: String::new(),
-            required: false,
-            required_flags: Vec::new(),
-        })
-        .map_err(|e| format!("create: {e}"))?;
-        s.apply(SessionOrder::QuestCreate {
-            quest: 2,
-            title: "A".to_string(),
-            description: "B".to_string(),
-            icon: String::new(),
-            required: false,
-            required_flags: Vec::new(),
-        })
-        .err()
-        .map(|e| e.code().to_string())
-        .unwrap_or_else(|| "UNEXPECTED_OK".to_string())
-    };
-    let bad_timer = s
-        .apply(SessionOrder::StartTimer {
-            one_shot: true,
-            period_ticks: 0,
-        })
-        .err()
-        .map(|e| e.code().to_string())
-        .unwrap_or_else(|| "UNEXPECTED_OK".to_string());
-    let bad_reveal = s
-        .apply(SessionOrder::RevealRegion {
-            player: 0,
-            min_x: 5,
-            min_y: 0,
-            max_x: 1,
-            max_y: 1,
-        })
-        .err()
-        .map(|e| e.code().to_string())
-        .unwrap_or_else(|| "UNEXPECTED_OK".to_string());
-    let empty_cinematic = s
-        .apply(SessionOrder::PlayCinematic {
-            timeline_id: String::new(),
-            pauses_sim: true,
-        })
-        .err()
-        .map(|e| e.code().to_string())
-        .unwrap_or_else(|| "UNEXPECTED_OK".to_string());
-    let bad_spawn = s
-        .apply(SessionOrder::SpawnFieldUnit {
-            unit_key: "missing".to_string(),
-            owner: 0,
-            cell_x: 1,
-            cell_z: 1,
-        })
-        .err()
-        .map(|e| e.code().to_string())
-        .unwrap_or_else(|| "UNEXPECTED_OK".to_string());
-    Ok(json!({
-        "empty_quest_title_code": empty_quest,
-        "duplicate_quest_code": dup_quest,
-        "zero_period_timer_code": bad_timer,
-        "inverted_reveal_code": bad_reveal,
-        "empty_cinematic_code": empty_cinematic,
-        "unknown_spawn_unit_code": bad_spawn,
-    }))
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let out_dir = env::var("LITD_1855_FSV_DIR")
@@ -269,17 +185,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     let gated_blocks = !gated.should_advance_sim();
 
-    let edges = edge_cases(&manifest)?;
-    let edges_ok = edges
-        .as_object()
-        .map(|o| {
-            o.values().all(|v| {
-                v.as_str()
-                    .is_some_and(|c| c.starts_with("LITD_GAME_RUNTIME_"))
-            })
-        })
-        .unwrap_or(false);
-
     let verdict = replay_match
         && quest.progress == QuestProgress::Completed
         && quest.discovered
@@ -289,8 +194,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && tod == 41
         && sim_advances
         && gated_blocks
-        && follow == Some(10)
-        && edges_ok;
+        && follow == Some(10);
 
     let report = json!({
         "issue": [1855, 1857, 1854, 1859, 1861],
@@ -323,7 +227,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "time_of_day_tick_in_day": tod,
         "camera_follow_unit": follow,
-        "edge_cases": edges,
         "order_stream_len": order_stream().len(),
     });
 

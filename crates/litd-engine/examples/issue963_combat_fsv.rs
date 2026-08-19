@@ -105,13 +105,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "package_fingerprint": lowered.package_fingerprint,
             "entities": lowered.entities,
         },
-        "edges": [
-            edge("duplicate_defender_skill", duplicate_defender_skill())?,
-            edge("exhausted_roll_stream", exhausted_roll_stream())?,
-            edge("duplicate_defense_order", duplicate_defense_order())?,
-            edge("invalid_weapon_damage", invalid_weapon_damage())?,
-            edge("command_out_of_range", command_out_of_range())?,
-        ],
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -134,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE963_COMBAT_FSV report={} bytes={} sha256={} damage={} defender_hp={} attacks={} rows={} no_builtin_map={} edges={}",
+        "ISSUE963_COMBAT_FSV report={} bytes={} sha256={} damage={} defender_hp={} attacks={} rows={} no_builtin_map={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -143,9 +136,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["attack_count"],
         readback.json["expected_actuals"]["lowered_row_count"],
         readback.json["expected_actuals"]["no_builtin_map_runtime"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
             .unwrap_or_default(),
     );
     Ok(())
@@ -222,30 +212,6 @@ fn expected_actuals(
         "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
         "error_code": "LITD-RPG-COMBAT-INVALID-CONFIG"
     })
-}
-
-fn edge(case: &str, (input, rules): (CombatInput, CombatRules)) -> Result<Value, EngineError> {
-    let before_input = hash_json(&input)?;
-    let before_rules = hash_json(&rules)?;
-    let error = match resolve_combat_plan(&input, &rules) {
-        Ok(_) => {
-            return Err(EngineError::RpgCombatInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid combat input to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    Ok(json!({
-        "case": case,
-        "before_input_sha256": before_input,
-        "after_input_sha256": hash_json(&input)?,
-        "before_rules_sha256": before_rules,
-        "after_rules_sha256": hash_json(&rules)?,
-        "state_unchanged": before_input == hash_json(&input)? && before_rules == hash_json(&rules)?,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {

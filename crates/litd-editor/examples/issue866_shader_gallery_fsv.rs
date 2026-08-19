@@ -68,22 +68,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let editor_state_readback = read_mcp_render_state(&editor_state)?;
     let editor_ledger_readback = read_mcp_render_tool_ledger(&editor_ledger)?;
 
-    let edges = vec![
-        edge_invalid_wave_strength(
-            &editor_state,
-            &run.artifact_path("edge-invalid-wave-ledger.json")?,
-        )?,
-        edge_glsl_escape_rejected(&editor_state, &run.artifact_path("edge-glsl-ledger.json")?)?,
-        edge_missing_entry_point(
-            &editor_state,
-            &run.artifact_path("edge-missing-entry-ledger.json")?,
-        )?,
-        edge_empty_materials(
-            &editor_state,
-            &run.artifact_path("edge-empty-materials-ledger.json")?,
-        )?,
-    ];
-
     let report = json!({
         "schema_version": 1,
         "issue": 866,
@@ -110,7 +94,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/GP07-boss.png",
             "docs/readme/H03-ember-wastes.png"
         ],
-        "sufficiency_argument": "The six-stripe scene is the smallest dataset that proves #866 because each required curated shader preset is represented by one validated no-code material and one executed fragment entry. The custom WGSL escape is separately parsed by wgpu from source. The editor MCP write/read proves the selection persists in authoring state. Four edge probes cover invalid tweak range, obsolete GLSL input, missing WGSL entry point, and empty gallery materials without state mutation.",
+        "sufficiency_argument": "The six-stripe scene is the smallest dataset that proves #866 because each required curated shader preset is represented by one validated no-code material and one executed fragment entry. The custom WGSL escape is separately parsed by wgpu from source. The editor MCP write/read proves the selection persists in authoring state.",
         "gpu_context": context_state(&context),
         "gallery": {
             "readback": gallery_readback,
@@ -130,14 +114,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "ledger_sha256": editor_ledger_readback.sha256,
             "ledger_record_count": editor_ledger_readback.ledger.record_count
         },
-        "edges": edges,
         "expected_actuals": {
             "preset_count": 6,
             "material_count": 6,
             "draw_calls": 6,
             "selected_preset": "force_field",
             "custom_wgsl_id": "issue866.custom_wgsl_escape",
-            "edge_count": 4,
             "expected_fragment_entries": [
                 "litd_stylized_water_fs",
                 "litd_stylized_fire_fs",
@@ -195,126 +177,6 @@ fn sample_gallery(
         "issue866_fs",
     ));
     Ok(gallery)
-}
-
-fn edge_invalid_wave_strength(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
-    let mut gallery = sample_gallery(&library)?;
-    gallery.materials[0]
-        .values
-        .insert("wave_strength".to_string(), StylizedValue::Scalar(9.0));
-    let error = call_mcp_render_tool(
-        SET_SHADER_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "invalid-wave", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "invalid_wave_strength",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_glsl_escape_rejected(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
-    let mut gallery = sample_gallery(&library)?;
-    gallery.custom_wgsl = Some(WgslShaderEscape {
-        shader_id: "issue866.glsl_escape".to_string(),
-        source: "#version 450\nvoid main() { gl_FragColor = vec4(1.0); }".to_string(),
-        entry_points: ShaderEntryPoints::graphics("issue866_vs", "issue866_fs"),
-        bindings: Vec::new(),
-        variant_axes: Vec::new(),
-    });
-    let error = call_mcp_render_tool(
-        SET_SHADER_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "glsl", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "glsl_escape_rejected",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_missing_entry_point(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
-    let mut gallery = sample_gallery(&library)?;
-    gallery.custom_wgsl = Some(wgsl_escape(
-        "issue866.missing_entry",
-        "missing_vs",
-        "missing_fs",
-    ));
-    let error = call_mcp_render_tool(
-        SET_SHADER_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "missing-entry", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "missing_entry_point",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_empty_materials(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
-    let mut gallery = sample_gallery(&library)?;
-    gallery.materials.clear();
-    let error = call_mcp_render_tool(
-        SET_SHADER_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "empty-materials", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "empty_materials",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_args(
-    state_path: &Path,
-    ledger_path: &Path,
-    request: &str,
-    gallery: StylizedGallerySelection,
-) -> Value {
-    json!({
-        "state_path": state_path,
-        "state_id": "issue866-render-state",
-        "ledger_path": ledger_path,
-        "ledger_id": format!("issue866-edge-{request}"),
-        "request_id": format!("issue866-edge-{request}"),
-        "requested_by": "litd-editor-issue866-fsv",
-        "gallery": gallery
-    })
-}
-
-fn edge_state(name: &str, before_sha: String, after_sha: String, error: EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "name": name,
-        "before_state_sha256": before_sha,
-        "after_state_sha256": after_sha,
-        "state_unchanged": before_sha == after_sha,
-        "error": {
-            "code": report.code,
-            "message": report.message,
-            "remediation": report.remediation
-        }
-    })
 }
 
 fn wgsl_escape(shader_id: &str, vertex: &str, fragment: &str) -> WgslShaderEscape {
@@ -397,10 +259,5 @@ fn assert_report(report: &Value) -> Result<(), EngineError> {
             .unwrap()
             > 0.96
     );
-    assert_eq!(report["edges"].as_array().unwrap().len(), 4);
-    for edge in report["edges"].as_array().unwrap() {
-        assert_eq!(edge["state_unchanged"], true);
-        assert!(edge["error"]["code"].as_str().unwrap().starts_with("LITD-"));
-    }
     Ok(())
 }

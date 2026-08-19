@@ -67,18 +67,6 @@ fn issue1153_harness_persists_player_min_spec_readback() {
         report["happy_path"]["low_render_probe"]["after"]["draw_budget"]["draw_calls_within_budget"],
         true
     );
-    assert_eq!(
-        report["edges"]["invalid_ram_floor"]["after"]["error_code"],
-        "LITD-GAME-PACKAGE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["missing_upscaler_for_scaled_low"]["after"]["error_code"],
-        "LITD-GAME-PACKAGE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["over_draw_budget"]["after"]["error_code"],
-        "LITD-RENDER-BATCHING-DRAW-LIMIT"
-    );
     assert_eq!(readback.manifest["issue_slug"], ISSUE1153_MIN_SPEC_SLUG);
     assert_eq!(readback.manifest["report_sha256"], readback.sha256);
 

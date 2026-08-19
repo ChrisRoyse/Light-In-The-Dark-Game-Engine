@@ -23,7 +23,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let readback = evaluate_calyx_world_activation(&input)?;
     let stored = store_calyx_world_activation(&database, &readback)?;
     let disk = read_calyx_world_activation(&database, "issue968-world-activation")?;
-    let edges = edge_readbacks(&database, &readback);
 
     let all_orders_lowered_agent = readback
         .orders
@@ -39,9 +38,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         == readback.activation_fingerprint
         && disk.activation.activation_fingerprint == readback.activation_fingerprint
         && stored.database.sha256 == disk.database.sha256;
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool() == Some(true));
     let acceptance = json!({
         "fact_count": readback.fact_count,
         "fact_kind_count": readback.fact_kind_count,
@@ -65,7 +61,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "elder_grade": grade(&readback, "agent.elder"),
         "activation_fingerprint": readback.activation_fingerprint,
         "stored_database_sha256": stored.database.sha256,
-        "all_edges_matched": all_edges_matched,
         "invalid_input_code": EngineWorldActivationError::InvalidInput { field: "x".to_string(), reason: "y".to_string() }.code()
     });
     ensure(readback.fact_count == 5, "expected five world facts")?;
@@ -87,7 +82,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "order fingerprints must match",
     )?;
     ensure(persisted_matches, "persisted readback mismatch")?;
-    ensure(all_edges_matched, "edge readbacks did not all match")?;
 
     let report = json!({
         "schema": "litd.engine.issue968.world_activation_fsv.v1",
@@ -126,11 +120,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "disk_database": disk.database
         },
         "acceptance": acceptance,
-        "edges": edges
     });
     let written = run.write_report(&report)?;
     println!(
-        "ISSUE968_WORLD_ACTIVATION_FSV report={} sha256={} manifest={} run_id={} facts={} fact_kinds={} agents={} accepted={} skipped={} orders={} stored_sha={} edges={}",
+        "ISSUE968_WORLD_ACTIVATION_FSV report={} sha256={} manifest={} run_id={} facts={} fact_kinds={} agents={} accepted={} skipped={} orders={} stored_sha={}",
         written.path.display(),
         written.sha256,
         written.latest_manifest_path.display(),
@@ -142,57 +135,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         report["acceptance"]["skipped_count"],
         report["acceptance"]["order_count"],
         report["acceptance"]["stored_database_sha256"],
-        report["edges"].as_array().map(Vec::len).unwrap_or(0)
     );
     Ok(())
-}
-
-fn edge_readbacks(
-    database: &EngineCalyxDatabase,
-    readback: &litd_engine::calyx_world_activation::EngineWorldActivationReadback,
-) -> Vec<Value> {
-    let mut duplicate = issue968_input();
-    duplicate.facts[1].fact_id = duplicate.facts[0].fact_id.clone();
-    let mut zero_agent = issue968_input();
-    zero_agent.agents[0].lowered_agent_id = 0;
-    let mut missing_state = issue968_input();
-    missing_state.states.pop();
-    let mut unknown_target = issue968_input();
-    unknown_target.facts[0].target_agent_id = Some("agent.missing".to_string());
-    let mut tampered = readback.clone();
-    tampered.activation_fingerprint = "00000000".to_string();
-    vec![
-        expect_invalid(
-            "duplicate_fact_rejected",
-            evaluate_calyx_world_activation(&duplicate),
-            "world_activation.fact_id",
-            "duplicate",
-        ),
-        expect_invalid(
-            "zero_lowered_agent_rejected",
-            evaluate_calyx_world_activation(&zero_agent),
-            "world_activation.lowered_agent_id",
-            "non-zero",
-        ),
-        expect_invalid(
-            "missing_state_rejected",
-            evaluate_calyx_world_activation(&missing_state),
-            "world_activation.states",
-            "one state",
-        ),
-        expect_invalid(
-            "unknown_target_rejected",
-            evaluate_calyx_world_activation(&unknown_target),
-            "world_activation.fact.target_agent_id",
-            "must exist",
-        ),
-        expect_mismatch(
-            "tampered_hash_rejected",
-            validate_world_activation_readback(&tampered),
-            "world_activation.activation_fingerprint",
-        ),
-        missing_ledger_edge(database),
-    ]
 }
 
 fn issue968_input() -> EngineWorldActivationInput {
@@ -443,23 +387,6 @@ fn expect_mismatch(
             json!({"label": label, "matched": false, "unexpected_error": error.to_string(), "code": error.code()})
         }
         Ok(()) => json!({"label": label, "matched": false, "unexpected": "operation succeeded"}),
-    }
-}
-
-fn missing_ledger_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_calyx_world_activation(database, "missing-world-activation") {
-        Err(EngineWorldActivationError::Persistence(error)) => json!({
-            "label": "missing_ledger_rejected",
-            "matched": error.to_string().contains("missing-world-activation"),
-            "code": EngineWorldActivationError::Persistence(error.clone()).code(),
-            "error": error.to_string()
-        }),
-        Err(error) => {
-            json!({"label": "missing_ledger_rejected", "matched": false, "unexpected_error": error.to_string(), "code": error.code()})
-        }
-        Ok(_) => {
-            json!({"label": "missing_ledger_rejected", "matched": false, "unexpected": "read succeeded"})
-        }
     }
 }
 

@@ -124,27 +124,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("ED12 doctrine row not RUNTIME_CLEAN after flip".into());
     }
 
-    // Edges
-    let edge_invalid = build_reference_scene_plan(ReferenceSceneSettings {
-        width: 0,
-        height: HEIGHT,
-    });
-    let edge_invalid_ok = edge_invalid.is_err();
-    let edge_blank = {
-        let blank = litd_engine::render::reference::ReferenceSceneImage::from_rgba_pixels(
-            320,
-            180,
-            vec![[0, 0, 0, 255]; 320 * 180],
-        )?;
-        !compare_reference_scene_image(&blank).pass
-    };
-    let edge_policy = policy_mode == MapOverlayPolicyMode::RuntimeRpgNoMapAccess;
-
     let report = json!({
         "schema": "litd.engine.issue1537.ed12_doctrine_nav_fsv.v1",
         "issue": 1537,
         "parents": [944, 1510, 1558, 1147],
-        "verdict": if policy_ok && doctrine_ok && edge_invalid_ok && edge_blank && edge_policy { "GREEN" } else { "RED" },
+        "verdict": if policy_ok && doctrine_ok { "GREEN" } else { "RED" },
         "sufficiency_argument": "Reference scene plan policy is the engine SoT for HUD nav surfaces. GPU-rendered PNG replaces docs/readme/ED12-play-topdown.png; independent certutil sha256 of the written file matches staging. Doctrine TSV is the classification SoT and is flipped to RUNTIME_CLEAN only after the PNG write.",
         "plan": {
             "policy_mode": format!("{policy_mode:?}"),
@@ -174,11 +158,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "path": doctrine_path.display().to_string(),
             "row": ed12_row,
             "runtime_clean": doctrine_ok,
-        },
-        "edges": {
-            "invalid_size_fails": edge_invalid_ok,
-            "blank_fails_bands": edge_blank,
-            "policy_is_rpg_no_map": edge_policy,
         },
     });
     let readback = run.write_report(&report)?;

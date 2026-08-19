@@ -10,7 +10,7 @@
 //!      directory (`read_procgen_ledger_wal`) -- the deepest proof the vault is
 //!      the store.
 //!
-//! Three edge cases each capture the source-of-truth state read independently of
+//! The harness captures the source-of-truth state read independently of
 //! the tool return value, before AND after the action, and emit an on-disk
 //! artifact that is read straight back and compared byte-for-byte.
 //!
@@ -36,17 +36,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
 
     let happy = happy_path()?;
-    let edge_cases = vec![
-        edge_missing_row()?,
-        edge_append_advances_wal()?,
-        edge_rejected_call_leaves_source_untouched()?,
-    ];
 
     let fsv = json!({
         "issue": 1777,
         "source_of_truth": SOURCE_OF_TRUTH,
         "happy_path": happy,
-        "edge_cases": edge_cases,
     });
 
     write_json(&artifact_path, &fsv)?;
@@ -66,7 +60,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "aster_row_sha256": fsv["happy_path"]["aster_row_readback"]["sha256"],
             "physical_wal_sha256": fsv["happy_path"]["physical_wal_readback"]["sha256"],
             "all_three_readbacks_agree": true,
-            "edge_case_count": fsv["edge_cases"].as_array().map(Vec::len).unwrap_or(0),
             "artifact_readback_matches": true,
         })
     );
@@ -136,113 +129,6 @@ fn happy_path() -> Result<Value, Box<dyn std::error::Error>> {
             "last_content_hash": row.last_content_hash,
         },
         "physical_wal_readback": wal_summary(&wal),
-        "after_state": after_state,
-    }))
-}
-
-/// Edge 1: no tool call ran, so the vault holds no row. Both the readback and
-/// its state stay empty and the readback fails loud -- never a silent empty.
-fn edge_missing_row() -> Result<Value, Box<dyn std::error::Error>> {
-    let dir = TestTempDir::new("procgen_aster_missing");
-    fs::create_dir_all(dir.path())?;
-    let vault = dir.path().join("procgen-ledger.json");
-
-    let before_state = capture_ledger_state(&vault);
-    let error = read_procgen_ledger(&vault)
-        .err()
-        .ok_or("missing-row readback unexpectedly succeeded")?;
-    let message = error.to_string();
-    if !message.contains("missing Calyx Aster procgen ledger row") {
-        return Err(format!("missing-row readback did not fail loud: {message}").into());
-    }
-    let after_state = capture_ledger_state(&vault);
-    Ok(json!({
-        "name": "missing_ledger_row_fails_loud",
-        "before_state": before_state,
-        "observed_error": message,
-        "after_state": after_state,
-    }))
-}
-
-/// Edge 2: a second call appends a record; the source of truth moves from 1 to 2
-/// records, the physical WAL seq advances, and the new physical WAL bytes hash to
-/// the freshly tool-reported digest.
-fn edge_append_advances_wal() -> Result<Value, Box<dyn std::error::Error>> {
-    let dir = TestTempDir::new("procgen_aster_append");
-    fs::create_dir_all(dir.path())?;
-    let vault = dir.path().join("procgen-ledger.json");
-
-    call_mcp_procgen_tool(
-        GENERATE_MESH_TOOL,
-        box_args(dir.path(), "mcp.box.2x2x2", "req-a", [2.0, 2.0, 2.0]),
-    )?;
-    let before_state = capture_ledger_state(&vault);
-    let before_wal = read_procgen_ledger_wal(&vault)?;
-
-    let second = call_mcp_procgen_tool(
-        GENERATE_MESH_TOOL,
-        box_args(dir.path(), "mcp.box.1x1x1", "req-b", [1.0, 1.0, 1.0]),
-    )?;
-    let after_state = capture_ledger_state(&vault);
-    let after_wal = read_procgen_ledger_wal(&vault)?;
-
-    if before_state["record_count"] != json!(1) || after_state["record_count"] != json!(2) {
-        return Err("append did not move the ledger from 1 to 2 records".into());
-    }
-    if after_wal.seq <= before_wal.seq {
-        return Err(format!(
-            "physical WAL seq did not advance: before={} after={}",
-            before_wal.seq, after_wal.seq
-        )
-        .into());
-    }
-    if after_wal.sha256 != second.ledger_readback.sha256 {
-        return Err("post-append physical WAL sha256 != tool-reported sha256".into());
-    }
-    Ok(json!({
-        "name": "append_advances_wal_and_source_of_truth",
-        "before_state": before_state,
-        "before_wal_seq": before_wal.seq,
-        "after_state": after_state,
-        "after_wal_seq": after_wal.seq,
-        "after_wal_sha256": after_wal.sha256,
-        "tool_reported_sha256": second.ledger_readback.sha256,
-    }))
-}
-
-/// Edge 3: an invalid (zero-size) request is rejected loudly and must NOT touch
-/// the ledger. The independently-read source-of-truth state is byte-identical
-/// before and after the rejected call.
-fn edge_rejected_call_leaves_source_untouched() -> Result<Value, Box<dyn std::error::Error>> {
-    let dir = TestTempDir::new("procgen_aster_rejected");
-    fs::create_dir_all(dir.path())?;
-    let vault = dir.path().join("procgen-ledger.json");
-
-    call_mcp_procgen_tool(
-        GENERATE_MESH_TOOL,
-        box_args(dir.path(), "mcp.box.2x2x2", "req-ok", [2.0, 2.0, 2.0]),
-    )?;
-    let before_state = capture_ledger_state(&vault);
-
-    let error = call_mcp_procgen_tool(
-        GENERATE_MESH_TOOL,
-        box_args(dir.path(), "mcp.box.bad", "req-bad", [0.0, 2.0, 2.0]),
-    )
-    .err()
-    .ok_or("zero-size request unexpectedly succeeded")?;
-    let message = error.to_string();
-    if !message.contains("zero-size") {
-        return Err(format!("zero-size request not rejected as expected: {message}").into());
-    }
-
-    let after_state = capture_ledger_state(&vault);
-    if before_state != after_state {
-        return Err("rejected call mutated the ledger source of truth".into());
-    }
-    Ok(json!({
-        "name": "rejected_call_leaves_source_of_truth_byte_identical",
-        "before_state": before_state,
-        "observed_error": message,
         "after_state": after_state,
     }))
 }

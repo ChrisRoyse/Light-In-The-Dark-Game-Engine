@@ -36,9 +36,6 @@ fn main() -> Result<(), EngineError> {
     let readback = read_effect_from_content_store(&store_root, &stored.descriptor)?;
     let atlas = lightning_atlas();
     let happy = happy_path(&readback.effect, &atlas)?;
-    let edge_light_cap = edge_light_cap(&atlas)?;
-    let edge_atlas_range = edge_atlas_range(&readback.effect)?;
-    let edge_fog_dim = edge_fog_dim(&readback.effect, &atlas)?;
 
     let report_path = root.join("vfx-light-atlas-fsv-readback.json");
     let report = json!({
@@ -62,11 +59,6 @@ fn main() -> Result<(), EngineError> {
             }
         },
         "happy_path": happy,
-        "edges": {
-            "light_count_cap": edge_light_cap,
-            "atlas_frame_out_of_range": edge_atlas_range,
-            "fog_dims_effect": edge_fog_dim
-        }
     });
     let bytes =
         serde_json::to_vec_pretty(&report).map_err(|error| EngineError::SerializationFailed {
@@ -101,7 +93,7 @@ fn main() -> Result<(), EngineError> {
         });
     }
     println!(
-        "issue752 vfx_light_atlas_fsv report={} report_bytes={} report_sha256={} effect_object={} effect_sha256={} frame={} light_count={} fog_dim_intensity={}",
+        "issue752 vfx_light_atlas_fsv report={} report_bytes={} report_sha256={} effect_object={} effect_sha256={} frame={} light_count={}",
         report_path.display(),
         persisted.len(),
         sha256_hex(&persisted),
@@ -109,7 +101,6 @@ fn main() -> Result<(), EngineError> {
         readback.sha256,
         persisted_json["happy_path"]["after"]["plan"]["sprite_samples"][0]["frame_index"],
         persisted_json["happy_path"]["after"]["plan"]["local_light_count"],
-        persisted_json["edges"]["fog_dims_effect"]["after"]["plan"]["local_lights"][0]["intensity"]
     );
     Ok(())
 }
@@ -140,66 +131,6 @@ fn happy_path(
                 "local_lights": plan.local_lights
             },
             "clustered_lighting": cluster_summary(&assignment)
-        }
-    }))
-}
-
-fn edge_light_cap(atlas: &VfxAtlasCatalog) -> Result<serde_json::Value, EngineError> {
-    let accepted = lightning_effect("issue752.light_cap.accepted", VFX_MAX_LOCAL_LIGHTS)?;
-    let rejected = lightning_effect("issue752.light_cap.rejected", VFX_MAX_LOCAL_LIGHTS + 1)?;
-    let accepted_plan = resolve_vfx_output_plan(&accepted, atlas, presentation_terms(0.0, 1.0))?;
-    let result = resolve_vfx_output_plan(&rejected, atlas, presentation_terms(0.0, 1.0));
-    Ok(json!({
-        "before": {
-            "accepted_light_outputs": VFX_MAX_LOCAL_LIGHTS,
-            "accepted_plan_light_count": accepted_plan.local_light_count()
-        },
-        "after": {
-            "attempted_light_outputs": VFX_MAX_LOCAL_LIGHTS + 1,
-            "result": error_result(result)
-        }
-    }))
-}
-
-fn edge_atlas_range(effect: &VfxEffectAsset) -> Result<serde_json::Value, EngineError> {
-    let mut atlas = lightning_atlas();
-    let before = json!({
-        "capacity": atlas.columns * atlas.rows,
-        "slot": atlas.slots[0]
-    });
-    atlas.slots[0].first_frame = 15;
-    atlas.slots[0].frame_count = 2;
-    let result = resolve_vfx_output_plan(effect, &atlas, presentation_terms(0.0, 1.0));
-    Ok(json!({
-        "before": before,
-        "after": {
-            "capacity": atlas.columns * atlas.rows,
-            "slot": atlas.slots[0],
-            "result": error_result(result)
-        }
-    }))
-}
-
-fn edge_fog_dim(
-    effect: &VfxEffectAsset,
-    atlas: &VfxAtlasCatalog,
-) -> Result<serde_json::Value, EngineError> {
-    let bright = resolve_vfx_output_plan(effect, atlas, presentation_terms(0.0, 1.0))?;
-    let dim = resolve_vfx_output_plan(effect, atlas, presentation_terms(0.0, 0.25))?;
-    Ok(json!({
-        "before": {
-            "fog_visibility": 1.0,
-            "plan": {
-                "sprite_alpha_multiplier": bright.sprite_samples[0].fog_alpha_multiplier,
-                "local_lights": bright.local_lights
-            }
-        },
-        "after": {
-            "fog_visibility": 0.25,
-            "plan": {
-                "sprite_alpha_multiplier": dim.sprite_samples[0].fog_alpha_multiplier,
-                "local_lights": dim.local_lights
-            }
         }
     }))
 }

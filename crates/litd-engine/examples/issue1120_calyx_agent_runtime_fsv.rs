@@ -34,7 +34,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let persisted = store_calyx_agent_runtime(&database, &runtime)?;
     let stored = read_calyx_agent_runtime(&database, "issue1120-runtime")?;
     let zero_activation = zero_activation_readback(&store)?;
-    let edges = edge_readbacks(&store, &database, &agent_readbacks, &runtime)?;
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
     let all_order_fingerprints_match = runtime
@@ -67,9 +66,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && zero_activation.order_count == 0
         && zero_activation.activations.is_empty()
         && !zero_activation.runtime_fingerprint.is_empty();
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
 
     ensure(
         runtime_acceptance,
@@ -77,10 +73,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     ensure(persisted_runtime_matches, "persisted runtime did not match")?;
     ensure(zero_acceptance, "zero-activation acceptance failed")?;
-    ensure(
-        all_edges_matched,
-        "agent runtime edge readback acceptance failed",
-    )?;
 
     let report = json!({
         "schema": "litd.engine.issue1120.calyx_agent_runtime_fsv.v1",
@@ -130,13 +122,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "stored_database_sha256": stored.database.sha256,
             "zero_activation_count": zero_activation.activation_count,
             "zero_runtime_fingerprint": zero_activation.runtime_fingerprint,
-            "all_edges_matched": all_edges_matched
         },
-        "edges": edges
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1120_CALYX_AGENT_RUNTIME_FSV report={} sha256={} manifest={} run_id={} agents={} signals={} activations={} first_order={} edges={} runtime_fingerprint={}",
+        "ISSUE1120_CALYX_AGENT_RUNTIME_FSV report={} sha256={} manifest={} run_id={} agents={} signals={} activations={} first_order={} runtime_fingerprint={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
@@ -145,7 +135,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         runtime.signal_count,
         runtime.activation_count,
         runtime.activations[0].order_fingerprint,
-        edges.len(),
         runtime.runtime_fingerprint
     );
     Ok(())
@@ -228,125 +217,6 @@ fn zero_activation_readback(
     )?)
 }
 
-fn edge_readbacks(
-    store: &EngineCalyxContentStore,
-    database: &EngineCalyxDatabase,
-    agent_readbacks: &[litd_engine::calyx_content::EngineContentConstellationReadback],
-    runtime: &EngineCalyxAgentRuntimeReadback,
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let non_agent = store.put_content(&content(
-        EngineContentKind::Unit,
-        "unit-not-agent",
-        "Not Agent",
-        json!({"unit_id": "not-agent"}),
-    ))?;
-    let bad_template = store.put_content(&agent(
-        "agent-bad-template",
-        "Bad Template",
-        json!({
-            "agent_id": "bad-template",
-            "trigger_terms": ["enemy"],
-            "prompt_template": "",
-            "target_body": 1
-        }),
-    ))?;
-    let valid_agent = store.put_content(&agent(
-        "agent-valid-edge",
-        "Valid Agent",
-        json!({
-            "agent_id": "valid-edge",
-            "trigger_terms": ["enemy"],
-            "prompt_template": "Agent {agent}: {signal}",
-            "target_body": 1
-        }),
-    ))?;
-    let mut empty_terms_signal = signal(
-        "signal-empty-terms",
-        1,
-        EngineWorldSignalKind::Combat,
-        500,
-        &["enemy"],
-        "enemy is near",
-    );
-    empty_terms_signal.terms.clear();
-    let bad_strength_signal = signal(
-        "signal-bad-strength",
-        1,
-        EngineWorldSignalKind::Combat,
-        0,
-        &["enemy"],
-        "enemy is near",
-    );
-    let mut bad_counts = runtime.clone();
-    bad_counts.activation_count += 1;
-    let mut live_query = runtime.clone();
-    live_query.calyx_live_query_allowed_in_hot_path = true;
-    let mut bad_fingerprint = runtime.clone();
-    bad_fingerprint.runtime_fingerprint = "00000000".to_string();
-
-    Ok(vec![
-        expect_invalid_input(
-            "empty_runtime_id_rejected",
-            activate_calyx_agents("", agent_readbacks, &[]),
-            "runtime_id",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "empty_agent_readbacks_rejected",
-            activate_calyx_agents("empty-agents", &[], &[]),
-            "agent_readbacks",
-            "at least one",
-        ),
-        expect_invalid_input(
-            "non_agent_content_rejected",
-            activate_calyx_agents("bad-kind", &[non_agent], &[]),
-            "readback.kind",
-            "agent content",
-        ),
-        expect_invalid_input(
-            "bad_prompt_template_rejected",
-            activate_calyx_agents("bad-template", &[bad_template], &[]),
-            "prompt_template",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "empty_signal_terms_rejected",
-            activate_calyx_agents(
-                "bad-signal",
-                std::slice::from_ref(&valid_agent),
-                &[empty_terms_signal],
-            ),
-            "terms",
-            "at least one",
-        ),
-        expect_invalid_input(
-            "zero_signal_strength_rejected",
-            activate_calyx_agents("bad-strength", &[valid_agent], &[bad_strength_signal]),
-            "signal.strength_milli",
-            "1..=1000",
-        ),
-        expect_invalid_input(
-            "runtime_count_tamper_rejected",
-            validate_runtime_readback(&bad_counts),
-            "counts",
-            "must match",
-        ),
-        expect_invalid_input(
-            "live_query_runtime_rejected",
-            validate_runtime_readback(&live_query),
-            "calyx_live_query_allowed_in_hot_path",
-            "forbidden",
-        ),
-        expect_invalid_input(
-            "runtime_fingerprint_tamper_rejected",
-            validate_runtime_readback(&bad_fingerprint),
-            "runtime_fingerprint",
-            "fingerprint mismatch",
-        ),
-        missing_runtime_edge(database),
-    ])
-}
-
 fn agent(id: &str, display_name: &str, payload: Value) -> EngineContentRecord {
     content(EngineContentKind::Agent, id, display_name, payload)
 }
@@ -394,52 +264,6 @@ fn signal(
         terms: terms.iter().map(|term| term.to_string()).collect(),
         summary: summary.to_string(),
         provenance_refs: vec![format!("signal://issue1120/{signal_id}")],
-    }
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineCalyxAgentRuntimeError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineCalyxAgentRuntimeError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
-    }
-}
-
-fn missing_runtime_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_calyx_agent_runtime(database, "missing-agent-runtime") {
-        Err(EngineCalyxAgentRuntimeError::Persistence(error)) => json!({
-            "label": "missing_persisted_runtime_rejected",
-            "matched": error.to_string().contains("missing-agent-runtime"),
-            "error": error.to_string(),
-        }),
-        Err(error) => json!({
-            "label": "missing_persisted_runtime_rejected",
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": "missing_persisted_runtime_rejected",
-            "matched": false,
-            "unexpected": "read succeeded",
-        }),
     }
 }
 

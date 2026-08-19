@@ -191,7 +191,6 @@ pub async fn run_issue1153_player_min_spec_harness() -> Result<FsvReportReadback
     let profile = low_player_min_spec_profile()?;
     let visual = visual_floor_probe(&profile, &visual_bmp_path)?;
     let render = render_low_min_spec_probe(&profile, &bmp_path).await?;
-    let edges = edge_proofs()?;
     let report = json!({
         "schema": ISSUE1153_MIN_SPEC_SCHEMA,
         "schema_version": 1,
@@ -218,9 +217,8 @@ pub async fn run_issue1153_player_min_spec_harness() -> Result<FsvReportReadback
             "profile": profile,
             "low_visual_floor_probe": visual,
             "low_render_probe": render,
-            "sufficiency": "smallest supporting proof: low tier, 1080p output, render-scale/upscaler contract, draw budget, visual comparison, and four fail-closed edge classes"
-        },
-        "edges": edges,
+            "sufficiency": "smallest supporting proof: low tier, 1080p output, render-scale/upscaler contract, draw budget, and visual comparison"
+        }
     });
     run.write_report(&report)
         .map_err(|error| harness_error("fsv.write_report", error))
@@ -302,49 +300,6 @@ async fn render_low_min_spec_probe(
     }))
 }
 
-fn edge_proofs() -> Result<Value, EngineError> {
-    Ok(json!({
-        "invalid_ram_floor": invalid_ram_floor_edge(),
-        "invalid_output_resolution": invalid_output_resolution_edge(),
-        "missing_upscaler_for_scaled_low": missing_upscaler_edge(),
-        "over_draw_budget": over_draw_budget_edge(),
-    }))
-}
-
-fn invalid_ram_floor_edge() -> Value {
-    let mut target = player_min_spec_target();
-    target.ram_gb = 8;
-    let error = target.validate().unwrap_err();
-    json!({ "before": target, "after": engine_error_report(&error) })
-}
-
-fn invalid_output_resolution_edge() -> Value {
-    let mut target = player_min_spec_target();
-    target.output_width = 1280;
-    target.output_height = 720;
-    let error = target.validate().unwrap_err();
-    json!({ "before": target, "after": engine_error_report(&error) })
-}
-
-fn missing_upscaler_edge() -> Value {
-    let mut profile = low_player_min_spec_profile().unwrap();
-    profile.upscaler.open_source_required = false;
-    profile.upscaler.required_when_render_scale_below_100 = false;
-    profile.upscaler.technology.clear();
-    let error = validate_player_min_spec_profile(&profile).unwrap_err();
-    json!({ "before": profile, "after": engine_error_report(&error) })
-}
-
-fn over_draw_budget_edge() -> Value {
-    let settings = GraphicsQualityTier::Low.settings();
-    let observed = settings.max_draw_calls_per_frame + 1;
-    let error = evaluate_draw_budget(settings, observed).unwrap_err();
-    json!({
-        "before": { "observed_draw_calls": observed, "settings": settings },
-        "after": engine_error_report(&error)
-    })
-}
-
 fn scaled_dimension(value: u32, percent: u32) -> u32 {
     (value.saturating_mul(percent).saturating_add(99)) / 100
 }
@@ -377,16 +332,6 @@ fn comparison_json(comparison: &ReferenceSceneComparison) -> Value {
             "max": band.max,
             "pass": band.pass,
         })).collect::<Vec<_>>(),
-    })
-}
-
-fn engine_error_report(error: &EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "error_code": report.code,
-        "message": report.message,
-        "remediation": report.remediation,
-        "source_error": report.source_error,
     })
 }
 

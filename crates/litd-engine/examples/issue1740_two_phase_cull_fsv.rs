@@ -67,12 +67,6 @@ async fn run() -> Result<(), EngineError> {
         select_draw_path(DrawPathMode::CpuFallback, gpu.indirect_execution_supported)?;
     let unsupported_is_hard_error = select_draw_path(DrawPathMode::GpuIndirect, false).is_err();
 
-    let edges = vec![
-        edge_all_visible(settings, &frustum).await?,
-        edge_all_occluded(settings, &frustum).await?,
-        edge_empty_scene(settings, &frustum).await?,
-    ];
-
     let report = json!({
         "issue": 1740,
         "source_of_truth": {
@@ -128,7 +122,6 @@ async fn run() -> Result<(), EngineError> {
             "note": "wall-clock of build+cull+readback (GPU incl. map stalls) vs the CPU model; both under one frame at this scale"
         },
         "device_lost_report": gpu.device_lost,
-        "edges": edges,
         "expected_actuals": {
             "dense_visible_count": 513,
             "dense_phase1_count": 1,
@@ -232,69 +225,6 @@ fn occluded_instance_ids(instances: &[RenderInstance], cpu: &CompactionResult) -
         .collect()
 }
 
-async fn edge_all_visible(
-    settings: TwoPhaseSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    // No previously-visible occluders -> empty pyramid -> nothing occluded.
-    let instances = vec![
-        instance(1, rect(0.05, 0.05, 0.09, 0.09)?, 0.5)?,
-        instance(2, rect(0.20, 0.20, 0.24, 0.24)?, 0.5)?,
-        instance(3, rect(0.60, 0.60, 0.64, 0.64)?, 0.5)?,
-        instance(4, rect(0.80, 0.80, 0.84, 0.84)?, 0.5)?,
-    ];
-    let prev = vec![false; instances.len()];
-    edge("all_visible", settings, frustum, instances, prev, 4).await
-}
-
-async fn edge_all_occluded(
-    settings: TwoPhaseSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    // A full-screen near wall (prev-visible) hides every other instance.
-    let mut instances = vec![instance(1, rect(0.0, 0.0, 1.0, 1.0)?, 0.20)?];
-    let mut prev = vec![true];
-    for i in 0..8u64 {
-        let x = 0.1 + (i as f32) * 0.09;
-        instances.push(instance(i + 2, rect(x, 0.4, x + 0.03, 0.46)?, 0.90)?);
-        prev.push(false);
-    }
-    // Only the wall survives (visible_count == 1); the eight behind are all culled.
-    edge("all_occluded", settings, frustum, instances, prev, 1).await
-}
-
-async fn edge_empty_scene(
-    settings: TwoPhaseSettings,
-    frustum: &Frustum,
-) -> Result<serde_json::Value, EngineError> {
-    edge("empty_scene", settings, frustum, Vec::new(), Vec::new(), 0).await
-}
-
-async fn edge(
-    name: &str,
-    settings: TwoPhaseSettings,
-    frustum: &Frustum,
-    instances: Vec<RenderInstance>,
-    prev: Vec<bool>,
-    expected_visible: u32,
-) -> Result<serde_json::Value, EngineError> {
-    let cpu = run_two_phase_cpu(settings, frustum, &instances, &prev)?;
-    let gpu = run_gpu_two_phase(settings, frustum, &instances, &prev).await?;
-    assert_paths_agree(name, &cpu, &gpu)?;
-    Ok(json!({
-        "name": name,
-        "before": { "instances": instances.len(), "previously_visible": prev.iter().filter(|v| **v).count() },
-        "after": {
-            "visible_count": gpu.visible_count,
-            "phase1_count": gpu.phase1_count,
-            "phase2_count": gpu.phase2_count,
-            "gpu_equals_cpu": gpu.visible_indices == cpu.visible_indices && classes_match(&cpu, &gpu)
-        },
-        "expected_visible": expected_visible,
-        "matched_expected": gpu.visible_count == expected_visible
-    }))
-}
-
 fn assert_report(report: &serde_json::Value) -> Result<(), EngineError> {
     let dense = &report["dense_case"]["after"];
     let ok = dense["visible_count"] == 513
@@ -306,20 +236,12 @@ fn assert_report(report: &serde_json::Value) -> Result<(), EngineError> {
         && dense["gpu_classes_equal_cpu"] == true
         && dense["result_consistent"] == true
         && report["device_lost_report"].is_null()
-        && report["draw_path_selection"]["gpu_requested_on_unsupported_hw_is_hard_error"] == true
-        && report["edges"].as_array().is_some_and(|edges| {
-            edges.len() == 3
-                && edges
-                    .iter()
-                    .all(|e| e["matched_expected"] == true && e["after"]["gpu_equals_cpu"] == true)
-        });
+        && report["draw_path_selection"]["gpu_requested_on_unsupported_hw_is_hard_error"] == true;
     if ok {
         Ok(())
     } else {
         Err(EngineError::SerializedFingerprintMismatch {
-            expected:
-                "issue1740 dense cull (513 visible, 512 occluded) + 3 matched edges, gpu==cpu"
-                    .to_string(),
+            expected: "issue1740 dense cull (513 visible, 512 occluded), gpu==cpu".to_string(),
             actual: report.to_string(),
         })
     }

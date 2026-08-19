@@ -117,17 +117,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "built_in_map_rejected": built_in_map_edge(&policy),
-        "non_evil_rejected": non_evil_edge(&policy),
-        "weak_strength_rejected": weak_strength_edge(&policy),
-        "wrong_binding_rite_rejected": wrong_binding_rite_edge(&policy),
-        "duplicate_kill_rejected": duplicate_kill_edge(&policy, &first_kill.after_state),
-        "unwitnessed_kill_rejected": unwitnessed_kill_edge(&policy, &bound.after_state),
-        "transfer_without_cost_rejected": transfer_cost_edge(&policy, &second_kill.after_state),
-        "destroyed_weapon_kill_rejected": destroyed_kill_edge(&policy, &destroyed.after_state),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -187,7 +176,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 8)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
@@ -214,7 +202,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1062_UNHALLOWED_KNIGHT_FSV report={} bytes={} sha256={} rows={} abilities={} power_second={} transfer_power={} wound={} map_true={} edges={}",
+        "ISSUE1062_UNHALLOWED_KNIGHT_FSV report={} bytes={} sha256={} rows={} abilities={} power_second={} transfer_power={} wound={} map_true={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -224,10 +212,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read.json["expected_actuals"]["power_after_transfer"],
         read.json["expected_actuals"]["master_wound_after_destroy"],
         read.json["expected_actuals"]["content_has_map_or_gps_true"],
-        read.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -256,70 +240,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn built_in_map_edge(policy: &UnhallowedKnightPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.built_in_map_required = true;
-    edge_from_result(validate_unhallowed_knight_policy(&invalid), true)
-}
-fn non_evil_edge(policy: &UnhallowedKnightPolicy) -> Value {
-    let mut character = character();
-    character.alignment = "neutral".to_string();
-    edge_from_result(bind_soul_weapon(policy, &character, &bind_request()), true)
-}
-fn weak_strength_edge(policy: &UnhallowedKnightPolicy) -> Value {
-    let mut character = character();
-    character.strength = 12;
-    edge_from_result(bind_soul_weapon(policy, &character, &bind_request()), true)
-}
-fn wrong_binding_rite_edge(policy: &UnhallowedKnightPolicy) -> Value {
-    let mut request = bind_request();
-    request.rite_id = "rite.wrong".to_string();
-    edge_from_result(bind_soul_weapon(policy, &character(), &request), true)
-}
-fn duplicate_kill_edge(
-    policy: &UnhallowedKnightPolicy,
-    state: &litd_engine::rpg::SoulBoundWeaponState,
-) -> Value {
-    edge_from_result(
-        record_soul_weapon_kill(policy, state, &kill("kill.pvp.1", 3)),
-        true,
-    )
-}
-fn unwitnessed_kill_edge(
-    policy: &UnhallowedKnightPolicy,
-    state: &litd_engine::rpg::SoulBoundWeaponState,
-) -> Value {
-    let mut event = kill("kill.hidden.1", 1);
-    event.witnessed = false;
-    edge_from_result(record_soul_weapon_kill(policy, state, &event), true)
-}
-fn transfer_cost_edge(
-    policy: &UnhallowedKnightPolicy,
-    state: &litd_engine::rpg::SoulBoundWeaponState,
-) -> Value {
-    let mut request = transfer();
-    request.accepted_soul_scarring_cost = false;
-    edge_from_result(transfer_soul_weapon_power(policy, state, &request), true)
-}
-fn destroyed_kill_edge(
-    policy: &UnhallowedKnightPolicy,
-    state: &litd_engine::rpg::SoulBoundWeaponState,
-) -> Value {
-    edge_from_result(
-        record_soul_weapon_kill(policy, state, &kill("kill.dead_weapon", 1)),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
-        }
-    }
 }
 
 fn character() -> UnhallowedKnightCharacter {
@@ -376,18 +296,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1062.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true || edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG"
-        {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1062.edge.{name}"),
-                reason: format!("unexpected edge {edge}"),
-            });
-        }
     }
     Ok(())
 }

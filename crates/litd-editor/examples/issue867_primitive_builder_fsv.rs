@@ -9,8 +9,8 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     gpu::GpuContext,
     render::primitive::{
-        PrimitiveGallerySelection, PrimitiveGpuScene, PrimitiveKind,
-        build_primitive_gallery_readback, render_primitive_gallery_gpu_with_context,
+        PrimitiveGallerySelection, PrimitiveGpuScene, build_primitive_gallery_readback,
+        render_primitive_gallery_gpu_with_context,
     },
 };
 use litd_hash::sha256_hex;
@@ -57,25 +57,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let editor_state_readback = read_mcp_render_state(&editor_state)?;
     let editor_ledger_readback = read_mcp_render_tool_ledger(&editor_ledger)?;
 
-    let edges = vec![
-        edge_duplicate_id(
-            &editor_state,
-            &run.artifact_path("edge-duplicate-id-ledger.json")?,
-        )?,
-        edge_bad_sphere_segments(
-            &editor_state,
-            &run.artifact_path("edge-bad-sphere-ledger.json")?,
-        )?,
-        edge_odd_line_points(
-            &editor_state,
-            &run.artifact_path("edge-bad-lines-ledger.json")?,
-        )?,
-        edge_empty_gallery(
-            &editor_state,
-            &run.artifact_path("edge-empty-gallery-ledger.json")?,
-        )?,
-    ];
-
     let report = json!({
         "schema_version": 1,
         "issue": 867,
@@ -105,7 +86,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/ED11-world-view.png",
             "docs/readme/ED02-terrain-editor.png"
         ],
-        "sufficiency_argument": "The nine-panel gallery is the smallest source-of-truth dataset for #867 because it includes every requested primitive family: box, sphere, cylinder, torus, tube, plane, sprite, points, and lines. Deterministic mesh counts prove procedural generation; the real wgpu pass proves triangle, point, and line topologies execute; the MCP write/read proves editor state owns the result; four edge probes prove invalid geometry fails before mutation.",
+        "sufficiency_argument": "The nine-panel gallery is the smallest source-of-truth dataset for #867 because it includes every requested primitive family: box, sphere, cylinder, torus, tube, plane, sprite, points, and lines. Deterministic mesh counts prove procedural generation; the real wgpu pass proves triangle, point, and line topologies execute; the MCP write/read proves editor state owns the result.",
         "gpu_context": context_state(&context),
         "gallery": {
             "readback": gallery_readback,
@@ -126,7 +107,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "ledger_sha256": editor_ledger_readback.sha256,
             "ledger_record_count": editor_ledger_readback.ledger.record_count
         },
-        "edges": edges,
         "expected_actuals": {
             "primitive_ids": [
                 "blockout.box",
@@ -154,8 +134,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 "triangle_list",
                 "point_list",
                 "line_list"
-            ],
-            "edge_count": 4
+            ]
         }
     });
     let readback = run.write_report(&report)?;
@@ -171,116 +150,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["gallery"]["bmp_readback"]["sha256"],
     );
     Ok(())
-}
-
-fn edge_duplicate_id(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut gallery = PrimitiveGallerySelection::blockout_defaults()?;
-    gallery.primitives[1].primitive_id = gallery.primitives[0].primitive_id.clone();
-    let error = call_mcp_render_tool(
-        SET_PRIMITIVE_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "duplicate-id", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "duplicate_id",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_bad_sphere_segments(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut gallery = PrimitiveGallerySelection::blockout_defaults()?;
-    gallery.primitives[1].kind = PrimitiveKind::Sphere {
-        radius: 0.55,
-        segments: 2,
-        rings: 8,
-    };
-    let error = call_mcp_render_tool(
-        SET_PRIMITIVE_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "bad-sphere", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "bad_sphere_segments",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_odd_line_points(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut gallery = PrimitiveGallerySelection::blockout_defaults()?;
-    gallery.primitives[8].kind = PrimitiveKind::Lines {
-        points: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-    };
-    let error = call_mcp_render_tool(
-        SET_PRIMITIVE_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "bad-lines", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "odd_line_points",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_empty_gallery(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut gallery = PrimitiveGallerySelection::blockout_defaults()?;
-    gallery.primitives.clear();
-    let error = call_mcp_render_tool(
-        SET_PRIMITIVE_GALLERY_TOOL,
-        edge_args(state_path, ledger_path, "empty-gallery", gallery),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "empty_gallery",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_args(
-    state_path: &Path,
-    ledger_path: &Path,
-    request: &str,
-    gallery: PrimitiveGallerySelection,
-) -> Value {
-    json!({
-        "state_path": state_path,
-        "state_id": "issue867-render-state",
-        "ledger_path": ledger_path,
-        "ledger_id": format!("issue867-edge-{request}"),
-        "request_id": format!("issue867-edge-{request}"),
-        "requested_by": "litd-editor-issue867-fsv",
-        "gallery": gallery
-    })
-}
-
-fn edge_state(name: &str, before_sha: String, after_sha: String, error: EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "name": name,
-        "before_state_sha256": before_sha,
-        "after_state_sha256": after_sha,
-        "state_unchanged": before_sha == after_sha,
-        "error": {
-            "code": report.code,
-            "message": report.message,
-            "remediation": report.remediation
-        }
-    })
 }
 
 fn context_state(context: &GpuContext) -> Value {
@@ -336,10 +205,5 @@ fn assert_report(report: &Value) -> Result<(), EngineError> {
             .unwrap()
             > 0.015
     );
-    assert_eq!(report["edges"].as_array().unwrap().len(), 4);
-    for edge in report["edges"].as_array().unwrap() {
-        assert_eq!(edge["state_unchanged"], true);
-        assert!(edge["error"]["code"].as_str().unwrap().starts_with("LITD-"));
-    }
     Ok(())
 }

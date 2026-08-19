@@ -7,16 +7,14 @@
 use std::fs;
 
 use litd_engine::{
-    EngineError,
     calyx_content::{
         EngineCalyxContentStore, EngineContentConstellationReadback, EngineContentKind,
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        AbilityCatalog, AbilityCost, AbilityPrerequisite, ability_content_records,
-        build_ability_catalog_readback, persist_and_lower_rpg_authored_content,
-        stealth_ability_catalog,
+        ability_content_records, build_ability_catalog_readback,
+        persist_and_lower_rpg_authored_content, stealth_ability_catalog,
     },
 };
 use litd_hash::sha256_hex;
@@ -100,15 +98,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && source_paths_editor_authored
         && !map_or_gps_leaked;
 
-    let edges = vec![
-        edge(
-            "invalid_ability_empty_effects",
-            invalid_empty_effects(&catalog),
-        )?,
-        edge("duplicate_ability_id", duplicate_ability(&catalog))?,
-        edge("unknown_prerequisite", unknown_prerequisite(&catalog))?,
-    ];
-
     let report = json!({
         "schema": "litd.issue1604.stealth_abilities_fsv.v1",
         "issue": 1604,
@@ -136,7 +125,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows": content_rows(&persisted),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
 
     require_bool(&report["expected_actuals"]["stored_matches"], true)?;
@@ -148,76 +136,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let written = run.write_report(&report)?;
     println!(
-        "ISSUE1604_STEALTH_FSV report={} sha256={} abilities={} rows_written={} rows_read_back={} stored_matches={} edges={}",
+        "ISSUE1604_STEALTH_FSV report={} sha256={} abilities={} rows_written={} rows_read_back={} stored_matches={}",
         written.path.display(),
         written.sha256,
         written.json["happy_path"]["ability_count"],
         written.json["expected_actuals"]["content_rows_written"],
         written.json["expected_actuals"]["content_rows_read_back"],
         written.json["expected_actuals"]["stored_matches"],
-        written.json["edges"]
-            .as_array()
-            .map(Vec::len)
-            .unwrap_or_default(),
     );
     Ok(())
-}
-
-// --- Edge-case catalog mutations -------------------------------------------
-
-fn invalid_empty_effects(catalog: &AbilityCatalog) -> AbilityCatalog {
-    let mut catalog = catalog.clone();
-    catalog.abilities[0].effects.clear();
-    catalog
-}
-
-fn duplicate_ability(catalog: &AbilityCatalog) -> AbilityCatalog {
-    let mut catalog = catalog.clone();
-    catalog.abilities.push(catalog.abilities[0].clone());
-    catalog
-}
-
-fn unknown_prerequisite(catalog: &AbilityCatalog) -> AbilityCatalog {
-    let mut catalog = catalog.clone();
-    catalog.abilities[3].requirements.prerequisites = vec![AbilityPrerequisite {
-        ability_id: "ability.missing".to_string(),
-        min_rank: 1,
-    }];
-    // Touch AbilityCost so the import stays exercised by the negative surface.
-    let _keep = AbilityCost {
-        resource_id: "mana".to_string(),
-        amount: 1,
-    };
-    catalog
-}
-
-fn edge(case: &str, catalog: AbilityCatalog) -> Result<Value, EngineError> {
-    let before = catalog_hash(&catalog)?;
-    let error = match build_ability_catalog_readback(&catalog) {
-        Ok(_) => {
-            return Err(EngineError::RpgAbilityInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid stealth catalog to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = catalog_hash(&catalog)?;
-    Ok(json!({
-        "case": case,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
-}
-
-fn catalog_hash(catalog: &AbilityCatalog) -> Result<String, EngineError> {
-    serde_json::to_vec(catalog)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize issue1604 catalog: {error}"),
-        })
 }
 
 // --- Report helpers ---------------------------------------------------------

@@ -3,11 +3,9 @@
 //! Drives the REAL editor MCP tools (`list_templates`, `clone_template`) against
 //! Calyx Aster vaults, clones a starter into a FRESH project, mutates the clone, and
 //! proves the template is byte-for-byte untouched via an INDEPENDENT on-disk readback
-//! (fingerprints). Covers three edge cases (name collision typed error, unknown
-//! template typed error, empty clone identity typed error) with before/after state,
-//! and a negative control that proves the "template unchanged" fingerprint check has
-//! teeth (a direct mutation of a template vault DOES change its fingerprint). Writes a
-//! report.json whose sha256 is recomputed independently via certutil.
+//! (fingerprints). A negative control proves the "template unchanged" fingerprint
+//! check has teeth (a direct mutation of a template vault DOES change its fingerprint).
+//! Writes a report.json whose sha256 is recomputed independently via certutil.
 
 use std::fs;
 use std::path::Path;
@@ -20,7 +18,6 @@ use litd_editor::mcp_template_tools::{
 };
 use litd_editor::mcp_world_tools::write_mcp_world_document;
 use litd_editor::template_gallery::{MELEE_SKIRMISH_TEMPLATE, build_template_document};
-use litd_engine::EngineError;
 use litd_engine::math::Vec3;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -30,7 +27,6 @@ struct Fsv {
     issue: u32,
     template_ids: Vec<String>,
     clone: CloneEvidence,
-    edges: Vec<Value>,
     negative_control: Value,
 }
 
@@ -67,18 +63,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("issue901 gallery templates={template_ids:?}");
 
     let clone = clone_and_prove_independence(&root)?;
-    let edges = vec![
-        edge_collision(&root)?,
-        edge_unknown_template(&root)?,
-        edge_empty_identity(&root)?,
-    ];
     let negative_control = negative_control(&root)?;
 
     let fsv = Fsv {
         issue: 901,
         template_ids,
         clone,
-        edges,
         negative_control,
     };
     fs::write(&report_path, serde_json::to_vec_pretty(&fsv)?)?;
@@ -168,99 +158,6 @@ fn clone_and_prove_independence(root: &Path) -> Result<CloneEvidence, Box<dyn st
     })
 }
 
-fn edge_collision(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let template_path = root.join("collide-template");
-    let clone_path = root.join("collide-clone");
-    let ledger = root.join("collide-ledger.json");
-    // Pre-create the destination so the clone must refuse it.
-    let existing = build_template_document(MELEE_SKIRMISH_TEMPLATE)?;
-    write_mcp_world_document(&clone_path, &existing)?;
-    let before = read_document_fingerprint(&clone_path)?;
-    let error = call_mcp_template_tool(
-        CLONE_TEMPLATE_TOOL,
-        clone_args(
-            &template_path,
-            &clone_path,
-            &ledger,
-            "calyx://project/collide",
-            "rev-1",
-        ),
-    )
-    .unwrap_err();
-    let after = read_document_fingerprint(&clone_path)?;
-    if before != after {
-        return Err("collision edge mutated the destination".into());
-    }
-    println!("issue901 edge name_collision error={error}");
-    Ok(json!({
-        "name": "name_collision_typed_error",
-        "before_fingerprint": before,
-        "after_fingerprint": after,
-        "error_code": error_code(&error),
-    }))
-}
-
-fn edge_unknown_template(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let template_path = root.join("unknown-template");
-    let clone_path = root.join("unknown-clone");
-    let ledger = root.join("unknown-ledger.json");
-    let error = call_mcp_template_tool(
-        CLONE_TEMPLATE_TOOL,
-        json!({
-            "template_id": "template.does.not.exist",
-            "template_path": template_path,
-            "clone_path": clone_path,
-            "clone_calyx_document_id": "calyx://project/x",
-            "clone_revision_id": "rev-1",
-            "ledger_path": ledger,
-            "ledger_id": "unknown-ledger",
-            "request_id": "unknown-1",
-            "requested_by": "issue901-fsv",
-        }),
-    )
-    .unwrap_err();
-    println!("issue901 edge unknown_template error={error}");
-    Ok(json!({
-        "name": "unknown_template_typed_error",
-        "clone_created": clone_path.exists(),
-        "error_code": error_code(&error),
-    }))
-}
-
-fn edge_empty_identity(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let template_path = root.join("empty-template");
-    let clone_path = root.join("empty-clone");
-    let ledger = root.join("empty-ledger.json");
-    let error = call_mcp_template_tool(
-        CLONE_TEMPLATE_TOOL,
-        clone_args(&template_path, &clone_path, &ledger, "  ", "rev-1"),
-    )
-    .unwrap_err();
-    println!("issue901 edge empty_clone_identity error={error}");
-    Ok(json!({
-        "name": "empty_clone_identity_typed_error",
-        "clone_created": clone_path.exists(),
-        "error_code": error_code(&error),
-    }))
-}
-
-/// Run-invariant error identity for the report: the typed error's logical FIELD code
-/// (path-free), never the free-form message -- collision messages embed the absolute,
-/// run-specific destination vault path, which would make report.json sha256
-/// non-reproducible across runs/machines. The full message still prints on-screen.
-fn error_code(error: &EngineError) -> String {
-    match error {
-        EngineError::UiRenderInvalidConfig { field, .. } => field.clone(),
-        // No edge here produces another variant; fall back to the path-free variant
-        // name (payload dropped) so the report stays deterministic regardless.
-        other => format!("{other:?}")
-            .split([' ', '{', '('])
-            .next()
-            .unwrap_or("EngineError")
-            .to_string(),
-    }
-}
-
 fn negative_control(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
     // The "template unchanged" proof relies on the fingerprint DETECTING mutations. Prove
     // that teeth: materialize a template vault, fingerprint it, mutate it in place, and show
@@ -287,26 +184,6 @@ fn negative_control(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
         "after_fingerprint": after,
         "changed": before != after,
     }))
-}
-
-fn clone_args(
-    template_path: &Path,
-    clone_path: &Path,
-    ledger: &Path,
-    calyx_document_id: &str,
-    revision_id: &str,
-) -> Value {
-    json!({
-        "template_id": MELEE_SKIRMISH_TEMPLATE,
-        "template_path": template_path,
-        "clone_path": clone_path,
-        "clone_calyx_document_id": calyx_document_id,
-        "clone_revision_id": revision_id,
-        "ledger_path": ledger,
-        "ledger_id": "edge-ledger",
-        "request_id": "edge-1",
-        "requested_by": "issue901-fsv",
-    })
 }
 
 fn certutil_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {

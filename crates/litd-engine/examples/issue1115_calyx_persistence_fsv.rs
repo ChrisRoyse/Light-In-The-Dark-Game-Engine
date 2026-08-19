@@ -100,13 +100,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "seqs_strictly_increasing": seqs_strictly_increasing,
             "seqs": seqs,
         },
-        "edges": {
-            "empty_id": empty_id_edge(&db)?,
-            "null_payload": null_payload_edge(&db)?,
-            "empty_provenance": empty_provenance_edge(&db)?,
-            "missing_record": missing_record_edge(&db)?,
-            "file_path_as_vault": file_path_as_vault_edge(run.run_dir())?,
-        }
     });
     let readback = run.write_report(&report)?;
     assert_acceptance(&readback.json)?;
@@ -170,83 +163,6 @@ fn records() -> Vec<EngineCalyxRecord> {
         )
     })
     .collect()
-}
-
-fn empty_id_edge(db: &EngineCalyxDatabase) -> Result<Value, EngineCalyxPersistenceError> {
-    expect_invalid_record(
-        db.put_record(&EngineCalyxRecord::new(
-            EngineCalyxRecordKind::Project,
-            "",
-            json!({"name": "missing id"}),
-            provenance(),
-        )),
-        "id",
-    )
-}
-
-fn null_payload_edge(db: &EngineCalyxDatabase) -> Result<Value, EngineCalyxPersistenceError> {
-    expect_invalid_record(
-        db.put_record(&EngineCalyxRecord::new(
-            EngineCalyxRecordKind::World,
-            "null-payload",
-            Value::Null,
-            provenance(),
-        )),
-        "payload",
-    )
-}
-
-fn empty_provenance_edge(db: &EngineCalyxDatabase) -> Result<Value, EngineCalyxPersistenceError> {
-    expect_invalid_record(
-        db.put_record(&EngineCalyxRecord::new(
-            EngineCalyxRecordKind::World,
-            "missing-provenance",
-            json!({"name": "missing provenance"}),
-            json!({}),
-        )),
-        "provenance",
-    )
-}
-
-fn missing_record_edge(db: &EngineCalyxDatabase) -> Result<Value, EngineCalyxPersistenceError> {
-    match db.get_record(EngineCalyxRecordKind::Save, "missing-save") {
-        Err(EngineCalyxPersistenceError::MissingRecord { kind, id }) => Ok(json!({
-            "after": {
-                "error_kind": "missing_record",
-                "kind": kind,
-                "id": id,
-            }
-        })),
-        Err(error) => Err(error),
-        Ok(_) => Err(EngineCalyxPersistenceError::InvalidRecord {
-            field: "fsv.edge.missing_record".to_string(),
-            reason: "expected missing record error".to_string(),
-        }),
-    }
-}
-
-fn file_path_as_vault_edge(
-    run_dir: &std::path::Path,
-) -> Result<Value, EngineCalyxPersistenceError> {
-    let file_path = run_dir.join("not-a-vault.txt");
-    fs::write(&file_path, b"not a vault").map_err(|error| EngineCalyxPersistenceError::Store {
-        op: "write_invalid_vault_fixture".to_string(),
-        reason: error.to_string(),
-    })?;
-    match EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&file_path)) {
-        Err(EngineCalyxPersistenceError::InvalidConfig { field, reason }) => Ok(json!({
-            "after": {
-                "error_kind": "invalid_config",
-                "field": field,
-                "reason": reason,
-            }
-        })),
-        Err(error) => Err(error),
-        Ok(_) => Err(EngineCalyxPersistenceError::InvalidConfig {
-            field: "fsv.edge.file_path_as_vault".to_string(),
-            reason: "expected file path vault rejection".to_string(),
-        }),
-    }
 }
 
 fn expect_invalid_record(

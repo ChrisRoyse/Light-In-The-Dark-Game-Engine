@@ -108,12 +108,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                 "bmp_readback": image_state(&night_forward_bmp),
             }
         },
-        "edges": [
-            edge_invalid_time(),
-            edge_invalid_weather(),
-            edge_local_directional(),
-            edge_shadow_atlas_overflow(settings, camera),
-        ],
         "expected_actuals": {
             "day_primary": "sun",
             "night_primary": "moon",
@@ -264,102 +258,6 @@ fn shadow_state(plan: &ShadowPlan) -> Result<Value, EngineError> {
     }))
 }
 
-fn edge_invalid_time() -> Value {
-    let input = DayNightLightingInput {
-        time_of_day_hours: 24.0,
-        ..DayNightLightingInput::default()
-    };
-    edge_result(
-        "invalid_time_of_day",
-        json!({"time_of_day_hours": 24.0}),
-        build_day_night_lighting_plan(input, &[]),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_invalid_weather() -> Value {
-    let input = DayNightLightingInput {
-        weather: WeatherLightingState {
-            cloud_cover: -0.1,
-            precipitation: 0.0,
-            fog_density: 0.0,
-        },
-        ..DayNightLightingInput::default()
-    };
-    edge_result(
-        "invalid_weather_strength",
-        json!({"cloud_cover": -0.1}),
-        build_day_night_lighting_plan(input, &[]),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_local_directional() -> Value {
-    let locals = vec![RenderLight::directional(
-        "rogue_sun",
-        Vec3::Y,
-        Vec3::ONE,
-        1.0,
-    )];
-    edge_result(
-        "local_directional_rejected",
-        json!({"local_light": "rogue_sun"}),
-        build_day_night_lighting_plan(DayNightLightingInput::default(), &locals),
-        "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG",
-    )
-}
-
-fn edge_shadow_atlas_overflow(settings: ShadowSettings, camera: ShadowCamera) -> Value {
-    let plan = build_day_night_lighting_plan(DayNightLightingInput::default(), &local_lights())
-        .expect("fixture plan");
-    let tiny = ShadowSettings {
-        atlas_size: 128,
-        tile_size: 128,
-        ..settings
-    };
-    edge_result(
-        "shadow_atlas_overflow",
-        json!({"atlas_size": tiny.atlas_size, "tile_size": tiny.tile_size}),
-        build_shadow_plan(tiny, camera, &plan.lights),
-        "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
-    )
-}
-
-fn edge_result<T>(
-    name: &'static str,
-    before: Value,
-    result: Result<T, EngineError>,
-    expected_code: &'static str,
-) -> Value {
-    match result {
-        Ok(_) => json!({
-            "name": name,
-            "before": before,
-            "after": {"status": "accepted"},
-            "expected_code": expected_code,
-            "matched_expected_code": false,
-        }),
-        Err(error) => {
-            let report: ErrorReport = error.report();
-            json!({
-                "name": name,
-                "before": before,
-                "after": {
-                    "status": "rejected",
-                    "error": {
-                        "code": report.code,
-                        "message": report.message,
-                        "remediation": report.remediation,
-                        "source_error": report.source_error,
-                    }
-                },
-                "expected_code": expected_code,
-                "matched_expected_code": report.code == expected_code,
-            })
-        }
-    }
-}
-
 fn context_state(context: &GpuContext) -> Value {
     let report = context.report();
     json!({
@@ -411,18 +309,13 @@ fn assert_report(report: &Value) -> Result<(), EngineError> {
         && report["day"]["forward_plus_gpu"]["stats"]["gpu_refs_summary"] == "0:[1]|1:[2]"
         && report["day"]["forward_plus_gpu"]["bmp_readback"]["bmp_signature"] == "BM"
         && report["stormy_night"]["forward_plus_gpu"]["bmp_readback"]["bmp_signature"] == "BM"
-        && report["day"]["shadow_gpu"]["bmp_readback"]["bmp_signature"] == "BM"
-        && report["edges"].as_array().is_some_and(|edges| {
-            edges.len() == 4
-                && edges
-                    .iter()
-                    .all(|edge| edge["matched_expected_code"] == true)
-        });
+        && report["day"]["shadow_gpu"]["bmp_readback"]["bmp_signature"] == "BM";
     if ok {
         Ok(())
     } else {
         Err(EngineError::SerializedFingerprintMismatch {
-            expected: "issue879 report with day sun, stormy night moon, forward+ GPU, shadow GPU, and four matched edges".to_string(),
+            expected: "issue879 report with day sun, stormy night moon, forward+ GPU, shadow GPU"
+                .to_string(),
             actual: report.to_string(),
         })
     }

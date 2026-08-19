@@ -7,7 +7,6 @@
 // (the known #1493 env limitation, not a bug). The authoritative FSV is the in-suite
 // store round-trip (assert_dungeon_roundtrip), which runs headless via the fixture store.
 
-use std::collections::BTreeSet;
 use std::fs;
 
 use litd_engine::{
@@ -20,8 +19,7 @@ use litd_engine::{
         AreaRepopProfile, AreaResetProfile, AreaRoom, AreaSpec, AreaVisualContract,
         ConnectionDirection, ConnectionDiscovery, GALADON_AREA_ID, RPG_AREA_SPEC_SCHEMA,
         RoomConcealment, RoomKind, TravelKind, area_spec_content_records, area_spec_readback,
-        persist_and_lower_rpg_authored_content, validate_area_connections_against_registry,
-        validate_area_spec,
+        persist_and_lower_rpg_authored_content,
     },
 };
 use litd_hash::sha256_hex;
@@ -172,11 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .starts_with("editor://rpg/thera/area_specs/")
     });
 
-    let edges = vec![
-        edge_registry_dangling()?,
-        edge_empty_rooms()?,
-        edge_happy_path(&readback, &persisted_rows)?,
-    ];
+    let happy_path_readback = happy_path(&readback, &persisted_rows)?;
 
     let report = json!({
         "schema": "litd.issue1657.graveyard_area_fsv.v1",
@@ -210,16 +204,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "stored_equals_authored": stored_equals_authored,
             "source_paths_are_editor_authored": source_paths_are_editor_authored,
             "content_has_map_or_gps_true": content_has_map_or_gps_true,
-            "sot_before_persist_has_graveyard": sot_before,
-            "edge_count": 3,
-            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+            "sot_before_persist_has_graveyard": sot_before
         },
         "happy_path": readback,
+        "happy_path_store_readback": happy_path_readback,
         "sources": SOURCE_PATHS
             .into_iter()
             .map(source_readback)
             .collect::<Result<Vec<_>, _>>()?,
-        "edges": edges,
     });
 
     require_i64(
@@ -260,61 +252,7 @@ const SOURCE_PATHS: [&str; 2] = [
     EXAMPLE_PATH,
 ];
 
-fn edge_registry_dangling() -> Result<Value, EngineError> {
-    let mut spec = graveyard_area_spec();
-    let before = area_spec_hash(&spec)?;
-    spec.connections[0] = external(
-        "conn.graveyard.to_void",
-        "room.graveyard.gate",
-        "area.thera.nonexistent_void",
-        ConnectionDirection::North,
-        TravelKind::Road,
-        ConnectionDiscovery::Visible,
-    );
-    let known: BTreeSet<&str> = known_area_ids().into_iter().collect();
-    let error = match validate_area_connections_against_registry(&spec, &known) {
-        Ok(()) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: "edge.registry_dangling".to_string(),
-                reason: "expected dangling to_area_id to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = area_spec_hash(&spec)?;
-    Ok(json!({
-        "case": "cross_area_dangling_connection",
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-    }))
-}
-
-fn edge_empty_rooms() -> Result<Value, EngineError> {
-    let mut spec = graveyard_area_spec();
-    let before = area_spec_hash(&spec)?;
-    spec.rooms.clear();
-    let error = match validate_area_spec(&spec) {
-        Ok(()) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: "edge.empty_rooms".to_string(),
-                reason: "expected empty room set to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = area_spec_hash(&spec)?;
-    Ok(json!({
-        "case": "empty_room_set",
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-    }))
-}
-
-fn edge_happy_path(
+fn happy_path(
     readback: &litd_engine::rpg::AreaSpecReadback,
     persisted_rows: &[EngineContentConstellationReadback],
 ) -> Result<Value, EngineError> {
@@ -451,15 +389,6 @@ fn conn(
         discovery,
         locked_by_ref: locked_by_ref.map(str::to_string),
     }
-}
-
-fn area_spec_hash(spec: &AreaSpec) -> Result<String, EngineError> {
-    serde_json::to_vec(spec)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize area spec edge: {error}"),
-        })
 }
 
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {

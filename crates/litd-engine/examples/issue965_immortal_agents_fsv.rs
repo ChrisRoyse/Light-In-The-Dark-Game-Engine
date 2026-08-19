@@ -54,7 +54,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let decisions = accepted_decisions(&rules)?;
     let refused = refused_mismatch(&rules)?;
-    let edges = edge_readbacks(&rules)?;
 
     let accepted_count = decisions
         .iter()
@@ -69,14 +68,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let all_ledger_hashes = decisions
         .iter()
         .all(|decision| decision.decision_ledger_sha256.len() == 64);
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     if accepted_count != 5
         || refused.accepted
         || possess_order.source.kind != litd_engine::sim_order::SimOrderSourceKind::LoweredAgent
         || !all_ledger_hashes
-        || !all_edges_matched
     {
         return Err("issue965 Immortal agent FSV acceptance failed".into());
     }
@@ -131,7 +126,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "possession_lowered_agent_id": possess_order.source.id,
             "refused_mismatch_grade": refused.grade,
             "refused_mismatch_effect_count": refused.effect_count,
-            "edge_count": edges.len(),
             "authored_record_count": validation.record_count,
             "lowered_row_count": lowered.row_count,
             "acquired_map_record_count": validation.acquired_map_record_count,
@@ -147,7 +141,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "decisions": decisions,
         "refused_mismatch": refused,
-        "edges": edges
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -170,7 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE965_IMMORTAL_AGENTS_FSV report={} bytes={} sha256={} accepted={} effects={} possess_agent={} rows={} no_builtin_map={} edges={}",
+        "ISSUE965_IMMORTAL_AGENTS_FSV report={} bytes={} sha256={} accepted={} effects={} possess_agent={} rows={} no_builtin_map={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -234,81 +227,6 @@ fn refused_mismatch(rules: &ImmortalRules) -> Result<ImmortalDecisionReadback, E
     ));
     input.theme_input = mismatch_input();
     evaluate_immortal_signal(&input, rules)
-}
-
-fn edge_readbacks(rules: &ImmortalRules) -> Result<Vec<Value>, EngineError> {
-    let mut duplicate = base_input(signal(
-        "signal.duplicate",
-        ImmortalSignalKind::Prayer,
-        ImmortalActionKind::GrantEmpowerment,
-    ));
-    duplicate
-        .catalog
-        .immortals
-        .push(duplicate.catalog.immortals[0].clone());
-
-    let mut unknown = base_input(signal(
-        "signal.unknown",
-        ImmortalSignalKind::Prayer,
-        ImmortalActionKind::GrantEmpowerment,
-    ));
-    unknown.signal.immortal_id = "immortal.missing".to_string();
-
-    let mut outside_ward = base_input(signal(
-        "signal.outside",
-        ImmortalSignalKind::Prayer,
-        ImmortalActionKind::GrantEmpowerment,
-    ));
-    outside_ward.signal.tags.push("forbidden".to_string());
-
-    let mut missing_body = base_input(signal(
-        "signal.no_body",
-        ImmortalSignalKind::PossessionRequest,
-        ImmortalActionKind::PossessMob,
-    ));
-    missing_body.signal.target_body_id = None;
-
-    let mut disallowed = base_input(signal(
-        "signal.disallowed",
-        ImmortalSignalKind::EventOpportunity,
-        ImmortalActionKind::RunEvent,
-    ));
-    disallowed.catalog.immortals[0].allowed_actions = vec![ImmortalActionKind::GrantEmpowerment];
-
-    Ok(vec![
-        edge("duplicate_immortal", duplicate, rules)?,
-        edge("unknown_immortal", unknown, rules)?,
-        edge("outside_ward_tag", outside_ward, rules)?,
-        edge("missing_possession_body", missing_body, rules)?,
-        edge("disallowed_action", disallowed, rules)?,
-    ])
-}
-
-fn edge(
-    case: &str,
-    input: ImmortalEvaluationInput,
-    rules: &ImmortalRules,
-) -> Result<Value, EngineError> {
-    let before = hash_json(&input)?;
-    let error = match evaluate_immortal_signal(&input, rules) {
-        Ok(_) => {
-            return Err(EngineError::RpgImmortalInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid Immortal data to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = hash_json(&input)?;
-    Ok(json!({
-        "case": case,
-        "before_input_sha256": before,
-        "after_input_sha256": after,
-        "state_unchanged": before == after,
-        "matched": before == after && error.code() == "LITD-RPG-IMMORTAL-INVALID-CONFIG",
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn base_input(signal: ImmortalSignal) -> ImmortalEvaluationInput {

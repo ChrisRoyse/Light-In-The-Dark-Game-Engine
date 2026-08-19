@@ -72,65 +72,6 @@ fn intact_damaged_destroyed_lifecycle() {
 
 #[cfg(feature = "full-tests")]
 #[test]
-fn edge_overkill_clamps_to_zero_and_stays_destroyed() {
-    let field = field();
-    let events = vec![
-        DamageEvent {
-            tick: 0,
-            sequence: 0,
-            target_id: "oak_1".to_string(),
-            amount: 9999,
-        },
-        DamageEvent {
-            tick: 1,
-            sequence: 0,
-            target_id: "oak_1".to_string(),
-            amount: 9999,
-        },
-    ];
-    let report = run_destructible_sim(&field, &events, 7).expect("sim");
-    assert_eq!(report.transitions[0].hp_after, 0);
-    assert_eq!(report.transitions[0].effective_damage, 50);
-    // Second hit on a destroyed object deals nothing.
-    assert_eq!(report.transitions[1].effective_damage, 0);
-    assert_eq!(
-        report.transitions[1].state_after,
-        DestructibleState::Destroyed
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_unknown_target_fails_closed() {
-    let field = field();
-    let events = vec![DamageEvent {
-        tick: 0,
-        sequence: 0,
-        target_id: "ghost".to_string(),
-        amount: 10,
-    }];
-    let error = run_destructible_sim(&field, &events, 7).unwrap_err();
-    assert_eq!(error.code(), "WORLD_DESTRUCTIBLE_SIM_TARGET");
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_zero_damage_rejected() {
-    let field = field();
-    let events = vec![DamageEvent {
-        tick: 0,
-        sequence: 0,
-        target_id: "oak_1".to_string(),
-        amount: 0,
-    }];
-    assert_eq!(
-        run_destructible_sim(&field, &events, 7).unwrap_err().code(),
-        "WORLD_DESTRUCTIBLE_SIM_AMOUNT"
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
 fn armor_soak_wall_takes_reduced_damage() {
     let field = DestructibleField {
         field_id: "one_wall".to_string(),

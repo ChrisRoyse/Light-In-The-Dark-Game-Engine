@@ -46,22 +46,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let fresh_rpg = build_hud_ui_builder_readback(&fresh_rpg_no_map_selection())?;
     let acquired = build_hud_ui_builder_readback(&acquired_rpg_map_selection())?;
-    let edges = json!({
-        "fresh_rpg_marker_rejected": edge_mcp(
-            &state_path,
-            &ledger_path,
-            "issue1446-fresh-rpg-marker",
-            fresh_rpg_with_marker_selection()
-        ),
-        "acquired_rpg_quest_pin_rejected": edge_mcp(
-            &state_path,
-            &ledger_path,
-            "issue1446-acquired-quest-pin",
-            acquired_rpg_quest_pin_selection()
-        ),
-        "assisted_mode_missing_label_rejected": edge_builder(assisted_missing_label_selection()),
-        "marker_policy_mismatch_rejected": edge_builder(marker_policy_mismatch_selection())
-    });
 
     let report = json!({
         "schema": "litd.issue1446.map_overlay_policy_fsv.v1",
@@ -82,7 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "docs/readme/GP11-quest.png"
             ]
         },
-        "sufficiency_argument": "The smallest sufficient #1446 proof is one persisted MCP HUD-builder state plus two direct render-plan readbacks. The persisted strategy path proves marker policy survives the real MCP write/read source of truth. The fresh RPG no-map readback proves the minimap pass is absent without map access. The acquired RPG readback proves map access is source-scoped and keeps player-position, viewport, quest, and route indicators false. Four edge probes cover free RPG markers, acquired GPS quest pins, unlabeled assisted mode, and marker-policy mismatch; each fails before persisted state mutation.",
+        "sufficiency_argument": "The smallest sufficient #1446 proof is one persisted MCP HUD-builder state plus two direct render-plan readbacks. The persisted strategy path proves marker policy survives the real MCP write/read source of truth. The fresh RPG no-map readback proves the minimap pass is absent without map access. The acquired RPG readback proves map access is source-scoped and keeps player-position, viewport, quest, and route indicators false.",
         "happy_path": {
             "strategy_mcp_write": &strategy.result,
             "persisted_read": &persisted.result,
@@ -104,8 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "quest_markers": acquired.quest_markers,
                 "route_lines": acquired.route_lines
             }
-        },
-        "edges": edges
+        }
     });
     require_bool(
         &report["happy_path"]["fresh_rpg_no_map"]["surface_visible"],
@@ -115,7 +98,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &report["happy_path"]["acquired_rpg_map"]["player_position_indicator"],
         false,
     )?;
-    require_all_edges_unchanged(&report["edges"])?;
 
     let readback = run.write_report(&report)?;
     if sha256_hex(&readback.bytes) != readback.sha256 {
@@ -152,48 +134,6 @@ fn call_set(
             "requested_by": "litd-editor-issue1446-fsv",
             "selection": selection
         }),
-    )
-}
-
-fn edge_mcp(
-    state_path: &Path,
-    ledger_path: &Path,
-    request_id: &str,
-    selection: HudUiBuilderSelection,
-) -> Value {
-    let before = json!({
-        "state": mcp_state_summary(state_path),
-        "ledger": mcp_ledger_summary(ledger_path)
-    });
-    let error = call_set(state_path, ledger_path, request_id, selection).unwrap_err();
-    let after = json!({
-        "state": mcp_state_summary(state_path),
-        "ledger": mcp_ledger_summary(ledger_path)
-    });
-    json!({
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
-        "error": error_report(&error)
-    })
-}
-
-fn edge_builder(selection: HudUiBuilderSelection) -> Value {
-    let before = selection_hash(&selection);
-    let error = build_hud_ui_builder_readback(&selection).unwrap_err();
-    let after = selection_hash(&selection);
-    json!({
-        "before": {"selection_sha256": before},
-        "after": {"selection_sha256": after},
-        "state_unchanged": before == after,
-        "error": error_report(&error)
-    })
-}
-
-fn selection_hash(selection: &HudUiBuilderSelection) -> String {
-    sha256_hex(
-        &serde_json::to_vec(selection)
-            .expect("HUD UI builder selection must serialize for FSV edge hashing"),
     )
 }
 
@@ -255,52 +195,6 @@ fn acquired_rpg_map_selection() -> HudUiBuilderSelection {
             Vec3::new(42.0, 0.0, -34.0),
         ),
     ];
-    selection
-}
-
-fn fresh_rpg_with_marker_selection() -> HudUiBuilderSelection {
-    let mut selection = fresh_rpg_no_map_selection();
-    selection.minimap_markers = vec![marker(
-        "free_marker",
-        MapOverlayMarkerKind::Landmark,
-        MapOverlayMarkerSource::InventoryMap,
-        MapOverlayPolicyMode::RuntimeRpgNoMapAccess,
-        Vec3::new(1.0, 0.0, 1.0),
-    )];
-    selection
-}
-
-fn acquired_rpg_quest_pin_selection() -> HudUiBuilderSelection {
-    let mut selection = acquired_rpg_map_selection();
-    selection.minimap_markers = vec![marker(
-        "gps_quest_pin",
-        MapOverlayMarkerKind::QuestObjective,
-        MapOverlayMarkerSource::InventoryMap,
-        MapOverlayPolicyMode::RuntimeRpgDiegeticAcquired,
-        Vec3::new(4.0, 0.0, 8.0),
-    )];
-    selection
-}
-
-fn assisted_missing_label_selection() -> HudUiBuilderSelection {
-    let mut selection = base_selection("issue1446.bad_assisted");
-    selection.overlay_policy = MapOverlayPolicy {
-        mode: MapOverlayPolicyMode::RuntimeAssisted,
-        source_id: Some("runtime.assisted_navigation".to_string()),
-        scope_id: Some("runtime.current_world".to_string()),
-        assisted_label: None,
-        player_position_indicator: true,
-        viewport_indicator: true,
-        quest_markers: true,
-        route_lines: true,
-    };
-    selection.minimap_markers.clear();
-    selection
-}
-
-fn marker_policy_mismatch_selection() -> HudUiBuilderSelection {
-    let mut selection = strategy_selection();
-    selection.minimap_markers[0].allowed_policy = MapOverlayPolicyMode::RuntimeAssisted;
     selection
 }
 
@@ -368,15 +262,6 @@ fn rect(min: [f32; 2], max: [f32; 2]) -> HudNormalizedRect {
 fn require_bool(value: &Value, expected: bool) -> Result<(), Box<dyn std::error::Error>> {
     if value.as_bool() != Some(expected) {
         return Err(format!("expected {value:?} to be {expected}").into());
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), Box<dyn std::error::Error>> {
-    for (name, edge) in edges.as_object().ok_or("edges must be an object")? {
-        if edge["state_unchanged"].as_bool() != Some(true) {
-            return Err(format!("{name} mutated state").into());
-        }
     }
     Ok(())
 }

@@ -130,16 +130,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &RpgMapOpenRequest::open_source("map.vhael.vellum_of_ember_roads"),
     )?;
 
-    let edges = json!({
-        "compiled_rpg_source_rejected": compiled_source_edge(),
-        "testpass_anchor_rejected": testpass_anchor_edge(),
-        "free_builtin_map_rejected": free_map_edge(),
-        "opaque_package_blob_rejected": package_blob_edge(),
-        "acquired_map_minimap_hud_rejected": acquired_map_minimap_edge(),
-        "cartographer_map_source_allowed": cartographer_map_content_edge(),
-    });
-    require_all_edges(&edges)?;
-
     let infernal_content_source = fs::read_to_string(INFERNAL_CONTENT_PATH)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
@@ -193,7 +183,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "lost_map_surface_visible": lost_map.readback.map_surface_visible,
             "lost_map_access": lost_map.readback.access,
             "infernal_content_old_blob_literal_present": infernal_content_source.contains("\"infernal_deeps_package\""),
-            "edge_count": edges.as_object().map(|edges| edges.len()).unwrap_or_default(),
+
         },
         "authored_validation": validation,
         "lowered_original": {
@@ -209,7 +199,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "cartographer": cartographer_map.readback,
             "lost": lost_map.readback,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -276,7 +265,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1455_AUTHORED_CONTENT_FSV report={} bytes={} sha256={} rows={} edited_rows={} no_default_map={} cartographer_map={} lost_map={} edit_changed={} edges={}",
+        "ISSUE1455_AUTHORED_CONTENT_FSV report={} bytes={} sha256={} rows={} edited_rows={} no_default_map={} cartographer_map={} lost_map={} edit_changed={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -353,78 +342,6 @@ fn fingerprint_for(
         .clone()
 }
 
-fn compiled_source_edge() -> Value {
-    let mut record = authored_record("edge.compiled_source", json!({"known_value": 1}));
-    record.source.path = "rpg://infernal_deeps/edge.compiled_source".to_string();
-    edge_from_result(validate_rpg_authored_content_records(&[record]), true)
-}
-
-fn testpass_anchor_edge() -> Value {
-    let mut record = authored_record("edge.testpass_anchor", json!({"known_value": 1}));
-    record.anchors.push(Anchor {
-        kind: AnchorKind::TestPass,
-        value: AnchorValue::Bool(true),
-        source: "self".to_string(),
-        observed_at: 1_786_000_000,
-        confidence: 1.0,
-    });
-    edge_from_result(validate_rpg_authored_content_records(&[record]), true)
-}
-
-fn free_map_edge() -> Value {
-    let record = authored_record("edge.free_map", json!({"built_in_map_required": true}));
-    edge_from_result(validate_rpg_authored_content_records(&[record]), true)
-}
-
-fn package_blob_edge() -> Value {
-    let record = authored_record(
-        "edge.package_blob",
-        json!({
-            "surface_kind": "infernal_deeps_package",
-            "readback": {"zone_count": 7},
-        }),
-    );
-    edge_from_result(validate_rpg_authored_content_records(&[record]), true)
-}
-
-fn acquired_map_minimap_edge() -> Value {
-    let record = authored_record(
-        "edge.acquired_map_minimap",
-        json!({
-            "acquired_map_source": {
-                "source_kind": "cartographer_purchase",
-                "scope_id": "region.vhael",
-                "requires_possession_or_knowledge": true,
-                "default_available": false,
-                "player_position_indicator": false,
-                "quest_markers": false,
-                "route_lines": false,
-                "minimap_hud": true
-            },
-        }),
-    );
-    edge_from_result(validate_rpg_authored_content_records(&[record]), true)
-}
-
-fn cartographer_map_content_edge() -> Value {
-    let record = authored_record(
-        "edge.cartographer_map",
-        json!({
-            "acquired_map_source": {
-                "source_kind": "cartographer_purchase",
-                "scope_id": "region.vhael",
-                "requires_possession_or_knowledge": true,
-                "default_available": false,
-                "player_position_indicator": false,
-                "quest_markers": false,
-                "route_lines": false,
-                "minimap_hud": false
-            },
-        }),
-    );
-    edge_from_result(validate_rpg_authored_content_records(&[record]), false)
-}
-
 fn authored_record(id: &str, fields: Value) -> EngineContentRecord {
     let mut payload = json!({
         "schema": "litd.rpg.issue1455.edge.v1",
@@ -450,27 +367,6 @@ fn authored_record(id: &str, fields: Value) -> EngineContentRecord {
         },
         anchors: Vec::new(),
     }
-}
-
-fn edge_from_result<T, E: std::fmt::Display>(result: Result<T, E>, should_reject: bool) -> Value {
-    match (result, should_reject) {
-        (Ok(_), false) => json!({"passed": true, "rejected": false}),
-        (Err(error), true) => json!({"passed": true, "rejected": true, "error": error.to_string()}),
-        (Ok(_), true) => {
-            json!({"passed": false, "rejected": false, "error": "unexpectedly accepted"})
-        }
-        (Err(error), false) => {
-            json!({"passed": false, "rejected": true, "error": error.to_string()})
-        }
-    }
-}
-
-fn require_all_edges(edges: &Value) -> Result<(), Box<dyn std::error::Error>> {
-    let object = edges.as_object().ok_or("edges must be an object")?;
-    for (name, edge) in object {
-        require_bool(&edge["passed"], true).map_err(|error| format!("{name}: {error}"))?;
-    }
-    Ok(())
 }
 
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {

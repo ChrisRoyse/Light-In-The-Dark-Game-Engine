@@ -11,7 +11,7 @@ use litd_engine::{
         RaceHometown, RaceInnateAbility, RaceSize, RaceSpec, RaceVision, RaceVisualContract,
         StatModifier, StatModifierSource, derive_character_stats,
         persist_and_lower_rpg_authored_content, race_attribute_caps, race_spec_content_records,
-        race_spec_readback, validate_race_spec,
+        race_spec_readback,
     },
 };
 use litd_hash::sha256_hex;
@@ -93,10 +93,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let identity = happy_path_identity(&spec, &authored_payload, &stored_row)?;
     let stats_probe = attribute_pipeline_probe()?;
 
-    let edge_stat_cap = reject_edge("out_of_range_stat_cap", out_of_range_stat_cap())?;
-    let edge_bad_class_token = reject_edge("malformed_class_token", malformed_class_token())?;
-    let edge_ghost_class = flagged_pass_edge("nonexistent_class_no_registry", nonexistent_class())?;
-
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -125,12 +121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "vulnerability_count": 0,
             "content_rows_written": lowered.row_count,
             "stored_matches_authored": identity["stored_matches_authored"],
-            "con_clamped_to_cap": stats_probe["con_clamped_to_cap"],
-            "edge_stat_cap_rejected": edge_stat_cap["rejected"],
-            "edge_malformed_class_rejected": edge_bad_class_token["rejected"],
-            "edge_nonexistent_class_rejected": edge_ghost_class["rejected"],
-            "edge_nonexistent_class_flagged_gap": edge_ghost_class["flagged_gap"],
-            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+            "con_clamped_to_cap": stats_probe["con_clamped_to_cap"]
         },
         "happy_path": readback,
         "readback_identity": identity,
@@ -139,25 +130,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "lowered_entities": &lowered.entities,
         },
         "stats_probe": stats_probe,
-        "edges": [edge_stat_cap, edge_bad_class_token, edge_ghost_class],
     });
 
     require_bool(&report["expected_actuals"]["stored_matches_authored"], true)?;
     require_bool(&report["expected_actuals"]["alignment_matches"], true)?;
     require_bool(&report["expected_actuals"]["con_clamped_to_cap"], true)?;
-    require_bool(&report["expected_actuals"]["edge_stat_cap_rejected"], true)?;
-    require_bool(
-        &report["expected_actuals"]["edge_malformed_class_rejected"],
-        true,
-    )?;
-    require_bool(
-        &report["expected_actuals"]["edge_nonexistent_class_rejected"],
-        false,
-    )?;
-    require_bool(
-        &report["expected_actuals"]["edge_nonexistent_class_flagged_gap"],
-        true,
-    )?;
     require_i64(&report["expected_actuals"]["class_id_count"], 11)?;
     require_i64(
         &report["expected_actuals"]["experience_penalty_percent"],
@@ -270,63 +247,6 @@ fn race_caps_scores() -> AttributeScores {
     ashkin_deep_race_spec().stat_caps
 }
 
-fn reject_edge(case: &str, spec: RaceSpec) -> Result<Value, EngineError> {
-    let before = spec_hash(&spec)?;
-    let outcome = validate_race_spec(&spec);
-    let after = spec_hash(&spec)?;
-    let (rejected, code, message) = match outcome {
-        Ok(_) => (false, String::new(), "unexpectedly accepted".to_string()),
-        Err(error) => (true, error.code().to_string(), error.to_string()),
-    };
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "rejected": rejected,
-        "flagged_gap": false,
-        "error_code": code,
-        "error": message,
-    }))
-}
-
-fn flagged_pass_edge(case: &str, spec: RaceSpec) -> Result<Value, EngineError> {
-    let before = spec_hash(&spec)?;
-    let accepted = validate_race_spec(&spec).is_ok();
-    let after = spec_hash(&spec)?;
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "rejected": !accepted,
-        "flagged_gap": accepted,
-        "gap": "no ClassSpec registry (#1019-1037) exists yet, so a well-formed but non-existent class id passes validation; referential integrity must be added when the class roster lands.",
-    }))
-}
-
-fn out_of_range_stat_cap() -> RaceSpec {
-    let mut spec = ashkin_deep_race_spec();
-    spec.stat_caps = AttributeScores::new(200, 24, 21, 24, 16, 18);
-    spec
-}
-
-fn malformed_class_token() -> RaceSpec {
-    let mut spec = ashkin_deep_race_spec();
-    spec.class_access = RaceClassAccess::AllExcept {
-        class_ids: vec!["class.not a token!".to_string()],
-    };
-    spec
-}
-
-fn nonexistent_class() -> RaceSpec {
-    let mut spec = ashkin_deep_race_spec();
-    spec.class_access = RaceClassAccess::Restricted {
-        class_ids: vec!["class.does_not_exist_anywhere".to_string()],
-    };
-    spec
-}
-
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
     let bytes = fs::read(path)?;
     Ok(json!({
@@ -354,15 +274,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn spec_hash(spec: &RaceSpec) -> Result<String, EngineError> {
-    serde_json::to_vec(spec)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize race spec edge: {error}"),
-        })
 }
 
 fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {

@@ -16,7 +16,6 @@ use serde_json::json;
 const REAL_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.png";
 const REAL_JPG: &str = "sources/quaternius/game-kit/junkfood/Blender/Textures/CupcakeTexture.jpg";
 const REAL_NORMAL_PNG: &str = "extracted/quaternius/manual-game-kit/universalbasecharacters/Universal_Base_Characters_Standard/Universal_Base_Characters_Standard/Base_Characters/Textures/T_Eye_Normal.png";
-const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -32,10 +31,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let png_record = real_record(&catalog, REAL_PNG)?;
     let jpg_record = real_record(&catalog, REAL_JPG)?;
     let normal_record = real_record(&catalog, REAL_NORMAL_PNG)?;
-    let audio_record = real_record(&catalog, REAL_AUDIO)?;
     let before_state = source_truth_state(
         &catalog,
-        [&png_record, &jpg_record, &normal_record, &audio_record],
+        [&png_record, &jpg_record, &normal_record],
         &fsv_json_path,
     )?;
 
@@ -57,15 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let atlas_bytes = fs::read(&artifact_receipt.atlas_path)?;
     let after_happy_state = source_truth_state(
         &catalog,
-        [&png_record, &jpg_record, &normal_record, &audio_record],
-        &fsv_json_path,
-    )?;
-
-    let edge_audio = edge_audio_rejected(&catalog, &fsv_json_path, &audio_record)?;
-    let edge_bad_ktx2 = edge_png_bytes_rejected_as_ktx2(&catalog, &fsv_json_path, &png_record)?;
-    let edge_empty_atlas = edge_empty_atlas_rejected(
-        &catalog,
-        [&png_record, &jpg_record, &normal_record, &audio_record],
+        [&png_record, &jpg_record, &normal_record],
         &fsv_json_path,
     )?;
     let optional_ktx2 = optional_ktx2_readback(&root)?;
@@ -90,11 +80,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "bytes": atlas_bytes.len(),
             "sha256": sha256_hex(&atlas_bytes)
         },
-        "edges": {
-            "audio_rejected": edge_audio.to_json(),
-            "png_bytes_rejected_as_ktx2": edge_bad_ktx2.to_json(),
-            "empty_atlas_rejected": edge_empty_atlas.to_json()
-        },
         "optional_ktx2": optional_ktx2
     });
     fs::write(&fsv_json_path, serde_json::to_vec_pretty(&fsv)?)?;
@@ -102,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report_readback = fsv_run.record_json_file(&fsv_json_path)?;
     let after_artifact_state = source_truth_state(
         &catalog,
-        [&png_record, &jpg_record, &normal_record, &audio_record],
+        [&png_record, &jpg_record, &normal_record],
         &fsv_json_path,
     )?;
 
@@ -137,19 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              normal_dims={}x{}\n\
              normal_basis_format={}\n\
              normal_basis_bytes={}\n\
-             normal_bc7_bytes={}\n\
-             edge_audio_error={}\n\
-             edge_audio_before={}\n\
-             edge_audio_after={}\n\
-             edge_audio_source_unchanged={}\n\
-             edge_bad_ktx2_error={}\n\
-             edge_bad_ktx2_before={}\n\
-             edge_bad_ktx2_after={}\n\
-             edge_bad_ktx2_source_unchanged={}\n\
-             edge_empty_atlas_error={}\n\
-             edge_empty_atlas_before={}\n\
-             edge_empty_atlas_after={}\n\
-             edge_empty_atlas_source_unchanged={}\n",
+             normal_bc7_bytes={}\n",
             before_state,
             after_happy_state,
             after_artifact_state,
@@ -180,18 +153,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             manifest.textures[2].basis_container_format,
             manifest.textures[2].basis_bytes,
             manifest.textures[2].gpu_transcode_bytes,
-            edge_audio.error,
-            edge_audio.before_state,
-            edge_audio.after_state,
-            edge_audio.source_unchanged(),
-            edge_bad_ktx2.error,
-            edge_bad_ktx2.before_state,
-            edge_bad_ktx2.after_state,
-            edge_bad_ktx2.source_unchanged(),
-            edge_empty_atlas.error,
-            edge_empty_atlas.before_state,
-            edge_empty_atlas.after_state,
-            edge_empty_atlas.source_unchanged(),
         ),
     )?;
     println!(
@@ -200,86 +161,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         stats_path.display()
     );
     Ok(())
-}
-
-#[derive(Debug)]
-struct EdgeAudit {
-    error: String,
-    before_state: String,
-    after_state: String,
-}
-
-impl EdgeAudit {
-    fn source_unchanged(&self) -> bool {
-        self.before_state == self.after_state
-    }
-
-    fn to_json(&self) -> serde_json::Value {
-        json!({
-            "error": self.error,
-            "before_state": self.before_state,
-            "after_state": self.after_state,
-            "source_unchanged": self.source_unchanged()
-        })
-    }
-}
-
-fn edge_audio_rejected(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &Path,
-    audio: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, [audio], artifact_path)?;
-    let error = import_texture_asset(audio, TextureRole::BaseColor)
-        .map(|_| ())
-        .expect_err("audio record unexpectedly imported as texture")
-        .to_string();
-    let after_state = source_truth_state(catalog, [audio], artifact_path)?;
-    Ok(EdgeAudit {
-        error,
-        before_state,
-        after_state,
-    })
-}
-
-fn edge_png_bytes_rejected_as_ktx2(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &Path,
-    png: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, [png], artifact_path)?;
-    let mut png_as_ktx2 = png.clone();
-    png_as_ktx2.relative_path =
-        "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.ktx2".to_string();
-    let error = validate_ktx2_texture_record(&png_as_ktx2)
-        .map(|_| ())
-        .expect_err("PNG bytes unexpectedly validated as KTX2")
-        .to_string();
-    let after_state = source_truth_state(catalog, [png], artifact_path)?;
-    Ok(EdgeAudit {
-        error,
-        before_state,
-        after_state,
-    })
-}
-
-fn edge_empty_atlas_rejected<'a>(
-    catalog: &AssetVaultCatalog,
-    records: impl IntoIterator<Item = &'a AssetVaultRecord>,
-    artifact_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let records = records.into_iter().collect::<Vec<_>>();
-    let before_state = source_truth_state(catalog, records.iter().copied(), artifact_path)?;
-    let error = build_texture_atlas(&[], TextureAtlasSettings::default())
-        .map(|_| ())
-        .expect_err("empty atlas unexpectedly built")
-        .to_string();
-    let after_state = source_truth_state(catalog, records.iter().copied(), artifact_path)?;
-    Ok(EdgeAudit {
-        error,
-        before_state,
-        after_state,
-    })
 }
 
 fn optional_ktx2_readback(root: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {

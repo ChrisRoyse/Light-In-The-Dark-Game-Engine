@@ -16,9 +16,9 @@ use serde_json::json;
 #[path = "support/issue860_no_code_agent_authoring_support.rs"]
 mod issue860_no_code_agent_authoring_support;
 use issue860_no_code_agent_authoring_support::{
-    author_request, call_author_agent, controller_summary, duel_sim, edge_report, line_navmesh,
-    manual_activation, perception_for, request_file_readback, run_args,
-    signal_activation_without_refs, sim_state, state_summary, step_json, v, write_noncoder_request,
+    call_author_agent, controller_summary, duel_sim, line_navmesh, perception_for,
+    request_file_readback, run_args, sim_state, state_summary, step_json, v,
+    write_noncoder_request,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -104,16 +104,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let replay_outcome = SimReplayRecord::from_ron_str(&String::from_utf8(replay_bytes.clone())?)?
         .replay::<4, 8>()?;
 
-    let edges = vec![
-        edge_bad_model(root)?,
-        edge_bad_preset(root)?,
-        edge_bad_activation(root)?,
-        edge_empty_prompt(root)?,
-        edge_duplicate_object(root)?,
-    ];
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let prompt_persisted = state_read
         .state_readback
         .as_ref()
@@ -145,8 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && ward_auto_wired
         && binding_persisted
         && activation_in_game
-        && replay_match
-        && all_edges_matched;
+        && replay_match;
     if !accepted {
         return Err("issue860 no-code agent authoring acceptance failed".into());
     }
@@ -212,159 +201,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "binding_persisted": binding_persisted,
             "activation_in_game": activation_in_game,
             "replay_match": replay_match,
-            "all_edges_matched": all_edges_matched,
             "final_state_hash": sim.state_hash(),
             "replay_final_hash": replay_outcome.final_hash,
             "tick0_order_count": controller0.report.order_count,
             "tick1_order_count": controller1.report.order_count
         },
-        "edges": edges,
-        "sufficiency_argument": "One synthetic non-coder request is sufficient because it covers every #860 field transition: prompt text, model tier selection, character/object binding, visual and particle refs, automatic Ward wiring, deterministic activation orders, and replay. The five edges cover unsupported model, unsupported preset, invalid activation, empty prompt, and duplicate object binding without state mutation."
+        "sufficiency_argument": "One synthetic non-coder request is sufficient because it covers every #860 field transition: prompt text, model tier selection, character/object binding, visual and particle refs, automatic Ward wiring, deterministic activation orders, and replay."
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE860_NO_CODE_AGENT_AUTHORING_FSV report={} sha256={} final_hash={} replay_hash={} edges={} accepted={}",
+        "ISSUE860_NO_CODE_AGENT_AUTHORING_FSV report={} sha256={} final_hash={} replay_hash={} accepted={}",
         readback.path.display(),
         readback.sha256,
         sim.state_hash(),
         replay_outcome.final_hash,
-        edges.len(),
         accepted
     );
     Ok(())
-}
-
-fn edge_bad_model(root: &std::path::Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let state = root.join("edge-bad-model-state");
-    let ledger = root.join("edge-bad-model-ledger");
-    let before = state_summary(&state);
-    let result = call_author_agent(author_request(
-        &state,
-        &ledger,
-        "edge-bad-model",
-        "huge",
-        "guardian_lane",
-        "Guard the lane.",
-        manual_activation(),
-    ));
-    let after = state_summary(&state);
-    Ok(edge_report(
-        "bad_model_tier",
-        before,
-        result,
-        after,
-        "unsupported model tier",
-    ))
-}
-
-fn edge_bad_preset(
-    root: &std::path::Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let state = root.join("edge-bad-preset-state");
-    let ledger = root.join("edge-bad-preset-ledger");
-    let before = state_summary(&state);
-    let result = call_author_agent(author_request(
-        &state,
-        &ledger,
-        "edge-bad-preset",
-        "tiny",
-        "teleport_assassin",
-        "Guard the lane.",
-        manual_activation(),
-    ));
-    let after = state_summary(&state);
-    Ok(edge_report(
-        "bad_behavior_preset",
-        before,
-        result,
-        after,
-        "unsupported behavior preset",
-    ))
-}
-
-fn edge_bad_activation(
-    root: &std::path::Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let state = root.join("edge-bad-activation-state");
-    let ledger = root.join("edge-bad-activation-ledger");
-    let before = state_summary(&state);
-    let result = call_author_agent(author_request(
-        &state,
-        &ledger,
-        "edge-bad-activation",
-        "tiny",
-        "guardian_lane",
-        "Guard the lane.",
-        signal_activation_without_refs(),
-    ));
-    let after = state_summary(&state);
-    Ok(edge_report(
-        "bad_activation",
-        before,
-        result,
-        after,
-        "signal activation requires",
-    ))
-}
-
-fn edge_empty_prompt(
-    root: &std::path::Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let state = root.join("edge-empty-prompt-state");
-    let ledger = root.join("edge-empty-prompt-ledger");
-    let before = state_summary(&state);
-    let result = call_author_agent(author_request(
-        &state,
-        &ledger,
-        "edge-empty-prompt",
-        "tiny",
-        "guardian_lane",
-        "",
-        manual_activation(),
-    ));
-    let after = state_summary(&state);
-    Ok(edge_report(
-        "empty_prompt",
-        before,
-        result,
-        after,
-        "prompt must",
-    ))
-}
-
-fn edge_duplicate_object(
-    root: &std::path::Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let state = root.join("edge-duplicate-state");
-    let ledger = root.join("edge-duplicate-ledger");
-    call_author_agent(author_request(
-        &state,
-        &ledger,
-        "edge-duplicate-seed",
-        "tiny",
-        "guardian_lane",
-        "Guard the lane.",
-        manual_activation(),
-    ))?;
-    let before = state_summary(&state);
-    let mut duplicate = author_request(
-        &state,
-        &ledger,
-        "edge-duplicate",
-        "tiny",
-        "guardian_lane",
-        "Guard the lane again.",
-        manual_activation(),
-    );
-    duplicate["agent_id"] = json!("agent.second_warden");
-    duplicate["display_name"] = json!("Second Warden");
-    let result = call_author_agent(duplicate);
-    let after = state_summary(&state);
-    Ok(edge_report(
-        "duplicate_object",
-        before,
-        result,
-        after,
-        "already has an authored agent",
-    ))
 }

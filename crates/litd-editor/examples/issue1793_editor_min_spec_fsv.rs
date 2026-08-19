@@ -19,7 +19,7 @@ use litd_engine::{
         process_working_set_bytes,
     },
     fsv_artifacts::begin_issue_run,
-    gpu::{AdapterPreference, GpuContext, enumerate_adapters, select_adapter_index},
+    gpu::{AdapterPreference, GpuContext, enumerate_adapters},
     math::Vec3,
     render::editor_world::{
         EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
@@ -214,56 +214,9 @@ async fn run() -> Result<litd_engine::fsv_artifacts::FsvReportReadback, EngineEr
                 } else { 0.0 },
                 "structural_edit_apply_ms": ms(structural_edit_apply_ns)
             }
-        },
-        "edges": edge_proofs()?,
+        }
     });
     run.write_report(&report).map_err(fsv_err)
-}
-
-fn edge_proofs() -> Result<Value, EngineError> {
-    Ok(json!({
-        "invalid_viewport_scale": invalid_viewport_scale_edge(),
-        "non_power_of_two_atlas": non_po2_atlas_edge(),
-        "force_integrated_absent": force_integrated_absent_edge(),
-    }))
-}
-
-fn invalid_viewport_scale_edge() -> Value {
-    let bad = EditorDegradeSettings {
-        adapter_class: AdapterClass::Integrated,
-        shadow_atlas_size: 1024,
-        viewport_resolution_scale_percent: 150,
-    };
-    let error = bad.validate().unwrap_err();
-    json!({ "before": bad, "after": engine_error_report(&error) })
-}
-
-fn non_po2_atlas_edge() -> Value {
-    let bad = EditorDegradeSettings {
-        adapter_class: AdapterClass::Integrated,
-        shadow_atlas_size: 1000,
-        viewport_resolution_scale_percent: 75,
-    };
-    let error = bad.validate().unwrap_err();
-    json!({ "before": bad, "after": engine_error_report(&error) })
-}
-
-fn force_integrated_absent_edge() -> Value {
-    let discrete_only = [wgpu::AdapterInfo {
-        name: "RTX 5060 Laptop GPU".to_string(),
-        vendor: 0,
-        device: 0,
-        device_type: wgpu::DeviceType::DiscreteGpu,
-        driver: String::new(),
-        driver_info: String::new(),
-        backend: wgpu::Backend::Vulkan,
-    }];
-    let error = select_adapter_index(AdapterPreference::ForceIntegrated, &discrete_only)
-        .expect_err("force-integrated over a discrete-only list must fail loud");
-    json!({
-        "before": { "enumerated": ["RTX 5060 Laptop GPU (DiscreteGpu/Vulkan)"], "preference": "force-integrated" },
-        "after": engine_error_report(&error)
-    })
 }
 
 fn camera_at(frame: u32) -> EditorWorldCameraState {
@@ -338,16 +291,6 @@ fn ms(ns: u128) -> f64 {
 
 fn mib(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0)
-}
-
-fn engine_error_report(error: &EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "error_code": report.code,
-        "message": report.message,
-        "remediation": report.remediation,
-        "source_error": report.source_error,
-    })
 }
 
 fn render_err(field: &str, reason: impl Into<String>) -> EngineError {

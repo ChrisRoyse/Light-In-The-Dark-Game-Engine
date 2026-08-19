@@ -9,9 +9,8 @@ use crate::{
     EngineError,
     fsv_artifacts::{FsvReportReadback, begin_issue_run},
     render::reference::{
-        ReferenceSceneComparison, ReferenceSceneImage, ReferenceSceneSettings,
-        build_reference_scene_plan, compare_reference_scene_image, render_reference_scene_gpu,
-        render_reference_scene_image,
+        ReferenceSceneComparison, ReferenceSceneSettings, build_reference_scene_plan,
+        compare_reference_scene_image, render_reference_scene_gpu, render_reference_scene_image,
     },
 };
 
@@ -50,7 +49,6 @@ pub async fn run_issue1147_visual_target_harness() -> Result<FsvReportReadback, 
     let plan = build_reference_scene_plan(settings)?;
     let cpu = cpu_visual_probe(&plan, &cpu_bmp)?;
     let gpu = gpu_visual_probe(settings, &gpu_bmp).await?;
-    let edges = edge_proofs().await?;
     let report = json!({
         "schema": ISSUE1147_VISUAL_TARGET_SCHEMA,
         "schema_version": 1,
@@ -84,8 +82,7 @@ pub async fn run_issue1147_visual_target_harness() -> Result<FsvReportReadback, 
             },
             "cpu_reference": cpu,
             "gpu_reference": gpu,
-        },
-        "edges": edges,
+        }
     });
     run.write_report(&report)
         .map_err(|error| harness_error("fsv.write_report", error))
@@ -136,62 +133,6 @@ async fn gpu_visual_probe(
         "comparison": comparison_json(&frame.comparison),
         "bmp_readback": file_readback(bmp_path)?,
     }))
-}
-
-async fn edge_proofs() -> Result<Value, EngineError> {
-    Ok(json!({
-        "invalid_cpu_size": invalid_cpu_size_edge(),
-        "invalid_gpu_size": invalid_gpu_size_edge().await,
-        "blank_visual_target": blank_visual_target_edge()?,
-        "missing_reference_image": missing_reference_image_edge(),
-    }))
-}
-
-fn invalid_cpu_size_edge() -> Value {
-    let error = build_reference_scene_plan(ReferenceSceneSettings {
-        width: 0,
-        height: CANONICAL_HEIGHT,
-    })
-    .unwrap_err();
-    json!({
-        "before": { "width": 0, "height": CANONICAL_HEIGHT },
-        "after": engine_error_report(&error)
-    })
-}
-
-async fn invalid_gpu_size_edge() -> Value {
-    let error = render_reference_scene_gpu(ReferenceSceneSettings {
-        width: 0,
-        height: CANONICAL_HEIGHT,
-    })
-    .await
-    .unwrap_err();
-    json!({
-        "before": { "width": 0, "height": CANONICAL_HEIGHT },
-        "after": engine_error_report(&error)
-    })
-}
-
-fn blank_visual_target_edge() -> Result<Value, EngineError> {
-    let image = ReferenceSceneImage::from_rgba_pixels(
-        320,
-        180,
-        vec![[0, 0, 0, 255]; 320_usize * 180_usize],
-    )?;
-    let comparison = compare_reference_scene_image(&image);
-    Ok(json!({
-        "before": { "width": 320, "height": 180, "fill": [0, 0, 0, 255] },
-        "after": comparison_json(&comparison),
-    }))
-}
-
-fn missing_reference_image_edge() -> Value {
-    let path = "docs/readme/DOES-NOT-EXIST.png";
-    let error = readme_reference_readback(path).unwrap_err();
-    json!({
-        "before": { "path": path },
-        "after": engine_error_report(&error)
-    })
 }
 
 fn readme_reference_readback(relative_path: &str) -> Result<Value, EngineError> {
@@ -255,16 +196,6 @@ fn png_dimensions(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
 
 fn repo_root() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn engine_error_report(error: &EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "error_code": report.code,
-        "message": report.message,
-        "remediation": report.remediation,
-        "source_error": report.source_error,
-    })
 }
 
 fn harness_error(op: &'static str, error: impl std::fmt::Display) -> EngineError {

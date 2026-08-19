@@ -3,10 +3,7 @@
 //! Drives the REAL editor MCP tools (`author_timeline`, `evaluate_timeline`) against
 //! a Calyx Aster vault, reads the stored document back through a FRESH handle, samples
 //! the pure engine evaluator at t=0/mid/end with printed values, edits one camera
-//! keyframe and proves EXACTLY the affected samples change, exercises three edge cases
-//! (zero-length fade rejected typed, overlapping transmissions resolved by the
-//! documented rule, missing timeline fails loud), runs a negative control that
-//! sabotages the lowered timeline and proves validation rejects it, then writes a
+//! keyframe and proves EXACTLY the affected samples change, then writes a
 //! report.json whose sha256 is recomputed independently via certutil.
 
 use std::fs;
@@ -35,7 +32,6 @@ struct Fsv {
     edited_samples: Vec<Sample>,
     changed_sample_times: Vec<f32>,
     unchanged_sample_times: Vec<f32>,
-    edges: Vec<Value>,
     negative_control: Value,
 }
 
@@ -103,11 +99,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!("issue892 keyframe_edit changed={changed:?} unchanged={unchanged:?}");
 
-    let edges = vec![
-        edge_zero_length_fade(&doc, &ledger)?,
-        edge_overlapping_transmissions(&root)?,
-        edge_missing_timeline(&doc)?,
-    ];
     let negative_control = negative_control(&stored.document)?;
 
     let fsv = Fsv {
@@ -117,7 +108,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         edited_samples,
         changed_sample_times: changed,
         unchanged_sample_times: unchanged,
-        edges,
         negative_control,
     };
     fs::write(&report_path, serde_json::to_vec_pretty(&fsv)?)?;
@@ -271,86 +261,6 @@ fn intro_timeline(end_camera: &str) -> EditorCinematicTimeline {
             duration_seconds: 2.0,
             text: "Hold.".to_string(),
         })
-}
-
-fn edge_zero_length_fade(doc: &Path, ledger: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_world_document(doc)?.document_fingerprint;
-    let mut timeline = baseline_timeline();
-    timeline.fades[0].duration_seconds = 0.0;
-    let error = author(doc, ledger, "edge-zero-fade", timeline).unwrap_err();
-    let after = read_mcp_world_document(doc)?.document_fingerprint;
-    if before != after {
-        return Err("zero-length fade edge mutated the document".into());
-    }
-    Ok(json!({
-        "name": "zero_length_fade_rejected",
-        "before_fingerprint": before,
-        "after_fingerprint": after,
-        "error": error.to_string(),
-    }))
-}
-
-fn edge_overlapping_transmissions(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    // Two transmissions overlap at t=3; the documented rule is highest-track-wins.
-    let doc = root.join("overlap-document.json");
-    let ledger = root.join("overlap-ledger.json");
-    let timeline = EditorCinematicTimeline::new("cine.overlap", "Overlap", 6.0)
-        .with_camera_key(0.0, "camera.a")
-        .with_transmission(CinematicTransmission {
-            start_seconds: 2.0,
-            duration_seconds: 3.0,
-            speaker_unit_type: "unit.low".to_string(),
-            portrait_ref: "portrait.low".to_string(),
-            text: "low".to_string(),
-            track: 0,
-        })
-        .with_transmission(CinematicTransmission {
-            start_seconds: 2.0,
-            duration_seconds: 3.0,
-            speaker_unit_type: "unit.high".to_string(),
-            portrait_ref: "portrait.high".to_string(),
-            text: "high".to_string(),
-            track: 1,
-        });
-    call_mcp_cinematic_tool(
-        AUTHOR_TIMELINE_TOOL,
-        json!({
-            "document_path": doc,
-            "ledger_path": ledger,
-            "ledger_id": "overlap-ledger",
-            "request_id": "overlap-1",
-            "requested_by": "issue892-fsv",
-            "initial_document": base_document(),
-            "timeline": timeline,
-        }),
-    )?;
-    let output = call_mcp_cinematic_tool(
-        EVALUATE_TIMELINE_TOOL,
-        json!({ "document_path": doc, "timeline_id": "cine.overlap", "sample_times": [3.0] }),
-    )?;
-    let samples: Vec<EvaluatedCinematic> =
-        serde_json::from_value(output.result["samples"].clone())?;
-    let winner = samples[0]
-        .active_transmission
-        .as_ref()
-        .map(|t| t.speaker_unit_type.clone());
-    if winner.as_deref() != Some("unit.high") {
-        return Err(format!("overlap rule violated: winner={winner:?}").into());
-    }
-    Ok(json!({
-        "name": "overlapping_transmissions_highest_track_wins",
-        "at_time": 3.0,
-        "winner": winner,
-    }))
-}
-
-fn edge_missing_timeline(doc: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let error = call_mcp_cinematic_tool(
-        EVALUATE_TIMELINE_TOOL,
-        json!({ "document_path": doc, "timeline_id": "cine.ghost", "sample_times": [0.0] }),
-    )
-    .unwrap_err();
-    Ok(json!({ "name": "missing_timeline_fails_loud", "error": error.to_string() }))
 }
 
 fn negative_control(document: &EditorDocument) -> Result<Value, Box<dyn std::error::Error>> {

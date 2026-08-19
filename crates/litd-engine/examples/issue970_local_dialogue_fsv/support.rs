@@ -126,10 +126,6 @@ pub fn running_model_present(ps: &Value, model: &str) -> bool {
         .unwrap_or(false)
 }
 
-pub fn input_hash(input: &LocalNpcDialogueInput) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(sha256_hex(&serde_json::to_vec(input)?))
-}
-
 pub fn nanos_to_ms(value: u64) -> u64 {
     value.div_ceil(1_000_000)
 }

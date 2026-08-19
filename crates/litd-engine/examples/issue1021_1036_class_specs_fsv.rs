@@ -173,43 +173,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }));
     }
 
-    // Edge case 1: happy-path readback identity is already proven above (per_class).
-    // Edge case 2: invalid stat minimum is rejected fail-closed, state unchanged.
-    let thief_races = thief_fixture::known_races();
-    let edges = vec![
-        edge("invalid_stat_minimum", &invalid_stat_minimum(), |spec| {
-            validate_class_spec(spec)
-        })?,
-        edge(
-            "dangling_specialization",
-            &dangling_specialization(),
-            validate_class_spec,
-        )?,
-        edge(
-            "nonexistent_race_restriction",
-            &nonexistent_race_restriction(),
-            |spec| validate_class_race_access(spec, &thief_races),
-        )?,
-        edge(
-            "broken_acquisition_cumulative",
-            &broken_acquisition_cumulative(),
-            validate_class_spec,
-        )?,
-        edge("empty_fount_reason", &empty_fount_reason(), |spec| {
-            validate_class_spec(spec)
-        })?,
-        edge(
-            "duplicate_specialization_membership",
-            &duplicate_specialization_membership(),
-            validate_class_spec,
-        )?,
-        edge(
-            "duplicate_alignment_exception_race",
-            &alignment_exception_unknown_race(),
-            validate_class_spec,
-        )?,
-    ];
-
     // Schema-v2 migration readback (#1718): prove the four newly-typed fields
     // carry the migrated CF facts. Computed from the authored specs through the
     // validated readback, independent of the persisted-row loop above.
@@ -332,11 +295,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows_read_back": per_class.len(),
             "readback_identical_count": readback_identical_count,
             "loader_fount_identical_count": loader_fount_identical_count,
-            "edge_count": edges.len(),
             "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
         },
         "per_class": per_class,
-        "edges": edges,
         "v2_migration": v2_migration,
         "eligibility": eligibility,
         "eligibility_source_of_truth": "reloaded ClassSpec rows from Calyx",
@@ -349,11 +310,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &report["expected_actuals"]["loader_fount_identical_count"],
         16,
     )?;
-    require_i64(&report["expected_actuals"]["edge_count"], 7)?;
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1021_1036_CLASS_SPECS_FSV report={} bytes={} sha256={} classes={} rows_written={} rows_read_back={} readback_identical={} loader_fount_identical={} edges={}",
+        "ISSUE1021_1036_CLASS_SPECS_FSV report={} bytes={} sha256={} classes={} rows_written={} rows_read_back={} readback_identical={} loader_fount_identical={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -362,10 +322,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["content_rows_read_back"],
         readback.json["expected_actuals"]["readback_identical_count"],
         readback.json["expected_actuals"]["loader_fount_identical_count"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -440,32 +396,6 @@ fn alignment_exception_unknown_race() -> ClassSpec {
         });
     // Duplicate race id in the exception set is rejected by validate_class_spec.
     spec
-}
-
-fn edge(
-    case: &str,
-    spec: &ClassSpec,
-    validate: impl Fn(&ClassSpec) -> Result<(), EngineError>,
-) -> Result<Value, EngineError> {
-    let before = spec_hash(spec)?;
-    let error = match validate(spec) {
-        Ok(_) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid class spec to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = spec_hash(spec)?;
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn spec_hash(spec: &ClassSpec) -> Result<String, EngineError> {

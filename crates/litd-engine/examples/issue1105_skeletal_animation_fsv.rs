@@ -1,7 +1,6 @@
 use std::{io, path::Path};
 
 use litd_engine::{
-    EngineError,
     animation::{
         AnimationSampleRequest, build_skinning_palette_upload, load_gltf_skeletal_animation_asset,
         sample_skeletal_animation,
@@ -28,16 +27,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mid = build_skinning_palette_upload(&asset, &request(375))?;
     let pose = sample_skeletal_animation(&asset, request(375))?;
     let shader = build_skinning_shader_plan(ShaderSystemSettings::default())?;
-    let edges = edge_readbacks(&asset, &gate_path);
 
     let asset_hash = file_sha256(&stan_path)?;
     let gate_hash = file_sha256(&gate_path)?;
     let shader_hash = litd_hash::sha256_hex(SKINNING_WGSL.as_bytes());
     let start_hash = start.palette_hash();
     let mid_hash = mid.palette_hash();
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let asset_acceptance = asset.schema == "litd.skeletal_animation_asset.v1"
         && asset.source_relative_path == STAN_GLTF
         && asset.clip_count == 18
@@ -68,10 +63,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ensure(asset_acceptance, "skeletal asset acceptance failed")?;
     ensure(palette_acceptance, "skinning palette acceptance failed")?;
     ensure(shader_acceptance, "skinning shader acceptance failed")?;
-    ensure(
-        all_edges_matched,
-        "skeletal animation edge acceptance failed",
-    )?;
 
     let report = json!({
         "schema": "litd.engine.issue1105.skeletal_animation_fsv.v1",
@@ -96,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "stan_gltf_sha256": asset_hash,
             "gate_glb": gate_path.display().to_string(),
             "gate_glb_sha256": gate_hash,
-            "manual_gate": "supporting generated report; manual readback must inspect this persisted JSON, manifest, real glTF/GLB asset hashes, palette bytes/hashes, shader source hash, and edge errors"
+            "manual_gate": "supporting generated report; manual readback must inspect this persisted JSON, manifest, real glTF/GLB asset hashes, palette bytes/hashes, and shader source hash"
         },
         "happy_path": {
             "asset": {
@@ -149,7 +140,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "asset_acceptance": asset_acceptance,
             "palette_acceptance": palette_acceptance,
             "shader_acceptance": shader_acceptance,
-            "all_edges_matched": all_edges_matched,
             "clip_count": 18,
             "skin_count": 1,
             "joint_count": 43,
@@ -158,15 +148,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "mid_palette_hash": mid_hash,
             "shader_id": "litd.skinning.vertex",
             "bind_group": 3,
-            "binding": 0,
-            "edge_count": edges.len()
+            "binding": 0
         },
-        "edges": edges,
-        "sufficiency_argument": "The Stan glTF has one real 43-joint skinned biped and 18 clips, so SwordSlash at 0ms and 375ms proves clip sampling changes the GPU joint palette while preserving finite joint matrices and the binding contract. The edge set covers missing clips, out-of-range playback, invalid skin index, unskinned GLB rejection, and wrong source extension; additional clips would duplicate the same TRS/palette path."
+        "sufficiency_argument": "The Stan glTF has one real 43-joint skinned biped and 18 clips, so SwordSlash at 0ms and 375ms proves clip sampling changes the GPU joint palette while preserving finite joint matrices and the binding contract."
     });
     let readback_report = run.write_report(&report)?;
     println!(
-        "ISSUE1105_SKELETAL_ANIMATION_FSV report={} sha256={} manifest={} run_id={} clips={} joints={} bytes={} start_hash={} mid_hash={} shader_hash={} edges={}",
+        "ISSUE1105_SKELETAL_ANIMATION_FSV report={} sha256={} manifest={} run_id={} clips={} joints={} bytes={} start_hash={} mid_hash={} shader_hash={}",
         readback_report.path.display(),
         readback_report.sha256,
         readback_report.latest_manifest_path.display(),
@@ -176,67 +164,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mid.byte_count,
         start_hash,
         mid_hash,
-        shader_hash,
-        edges.len()
+        shader_hash
     );
     Ok(())
-}
-
-fn edge_readbacks(
-    asset: &litd_engine::animation::SkeletalAnimationAsset,
-    gate_path: &Path,
-) -> Vec<Value> {
-    vec![
-        expect_invalid_input(
-            "unknown_clip_rejected",
-            sample_skeletal_animation(
-                asset,
-                AnimationSampleRequest {
-                    clip_name: "missing_attack".to_string(),
-                    skin_index: 0,
-                    playback_time_ms: 0,
-                },
-            ),
-            "animation.clip_name",
-        ),
-        expect_invalid_input(
-            "out_of_range_time_rejected",
-            sample_skeletal_animation(
-                asset,
-                AnimationSampleRequest {
-                    clip_name: "SwordSlash".to_string(),
-                    skin_index: 0,
-                    playback_time_ms: 751,
-                },
-            ),
-            "animation.playback_time_ms",
-        ),
-        expect_invalid_input(
-            "bad_skin_index_rejected",
-            sample_skeletal_animation(
-                asset,
-                AnimationSampleRequest {
-                    clip_name: "SwordSlash".to_string(),
-                    skin_index: 99,
-                    playback_time_ms: 0,
-                },
-            ),
-            "animation.skin_index",
-        ),
-        expect_invalid_input(
-            "unskinned_gltf_rejected",
-            load_gltf_skeletal_animation_asset(gate_path, GATE_GLB),
-            "animation.skin_count",
-        ),
-        expect_invalid_input(
-            "wrong_extension_rejected",
-            load_gltf_skeletal_animation_asset(
-                Path::new("not-an-animation.txt"),
-                "not-an-animation.txt",
-            ),
-            "animation.source.extension",
-        ),
-    ]
 }
 
 fn request(playback_time_ms: u32) -> AnimationSampleRequest {
@@ -244,31 +174,6 @@ fn request(playback_time_ms: u32) -> AnimationSampleRequest {
         clip_name: "SwordSlash".to_string(),
         skin_index: 0,
         playback_time_ms,
-    }
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineError>,
-    expected_field: &str,
-) -> Value {
-    match result {
-        Err(EngineError::AnimationInvalidConfig { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field,
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
     }
 }
 

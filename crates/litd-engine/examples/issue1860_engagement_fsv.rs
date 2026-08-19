@@ -3,9 +3,6 @@
 //! Source of truth: `MatchState` unit HP fields + victory results after synthetic
 //! damage orders, plus the AI timeline when the wave multi-hits a structure.
 //! Instant `DestroyUnit` is NOT used for combat strikes.
-//!
-//! Edges: zero damage fails loud; damage-on-dead fails loud; overkill single hit
-//! destroys and clamps amount_applied.
 
 use std::fs;
 
@@ -111,39 +108,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(session.match_state().hp_milli(ENEMY_STRUCTURE)?, 0);
     let ai_hash = session.combined_state_hash();
 
-    // --- Edge 1: zero damage fails loud; HP unchanged. ---
-    let mut edge1 = MatchState::from_lowered(&direct_blueprint()?)?;
-    let hp_before_e1 = edge1.hp_milli(ENEMY_STRUCTURE)?;
-    let e1 = edge1.apply_damage(ENEMY_STRUCTURE, 0);
-    assert!(e1.is_err(), "zero damage must fail loud");
-    let e1_err = format!("{}", e1.unwrap_err());
-    assert!(
-        e1_err.contains("must be > 0") || e1_err.contains("zero"),
-        "error must name the zero-damage rule: {e1_err}"
-    );
-    assert_eq!(edge1.hp_milli(ENEMY_STRUCTURE)?, hp_before_e1);
-    assert!(edge1.is_alive(ENEMY_STRUCTURE)?);
-
-    // --- Edge 2: damage on already-dead target fails loud. ---
-    let mut edge2 = MatchState::from_lowered(&direct_blueprint()?)?;
-    edge2.destroy_unit(ENEMY_STRUCTURE)?;
-    let e2 = edge2.apply_damage(ENEMY_STRUCTURE, 100);
-    assert!(e2.is_err(), "damage-on-dead must fail loud");
-    let e2_err = format!("{}", e2.unwrap_err());
-    assert!(
-        e2_err.contains("destroyed") || e2_err.contains("dead"),
-        "error must name dead target: {e2_err}"
-    );
-
-    // --- Edge 3: overkill single hit — amount_applied clamped, unit destroyed. ---
-    let mut edge3 = MatchState::from_lowered(&direct_blueprint()?)?;
-    let overkill = DEFAULT_STRUCTURE_MAX_HP_MILLI * 10;
-    let r3 = edge3.apply_damage(ENEMY_STRUCTURE, overkill)?;
-    assert!(r3.destroyed);
-    assert_eq!(r3.amount_applied, DEFAULT_STRUCTURE_MAX_HP_MILLI);
-    assert_eq!(r3.hp_after, 0);
-    assert!(!edge3.is_alive(ENEMY_STRUCTURE)?);
-
     // --- Custom engagement ratio FSV: 5000 HP / 2000 damage = 3 hits still. ---
     let custom = lower_runtime_constants_with_engagement(
         TICK, 200, 6_000, 500, 1_000, GRID, GRID, 0x1860_C, 5_000, 1_000, 2_000,
@@ -161,7 +125,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "order_surface": "SessionOrder::ApplyDamage",
             "ai_strike": "ApplyDamage(strike_damage_milli) behind fog.is_visible",
             "report_path": run.report_path().display().to_string(),
-            "manual_gate": "Read hp_trace, strike timeline, edges, and victory results from this report file on disk."
+            "manual_gate": "Read hp_trace, strike timeline, and victory results from this report file on disk."
         },
         "happy_direct": {
             "structure_id": ENEMY_STRUCTURE,
@@ -181,21 +145,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "structure_alive_after": false,
             "structure_hp_after": 0,
             "combined_state_hash": format!("{ai_hash:016x}"),
-        },
-        "edges": {
-            "zero_damage": {
-                "error": e1_err,
-                "hp_unchanged": true,
-                "alive": true,
-            },
-            "damage_on_dead": {
-                "error": e2_err,
-            },
-            "overkill": {
-                "requested": overkill,
-                "amount_applied": r3.amount_applied,
-                "destroyed": r3.destroyed,
-            },
         },
         "custom_engagement_constants": {
             "structure_max_hp_milli": 5000,

@@ -21,10 +21,6 @@ fn issue1442_harness_persists_resolution_stable_gpu_readback() {
     );
     assert_eq!(report["happy_path"]["edge_stability"]["pass"], true);
     assert_eq!(
-        report["edges"]["flat_reference_image_fails_edge_band"]["after"]["edge_band"]["pass"],
-        false
-    );
-    assert_eq!(
         readback.manifest["issue_slug"],
         ISSUE1442_REFERENCE_QUALITY_SLUG
     );

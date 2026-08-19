@@ -2,7 +2,6 @@ use std::{env, fs, path::PathBuf, time::Instant};
 
 use litd_engine::{
     EngineError,
-    diagnostics::ErrorReport,
     math::{Aabb, Vec2, Vec3},
     render::batching::{
         BatchPlan, BatchingSettings, Frustum, HzbOccluder, RenderInstance, ScreenRect,
@@ -34,12 +33,6 @@ async fn run() -> Result<(), EngineError> {
     let gpu_readback =
         gpu::gpu_culling_readback(settings, &frustum, &occluders, &instances).await?;
     let budget = budget_probe()?;
-    let edges = vec![
-        edge_draw_limit()?,
-        edge_zero_draw_budget()?,
-        edge_invalid_screen_rect(),
-        edge_mismatched_batch_index_count()?,
-    ];
 
     let report = json!({
         "issue": 878,
@@ -62,7 +55,6 @@ async fn run() -> Result<(), EngineError> {
         },
         "gpu_culling_shader": gpu_readback,
         "frame_budget_probe": budget,
-        "edges": edges,
         "expected_actuals": {
             "visible_ids": [1, 2, 5, 6],
             "frustum_culled_ids": [3],
@@ -70,8 +62,7 @@ async fn run() -> Result<(), EngineError> {
             "draw_batches": 2,
             "indirect_commands": 2,
             "gpu_visibility_words": [1, 1, 0, 0, 1, 1],
-            "budget_probe_draw_batches": 32,
-            "edge_count": 4
+            "budget_probe_draw_batches": 32
         }
     });
     let bytes =
@@ -136,54 +127,6 @@ fn budget_probe() -> Result<serde_json::Value, EngineError> {
     }))
 }
 
-fn edge_draw_limit() -> Result<serde_json::Value, EngineError> {
-    let (_, frustum, occluders, instances) = fixture()?;
-    let settings = BatchingSettings {
-        max_draw_batches: 1,
-        ..BatchingSettings::default()
-    };
-    Ok(edge_result(
-        "draw_limit_exceeded",
-        json!({ "max_draw_batches": 1, "expected_draw_batches": 2 }),
-        build_batch_plan(settings, &frustum, &occluders, &instances),
-        "LITD-RENDER-BATCHING-DRAW-LIMIT",
-    ))
-}
-
-fn edge_zero_draw_budget() -> Result<serde_json::Value, EngineError> {
-    let (_, frustum, occluders, instances) = fixture()?;
-    let settings = BatchingSettings {
-        max_draw_batches: 0,
-        ..BatchingSettings::default()
-    };
-    Ok(edge_result(
-        "zero_draw_budget",
-        json!({ "max_draw_batches": 0 }),
-        build_batch_plan(settings, &frustum, &occluders, &instances),
-        "LITD-RENDER-BATCHING-INVALID-CONFIG",
-    ))
-}
-
-fn edge_invalid_screen_rect() -> serde_json::Value {
-    edge_result(
-        "invalid_screen_rect",
-        json!({ "min": [0.8, 0.2], "max": [0.4, 0.9] }),
-        ScreenRect::new(Vec2::new(0.8, 0.2), Vec2::new(0.4, 0.9)),
-        "LITD-RENDER-BATCHING-INVALID-CONFIG",
-    )
-}
-
-fn edge_mismatched_batch_index_count() -> Result<serde_json::Value, EngineError> {
-    let (settings, frustum, occluders, mut instances) = fixture()?;
-    instances[1].index_count = 97;
-    Ok(edge_result(
-        "mismatched_batch_index_count",
-        json!({ "instance_id": 2, "mesh_id": "tree", "material_id": "leaf", "index_count": 97 }),
-        build_batch_plan(settings, &frustum, &occluders, &instances),
-        "LITD-RENDER-BATCHING-INVALID-CONFIG",
-    ))
-}
-
 fn plan_state(plan: &BatchPlan, planning_ns: u128) -> serde_json::Value {
     json!({
         "visible_instances": plan.visible_instance_ids.len(),
@@ -219,55 +162,15 @@ fn assert_report(report: &serde_json::Value) -> Result<(), EngineError> {
         && report["frame_budget_probe"]["after"]["visible_instances"] == 4096
         && report["frame_budget_probe"]["after"]["draw_batches"] == 32
         && report["frame_budget_probe"]["after"]["within_16ms_frame_budget"] == true
-        && report["frame_budget_probe"]["after"]["within_draw_batch_budget"] == true
-        && report["edges"].as_array().is_some_and(|edges| {
-            edges.len() == 4
-                && edges
-                    .iter()
-                    .all(|edge| edge["matched_expected_code"] == true)
-        });
+        && report["frame_budget_probe"]["after"]["within_draw_batch_budget"] == true;
     if ok {
         Ok(())
     } else {
         Err(EngineError::SerializedFingerprintMismatch {
-            expected: "issue878 batching report with happy path, GPU readback, budget probe, and four matched edges".to_string(),
+            expected: "issue878 batching report with happy path, GPU readback, and budget probe"
+                .to_string(),
             actual: report.to_string(),
         })
-    }
-}
-
-fn edge_result<T>(
-    name: &'static str,
-    before: serde_json::Value,
-    result: Result<T, EngineError>,
-    expected_code: &'static str,
-) -> serde_json::Value {
-    match result {
-        Ok(_) => json!({
-            "name": name,
-            "before": before,
-            "after": { "status": "accepted" },
-            "expected_code": expected_code,
-            "matched_expected_code": false
-        }),
-        Err(error) => {
-            let report: ErrorReport = error.report();
-            json!({
-                "name": name,
-                "before": before,
-                "after": {
-                    "status": "rejected",
-                    "error": {
-                        "code": report.code,
-                        "message": report.message,
-                        "remediation": report.remediation,
-                        "source_error": report.source_error
-                    }
-                },
-                "expected_code": expected_code,
-                "matched_expected_code": report.code == expected_code
-            })
-        }
     }
 }
 

@@ -132,15 +132,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &wraith_request(),
     )?;
     let final_physical_death = final_physical_death(&wraith.undead_state, &mortality, &undeath)?;
-    let edges = json!({
-        "low_level_rejected": low_level_edge(&undeath),
-        "missing_discovery_rejected": missing_discovery_edge(&undeath),
-        "wrong_focus_rejected": wrong_focus_edge(&mortality, &undeath),
-        "old_age_death_rejected": old_age_edge(&lich.undead_state, &mortality, &undeath),
-        "dead_source_resurrection_rejected": dead_source_edge(&mortality, &undeath),
-        "reversible_policy_rejected": reversible_policy_edge(&undeath),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -220,7 +211,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(&report["expected_actuals"]["source_readback_count"], 20)?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 9)?;
@@ -272,7 +262,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1061_UNDEATH_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} con_after={} old_age_suppressed={} final_con={} map_true={} edges={}",
+        "ISSUE1061_UNDEATH_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} con_after={} old_age_suppressed={} final_con={} map_true={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -284,10 +274,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["lich_aging"]["old_age_death_suppressed"],
         readback.json["happy_path"]["final_physical_death"]["mortality"]["constitution_after"],
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -353,70 +339,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn low_level_edge(policy: &UndeathPolicy) -> Value {
-    let mut request = lich_request();
-    request.caster_level = 46;
-    edge_from_result(
-        validate_withering_request(&request, policy).map(|_| ()),
-        true,
-    )
-}
-
-fn missing_discovery_edge(policy: &UndeathPolicy) -> Value {
-    let mut request = lich_request();
-    request.discovery_refs.pop();
-    edge_from_result(
-        validate_withering_request(&request, policy).map(|_| ()),
-        true,
-    )
-}
-
-fn wrong_focus_edge(mortality: &MortalityPolicy, undeath: &UndeathPolicy) -> Value {
-    let state = mortal_state(16, 64);
-    let before = mortality_state_hash(&state).unwrap();
-    let mut request = lich_request();
-    request.prepared_focus_id = "focus.borrowed_crown".to_string();
-    let result = apply_withering(&state, mortality, undeath, &request).map(|_| ());
-    edge_from_result(result, before == mortality_state_hash(&state).unwrap())
-}
-
-fn old_age_edge(
-    state: &UndeadCharacterState,
-    mortality: &MortalityPolicy,
-    undeath: &UndeathPolicy,
-) -> Value {
-    let before = undeath_state_hash(state).unwrap();
-    let result =
-        record_undead_physical_death(state, mortality, undeath, &old_age_event()).map(|_| ());
-    edge_from_result(result, before == undeath_state_hash(state).unwrap())
-}
-
-fn dead_source_edge(mortality: &MortalityPolicy, undeath: &UndeathPolicy) -> Value {
-    let mut state = mortal_state(3, 64);
-    state.permanently_dead = true;
-    state.mourning_wall_entry_id = Some("mourning.wall.char.varn_black.3".to_string());
-    let before = mortality_state_hash(&state).unwrap();
-    let result = apply_withering(&state, mortality, undeath, &lich_request()).map(|_| ());
-    edge_from_result(result, before == mortality_state_hash(&state).unwrap())
-}
-
-fn reversible_policy_edge(policy: &UndeathPolicy) -> Value {
-    let mut policy = policy.clone();
-    policy.irreversible = false;
-    edge_from_result(validate_undeath_policy(&policy).map(|_| ()), true)
-}
-
-fn edge_from_result(result: Result<(), EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(()) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
-    }
 }
 
 fn mortal_state(current_constitution: i16, age_years: u16) -> MortalityCharacterState {

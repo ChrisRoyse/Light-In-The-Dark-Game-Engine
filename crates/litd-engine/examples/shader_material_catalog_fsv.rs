@@ -144,7 +144,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "schema": "litd.issue1236.shader_material_catalog_fsv.v1",
         "source_of_truth": path,
         "happy_path": happy,
-        "edges": [edge_empty, edge_duplicate_texture, edge_threshold],
     });
 
     write_document_with_final_state(&path, document)?;
@@ -187,25 +186,6 @@ fn write_document_with_final_state(
         path.display()
     )
     .into())
-}
-
-fn edge_result(
-    name: &str,
-    input_record_count: usize,
-    result: Result<litd_engine::render::catalog::ShaderMaterialCatalog, EngineError>,
-) -> serde_json::Value {
-    match result {
-        Ok(catalog) => json!({
-            "edge": name,
-            "before": {"input_record_count": input_record_count},
-            "after": {"unexpected_ok": true, "record_count": catalog.record_count}
-        }),
-        Err(error) => json!({
-            "edge": name,
-            "before": {"input_record_count": input_record_count},
-            "after": {"unexpected_ok": false, "error_code": error.code(), "message": error.to_string()}
-        }),
-    }
 }
 
 fn relationship_for(

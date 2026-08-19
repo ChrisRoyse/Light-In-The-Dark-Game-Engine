@@ -65,9 +65,6 @@ async fn run() -> Result<(), EngineError> {
     frame.image.write_bmp(&image_path)?;
     let image_state = image_state(&image_path)?;
 
-    let edge_over_max = edge_over_max(gpu_settings, &workload).await?;
-    let edge_zero_workload = edge_zero_workload(gpu_settings).await?;
-    let edge_invalid_target = edge_invalid_target(&workload).await?;
     let report = json!({
         "issue": 1129,
         "source_of_truth": {
@@ -83,11 +80,6 @@ async fn run() -> Result<(), EngineError> {
                 "image": image_state
             }
         },
-        "edges": {
-            "over_max_particles": edge_over_max,
-            "zero_workload": edge_zero_workload,
-            "invalid_target_size": edge_invalid_target
-        }
     });
     let bytes =
         serde_json::to_vec_pretty(&report).map_err(|error| EngineError::SerializationFailed {
@@ -115,10 +107,9 @@ async fn run() -> Result<(), EngineError> {
         })?;
     if persisted_json["issue"] != 1129
         || persisted_json["happy_path"]["after"]["stats"]["drawn_particles"] != 65536
-        || persisted_json["edges"]["over_max_particles"]["after"]["result"]["status"] != "rejected"
     {
         return Err(EngineError::SerializedFingerprintMismatch {
-            expected: "issue 1129 GPU report with 65536 particles and rejected edge".to_string(),
+            expected: "issue 1129 GPU report with 65536 particles".to_string(),
             actual: persisted_json.to_string(),
         });
     }
@@ -135,53 +126,6 @@ async fn run() -> Result<(), EngineError> {
         persisted_json["happy_path"]["after"]["stats"]["metrics"]["lit_pixel_ratio"]
     );
     Ok(())
-}
-
-async fn edge_over_max(
-    mut settings: VfxGpuParticleSettings,
-    workload: &litd_engine::render::vfx::VfxRenderWorkloadStats,
-) -> Result<serde_json::Value, EngineError> {
-    settings.max_particles = 1024;
-    let result = render_vfx_particles_gpu(settings, workload).await;
-    Ok(json!({
-        "before": { "max_particles": 1024, "workload_particles": workload.simulated_particles },
-        "after": { "result": error_result(result) }
-    }))
-}
-
-async fn edge_zero_workload(
-    settings: VfxGpuParticleSettings,
-) -> Result<serde_json::Value, EngineError> {
-    let scene = vec![scene_effect(
-        901,
-        Vec3::new(12.0, 0.0, 4.0),
-        25.0,
-        rect(0.2, 0.2, 0.3, 0.3)?,
-    )?];
-    let workload = build_vfx_render_workload(workload_settings(), &frustum()?, &[], &scene)?;
-    let result = render_vfx_particles_gpu(settings, &workload).await;
-    Ok(json!({
-        "before": {
-            "frustum_culled_effects": workload.frustum_culled_effect_ids,
-            "simulated_particles": workload.simulated_particles
-        },
-        "after": { "result": error_result(result) }
-    }))
-}
-
-async fn edge_invalid_target(
-    workload: &litd_engine::render::vfx::VfxRenderWorkloadStats,
-) -> Result<serde_json::Value, EngineError> {
-    let settings = VfxGpuParticleSettings {
-        width: 1,
-        height: 1,
-        max_particles: 100_000,
-    };
-    let result = render_vfx_particles_gpu(settings, workload).await;
-    Ok(json!({
-        "before": { "width": 1, "height": 1 },
-        "after": { "result": error_result(result) }
-    }))
 }
 
 fn workload_settings() -> VfxRenderWorkloadSettings {

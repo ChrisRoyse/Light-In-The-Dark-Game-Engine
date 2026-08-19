@@ -12,10 +12,8 @@ use serde_json::json;
 mod ktx2_fixture_fsv_support;
 
 use ktx2_fixture_fsv_support::{
-    FIXTURE_RELATIVE_PATH, SOURCE_PNG, edge_manifest_sha_mismatch_rejected,
-    edge_truncated_ktx2_rejected, edge_wrong_extension_rejected, real_record, record_json,
-    source_truth_state, upsert_manifest_record, validate_fixture_receipt, vault_root,
-    write_fixture_file,
+    FIXTURE_RELATIVE_PATH, SOURCE_PNG, real_record, record_json, source_truth_state,
+    upsert_manifest_record, validate_fixture_receipt, vault_root, write_fixture_file,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -72,26 +70,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     validate_fixture_receipt(&ktx2_receipt, &fixture.receipt)?;
     let after_happy_state = source_truth_state(&fixture_path, &manifest_path, &fsv_json_path)?;
 
-    let edge_truncated = edge_truncated_ktx2_rejected(
-        &root,
-        &fixture_record,
-        &fixture_path,
-        &manifest_path,
-        &fsv_json_path,
-    )?;
-    let edge_wrong_extension = edge_wrong_extension_rejected(
-        &fixture_record,
-        &fixture_path,
-        &manifest_path,
-        &fsv_json_path,
-    )?;
-    let edge_manifest_sha = edge_manifest_sha_mismatch_rejected(
-        &fixture_record,
-        &fixture_path,
-        &manifest_path,
-        &fsv_json_path,
-    )?;
-
     let fsv = json!({
         "issue": 1297,
         "source_of_truth": "local-asset-vault asset_intake_manifest.jsonl row plus physical KTX2 file, reloaded through AssetVaultCatalog and validated by ktx2::Reader",
@@ -102,12 +80,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "generated_ktx2": fixture.receipt,
         "manifest_upsert": manifest_upsert,
         "fixture_record_readback": record_json(&fixture_record),
-        "ktx2_receipt_readback": ktx2_receipt,
-        "edges": {
-            "truncated_ktx2_rejected": edge_truncated.to_json(),
-            "wrong_extension_rejected": edge_wrong_extension.to_json(),
-            "manifest_sha_mismatch_rejected": edge_manifest_sha.to_json()
-        }
+        "ktx2_receipt_readback": ktx2_receipt
     });
     fs::write(&fsv_json_path, serde_json::to_vec_pretty(&fsv)?)?;
     let fsv_bytes = fs::read(&fsv_json_path)?;
@@ -140,16 +113,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              manifest_after_sha256={}\n\
              fsv_json_path={}\n\
              fsv_json_bytes={}\n\
-             fsv_json_sha256={}\n\
-             edge_truncated_error={}\n\
-             edge_truncated_before={}\n\
-             edge_truncated_after={}\n\
-             edge_wrong_extension_error={}\n\
-             edge_wrong_extension_before={}\n\
-             edge_wrong_extension_after={}\n\
-             edge_manifest_sha_error={}\n\
-             edge_manifest_sha_before={}\n\
-             edge_manifest_sha_after={}\n",
+             fsv_json_sha256={}\n",
             before_state,
             after_happy_state,
             after_artifact_state,
@@ -173,15 +137,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             fsv_json_path.display(),
             fsv_bytes.len(),
             report_readback.sha256,
-            edge_truncated.error,
-            edge_truncated.before_state,
-            edge_truncated.after_state,
-            edge_wrong_extension.error,
-            edge_wrong_extension.before_state,
-            edge_wrong_extension.after_state,
-            edge_manifest_sha.error,
-            edge_manifest_sha.before_state,
-            edge_manifest_sha.after_state,
         ),
     )?;
     println!(

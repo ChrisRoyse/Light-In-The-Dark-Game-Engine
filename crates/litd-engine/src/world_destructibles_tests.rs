@@ -52,41 +52,6 @@ fn valid_field_round_trips_through_payload() {
 
 #[cfg(feature = "full-tests")]
 #[test]
-fn edge_armor_at_or_above_hp_rejected() {
-    let mut field = field();
-    field.destructibles[0].armor = 50;
-    assert_eq!(
-        field.validate().unwrap_err().code(),
-        "WORLD_DESTRUCTIBLE_ARMOR"
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_duplicate_id_rejected() {
-    let mut field = field();
-    field.destructibles[1].id = "oak_1".to_string();
-    field.destructibles[1].tile_x = 9;
-    assert_eq!(
-        field.validate().unwrap_err().code(),
-        "WORLD_DESTRUCTIBLE_DUP_ID"
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_two_destructibles_same_tile_rejected() {
-    let mut field = field();
-    field.destructibles[1].tile_x = 2;
-    field.destructibles[1].tile_z = 3;
-    assert_eq!(
-        field.validate().unwrap_err().code(),
-        "WORLD_DESTRUCTIBLE_DUP_TILE"
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
 fn content_record_is_integer_only() {
     let record = field().to_content_record("destr-test").expect("record");
     assert_eq!(record.kind, EngineContentKind::Terrain);

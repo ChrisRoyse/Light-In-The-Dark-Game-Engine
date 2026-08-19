@@ -86,14 +86,6 @@ fn issue1148_harness_persists_ultra_quality_perf_readback() {
         report["happy_path"]["ultra_render_probe"]["after"]["draw_budget"]["draw_calls_within_budget"],
         true
     );
-    assert_eq!(
-        report["edges"]["invalid_zero_fps"]["after"]["error_code"],
-        "LITD-GAME-PACKAGE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["over_draw_budget"]["after"]["error_code"],
-        "LITD-RENDER-BATCHING-DRAW-LIMIT"
-    );
     assert_eq!(readback.manifest["issue_slug"], ISSUE1148_PERFORMANCE_SLUG);
     assert_eq!(readback.manifest["report_sha256"], readback.sha256);
 

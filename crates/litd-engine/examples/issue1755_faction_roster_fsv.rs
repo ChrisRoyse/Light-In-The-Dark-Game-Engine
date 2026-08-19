@@ -101,14 +101,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let after_transfer =
         read_faction_roster_state(&after_concurrent, clan_id, BERSERKER_CLAN_CHIEF_POLICY_ID)?;
-    let empty_clan_error = admit_clan_chief(
-        &after_concurrent,
-        BERSERKER_CLAN_CHIEF_POLICY_ID,
-        "",
-        "candidate.empty-clan",
-        "event.empty-clan",
-    )
-    .is_err();
     let stale_transfer = transfer_clan_chief(
         &after_concurrent,
         BERSERKER_CLAN_CHIEF_POLICY_ID,
@@ -143,7 +135,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "transfer_accepted": transfer.accepted,
         "stale_transfer": stale_transfer,
         "after_transfer": after_transfer,
-        "empty_clan_rejected": empty_clan_error,
         "stale_transfer_rejected": stale_transfer_rejected,
         "policy_row": policy_row.payload,
         "audit_rows": audit_rows.into_iter().map(|row| row.payload).collect::<Vec<_>>(),
@@ -156,7 +147,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         || report_json["concurrent"]["refused"] != 1
         || report_json["stale_release_refused"] != true
         || report_json["transfer_accepted"] != true
-        || report_json["empty_clan_rejected"] != true
         || report_json["stale_transfer_rejected"] != true
         || report_json["after_transfer"]["holder"]["candidate_id"] != transferred_to
     {

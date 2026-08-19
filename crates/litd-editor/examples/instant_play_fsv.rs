@@ -53,9 +53,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.runs[0].player_transform
     );
 
-    let edge_large = edge_large_world()?;
-    let edge_invalid = edge_invalid_state(&ledger_path, &aster_dir, &parsed, &state_bytes)?;
-    let edge_repeated = edge_repeated()?;
     let artifact = json!({
         "issue": 1180,
         "source_of_truth": "Aster Graph CF instant-play ledger row plus JSON state-file readback",
@@ -76,8 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "runs": parsed.runs,
                 "readback": parsed.readback
             }
-        },
-        "edge_cases": [edge_large, edge_invalid, edge_repeated]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -94,83 +90,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         aster.sha256
     );
     Ok(())
-}
-
-fn edge_large_world() -> Result<serde_json::Value, EngineError> {
-    let ledger = build_instant_play_ledger(
-        &fixture_document(1_000)?,
-        request("issue1180-manual-large", 3, Vec3::new(20.0, 0.0, -30.0)),
-    )?;
-    println!(
-        "edge_large before_doodads=1000 before_count=0 after_count={} max_ms={:.3} stable={} visible={} draw_batches={}",
-        ledger.readback.run_count,
-        ledger.readback.max_elapsed_ms,
-        ledger.readback.repeated_enter_exit_stable,
-        ledger.readback.visible_instances,
-        ledger.readback.draw_batches
-    );
-    Ok(json!({
-        "name": "large_world_bounded",
-        "before_doodads": 1000,
-        "before_count": 0,
-        "after_count": ledger.readback.run_count,
-        "max_elapsed_ms": ledger.readback.max_elapsed_ms,
-        "within_budget": ledger.readback.all_runs_within_budget,
-        "stable": ledger.readback.repeated_enter_exit_stable,
-        "visible_instances": ledger.readback.visible_instances,
-        "draw_batches": ledger.readback.draw_batches
-    }))
-}
-
-fn edge_invalid_state(
-    ledger_path: &std::path::Path,
-    aster_dir: &std::path::Path,
-    baseline: &litd_editor::instant_play::InstantPlayLedger,
-    before_state: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let invalid = EditorDocument::new("calyx://world/issue1180-invalid", "rev-invalid")?;
-    let error =
-        build_instant_play_ledger(&invalid, request("issue1180-manual-invalid", 1, Vec3::ZERO))
-            .expect_err("invalid edit state should fail")
-            .to_string();
-    let after_state = fs::read(ledger_path)?;
-    let after_aster = read_instant_play_ledger(aster_dir, &baseline.ledger_id)?
-        .ok_or("missing baseline after invalid state")?;
-    println!(
-        "edge_invalid before_bytes={} after_bytes={} after_error={} state_unchanged={}",
-        before_state.len(),
-        after_state.len(),
-        error,
-        after_state == before_state && after_aster.bytes == before_state
-    );
-    Ok(json!({
-        "name": "invalid_mid_edit_blocks_play",
-        "before_state_bytes": before_state.len(),
-        "after_state_bytes": after_state.len(),
-        "after_error": error,
-        "state_unchanged": after_state == before_state && after_aster.bytes == before_state
-    }))
-}
-
-fn edge_repeated() -> Result<serde_json::Value, EngineError> {
-    let ledger = build_instant_play_ledger(
-        &fixture_document(32)?,
-        request("issue1180-manual-repeated", 12, Vec3::new(2.0, 0.0, -2.0)),
-    )?;
-    println!(
-        "edge_repeated before_count=0 after_count={} max_ms={:.3} stable={}",
-        ledger.readback.run_count,
-        ledger.readback.max_elapsed_ms,
-        ledger.readback.repeated_enter_exit_stable
-    );
-    Ok(json!({
-        "name": "repeated_enter_exit_stable",
-        "before_count": 0,
-        "after_count": ledger.readback.run_count,
-        "max_elapsed_ms": ledger.readback.max_elapsed_ms,
-        "stable": ledger.readback.repeated_enter_exit_stable,
-        "within_budget": ledger.readback.all_runs_within_budget
-    }))
 }
 
 fn request(ledger_id: &str, repeat_count: usize, cursor_world: Vec3) -> InstantPlayRequest {

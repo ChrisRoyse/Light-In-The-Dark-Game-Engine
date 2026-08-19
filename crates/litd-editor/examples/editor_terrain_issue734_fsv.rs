@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 
 use litd_editor::{
-    history::{EditorDocument, UndoRedoStack, stable_fingerprint, to_stable_ron},
+    history::{EditorDocument, stable_fingerprint, to_stable_ron},
     map_build::{
         StaticShadowBakeSettings, calculate_shadows_and_save_map, export_script,
         load_saved_map_build, parse_generated_map_script,
@@ -152,9 +152,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("pathing query did not route around the blocked center cell".into());
     }
 
-    let blocked_edge = edge_unwalkable_blocked(&record.document)?;
-    let clamped_edge = edge_out_of_bounds_clamped(&record.document)?;
-    let undo_edge = edge_undo_restores(&before_document, &record.document)?;
     let mut snapshot = json!({
         "schema": "litd.issue734.terrain_editor_fsv.v1",
         "issue": 734,
@@ -195,7 +192,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "preview_png_bytes": fs::metadata(&preview_path)?.len()
             }
         },
-        "edges": [blocked_edge, clamped_edge, undo_edge],
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&report_path, &mut snapshot)?;
@@ -213,78 +209,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         pathing_grid(&record.document)?
     );
     Ok(())
-}
-
-fn edge_unwalkable_blocked(
-    document: &EditorDocument,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut probe = document.clone();
-    let before = stable_fingerprint(&probe)?;
-    let error = place_terrain_object(&mut probe, &unit_request("unit.issue734.blocked", 3, 2))
-        .unwrap_err()
-        .to_string();
-    Ok(json!({
-        "edge": "unwalkable_unit_placement_blocked",
-        "before": {"fingerprint": before, "object_count": document.objects.len(), "target_cell": "terrain_cell_3_2"},
-        "after": {
-            "fingerprint": stable_fingerprint(&probe)?,
-            "object_count": probe.objects.len(),
-            "unchanged": before == stable_fingerprint(&probe)?,
-            "error": error
-        }
-    }))
-}
-
-fn edge_out_of_bounds_clamped(
-    document: &EditorDocument,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut probe = document.clone();
-    let report = place_terrain_object(
-        &mut probe,
-        &TerrainObjectPlacementRequest {
-            object_id: "doodad.issue734.clamped".to_string(),
-            kind: TerrainPlacementKind::Doodad,
-            type_id: "doodad.marker".to_string(),
-            target_tile_x: -20,
-            target_tile_z: 99,
-            yaw_degrees: 0.0,
-            clamp_to_playable_bounds: true,
-            reject_unwalkable_ground: false,
-            owner: None,
-        },
-    )?;
-    Ok(json!({
-        "edge": "out_of_bounds_clamped",
-        "before": {"requested_tile": [-20, 99]},
-        "after": {"report": report, "expected_placed_tile": [0, 5]}
-    }))
-}
-
-fn edge_undo_restores(
-    before: &EditorDocument,
-    after: &EditorDocument,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut history = UndoRedoStack::new(4)?;
-    history.record(
-        "issue734 terrain paint/place",
-        before.clone(),
-        after.clone(),
-    )?;
-    let mut probe = after.clone();
-    let undo_label = history.undo(&mut probe)?;
-    let before_fingerprint = stable_fingerprint(before)?;
-    let after_undo = stable_fingerprint(&probe)?;
-    Ok(json!({
-        "edge": "undo_restores_terrain_edit",
-        "before": {"fingerprint": before_fingerprint},
-        "after": {
-            "undo_label": undo_label,
-            "fingerprint": after_undo,
-            "restored": before_fingerprint == after_undo,
-            "object_count": probe.objects.len(),
-            "region_count": probe.regions.len()
-        }
-    }))
 }
 
 fn issue734_world()

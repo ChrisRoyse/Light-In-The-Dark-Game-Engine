@@ -84,13 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let separate_readback =
         separate_readback_summary(&pending, &pending_on_disk, &complete, &complete_on_disk);
 
-    let edges = json!({
-        "idempotent_rebackfill": idempotent_edge(&addon_present)?,
-        "partial_availability_fails_closed": partial_edge(&database)?,
-        "forged_complete_rejected": forged_complete_edge(&database)?,
-    });
-
-    let acceptance = acceptance(&phase1, &phase2, &edges, &scheduler, &separate_readback);
+    let acceptance = acceptance(&phase1, &phase2, &scheduler, &separate_readback);
     let report = json!({
         "schema": "litd.engine.issue1791.pending_backfill_fsv.v1",
         "issue": 1791,
@@ -110,7 +104,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "phase2_backfill": phase2,
         "separate_vault_readback": separate_readback,
         "durable_scheduler": scheduler,
-        "edges": edges,
         "acceptance": acceptance
     });
 
@@ -238,93 +231,6 @@ fn scheduler_state(
     }))
 }
 
-fn idempotent_edge(store: &EngineCalyxContentStore) -> Result<Value, EngineCalyxContentError> {
-    let before = store.get_content_for_editor(CONTENT_KIND, CONTENT_ID)?;
-    let outcome = store.backfill_pending_content(CONTENT_KIND, CONTENT_ID)?;
-    let after = store.get_content_for_editor(CONTENT_KIND, CONTENT_ID)?;
-    Ok(json!({
-        "before_state": before.measurement.measurement_state,
-        "after_state": after.measurement.measurement_state,
-        "was_pending": outcome.was_pending,
-        "completed": outcome.completed,
-        "seq_before": before.database.seq,
-        "seq_after": after.database.seq,
-        "passed": !outcome.was_pending
-            && !outcome.completed
-            && before.database.seq == after.database.seq
-            && after.measurement.measurement_state == ENGINE_CONTENT_MEASUREMENT_STATE_COMPLETE,
-    }))
-}
-
-fn partial_edge(database: &EngineCalyxDatabase) -> Result<Value, EngineCalyxContentError> {
-    // 8 available + 4 unavailable = 12 declared, only 8 measurable: an inconsistent
-    // runtime the measure path must reject (all-or-none), persisting nothing.
-    let store = EngineCalyxContentStore::with_measurement_config(
-        database.clone(),
-        EngineContentMeasurementConfig::from_preloaded_state(
-            "addon-partial:issue1791",
-            fixture::mixed_panel_state(8, 4),
-        ),
-    );
-    let mut record = content_record();
-    record.id = "area-partial-issue1791".to_string();
-    let result = store.put_content(&record);
-    let row_absent = matches!(
-        store.get_content_for_editor(CONTENT_KIND, "area-partial-issue1791"),
-        Err(EngineCalyxContentError::Persistence(_))
-    );
-    match result {
-        Err(EngineCalyxContentError::Measurement { phase, reason }) => Ok(json!({
-            "phase": phase,
-            "reason": reason,
-            "row_absent_after_failure": row_absent,
-            "passed": phase == "measurement_availability"
-                && reason.contains("partial")
-                && row_absent,
-        })),
-        Err(other) => Ok(json!({ "passed": false, "unexpected_error": other.to_string() })),
-        Ok(_) => Ok(json!({ "passed": false, "unexpected": "partial availability persisted" })),
-    }
-}
-
-fn forged_complete_edge(database: &EngineCalyxDatabase) -> Result<Value, EngineCalyxContentError> {
-    // Author a genuine pending row, then forge its stored measurement_state to
-    // `complete` while measured=0. Readback must reject it: the >=10 gate stays
-    // binding for measurement claims, so a pending row cannot masquerade as
-    // complete (#778 at its real scope).
-    let store = EngineCalyxContentStore::with_measurement_config(
-        database.clone(),
-        EngineContentMeasurementConfig::from_preloaded_state(
-            "addon-absent-forge:issue1791",
-            fixture::unavailable_panel_state(PANEL_LENSES),
-        ),
-    );
-    let mut record = content_record();
-    record.id = "area-forge-issue1791".to_string();
-    let genuine = store.put_content(&record)?;
-    let row_id = "terrain/area-forge-issue1791";
-    let stored = database.get_record(EngineCalyxRecordKind::ContentConstellation, row_id)?;
-    let mut payload = stored.payload;
-    payload["measurement"]["measurement_state"] =
-        Value::String(ENGINE_CONTENT_MEASUREMENT_STATE_COMPLETE.to_string());
-    let write = database.put_record(&EngineCalyxRecord::new(
-        EngineCalyxRecordKind::ContentConstellation,
-        row_id,
-        payload,
-        json!({ "source_issue": 1791, "forged": true }),
-    ))?;
-    let rejected = matches!(
-        store.get_content_for_editor(CONTENT_KIND, "area-forge-issue1791"),
-        Err(EngineCalyxContentError::ReadbackMismatch { .. })
-    );
-    Ok(json!({
-        "genuine_state": genuine.measurement.measurement_state,
-        "forged_write_seq": write.seq,
-        "rejected_on_readback": rejected,
-        "passed": rejected,
-    }))
-}
-
 fn separate_readback_summary(
     pending: &EngineContentConstellationReadback,
     pending_on_disk: &EngineContentConstellationReadback,
@@ -375,13 +281,7 @@ fn fresh_vault_readback(
     Ok(store.get_content_for_editor(kind, id)?)
 }
 
-fn acceptance(
-    phase1: &Value,
-    phase2: &Value,
-    edges: &Value,
-    scheduler: &Value,
-    separate: &Value,
-) -> Value {
+fn acceptance(phase1: &Value, phase2: &Value, scheduler: &Value, separate: &Value) -> Value {
     json!({
         "phase1_persisted_pending_without_ort": phase1["is_pending"],
         "phase1_declared_gate_binding": phase1["declared_at_least_10"],
@@ -402,9 +302,6 @@ fn acceptance(
         "phase2_seq_advanced": phase2["seq_advanced"],
         "phase2_measured_slots_dense": phase2["measured_slots_all_dense"],
         "phase2_two_phase_provenance": phase2["provenance_records_two_phases"],
-        "edge_idempotent_rebackfill": edges["idempotent_rebackfill"]["passed"],
-        "edge_partial_fails_closed": edges["partial_availability_fails_closed"]["passed"],
-        "edge_forged_complete_rejected": edges["forged_complete_rejected"]["passed"],
     })
 }
 

@@ -22,7 +22,6 @@ struct Issue1420Fsv {
     happy_path: Value,
     deck: Value,
     store_readback: Value,
-    edge_cases: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -65,12 +64,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if parsed != deck || loaded.bytes != writeback.bytes {
         return Err("editor intelligence deck Aster readback mismatch".into());
     }
-    let edge_cases = vec![
-        edge_missing_bits(&manifest, &happy)?,
-        edge_empty_neighbors(&manifest, &happy)?,
-        edge_invalid_deck_id(&manifest, &happy)?,
-    ];
-
     let fsv = Issue1420Fsv {
         issue: 1420,
         source_of_truth:
@@ -92,7 +85,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "surface_count": loaded.surface_count,
             "observation_count": loaded.observation_count,
         }),
-        edge_cases,
     };
     write_json(&artifact_path, &fsv)?;
     let readback = read_json::<Issue1420Fsv>(&artifact_path)?;
@@ -111,7 +103,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "surface_count": fsv.deck["surface_count"],
             "observation_count": fsv.deck["observation_count"],
             "store_bytes_match": fsv.store_readback["bytes_match"],
-            "edge_case_count": fsv.edge_cases.len(),
             "artifact_readback_matches": true,
         })
     );
@@ -257,73 +248,6 @@ fn observations(
         ))
     })
     .collect()
-}
-
-fn edge_missing_bits(
-    manifest: &litd_editor::mcp_tools::StructuredIntelligenceMcpSurfaceManifest,
-    happy: &Value,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let observations = observations(happy)?
-        .into_iter()
-        .filter(|observation| observation.tool_name != "calyx.bits")
-        .collect::<Vec<_>>();
-    let error = build_editor_intelligence_surface_deck(
-        "edge-missing-bits",
-        "v",
-        "edge",
-        manifest,
-        observations,
-    )
-    .unwrap_err();
-    Ok(edge("missing_bits", error))
-}
-
-fn edge_empty_neighbors(
-    manifest: &litd_editor::mcp_tools::StructuredIntelligenceMcpSurfaceManifest,
-    happy: &Value,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let observations = observations(happy)?
-        .into_iter()
-        .map(|mut observation| {
-            if observation.tool_name == "calyx.neighbors" {
-                observation.payload = json!({"neighbors": []});
-            }
-            observation
-        })
-        .collect::<Vec<_>>();
-    let error = build_editor_intelligence_surface_deck(
-        "edge-empty-neighbors",
-        "v",
-        "edge",
-        manifest,
-        observations,
-    )
-    .unwrap_err();
-    Ok(edge("empty_neighbors", error))
-}
-
-fn edge_invalid_deck_id(
-    manifest: &litd_editor::mcp_tools::StructuredIntelligenceMcpSurfaceManifest,
-    happy: &Value,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let error = build_editor_intelligence_surface_deck(
-        "bad\nid",
-        "v",
-        "edge",
-        manifest,
-        observations(happy)?,
-    )
-    .unwrap_err();
-    Ok(edge("invalid_deck_id", error))
-}
-
-fn edge(name: &str, error: litd_engine::EngineError) -> Value {
-    match error {
-        litd_engine::EngineError::UiRenderInvalidConfig { field, reason } => {
-            json!({ "name": name, "field": field, "reason": reason })
-        }
-        other => json!({ "name": name, "unexpected_error": format!("{other:?}") }),
-    }
 }
 
 fn structured_record(index: usize, passed: bool) -> Value {

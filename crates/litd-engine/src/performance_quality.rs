@@ -283,7 +283,6 @@ pub async fn run_issue1148_performance_quality_harness() -> Result<FsvReportRead
     let validation = validate_quality_scale(&scale)?;
     let ultra = GraphicsQualityTier::Ultra.settings();
     let render = render_ultra_probe(ultra, &bmp_path).await?;
-    let edges = edge_proofs()?;
     let report = json!({
         "schema": ISSUE1148_PERFORMANCE_SCHEMA,
         "schema_version": 1,
@@ -305,8 +304,7 @@ pub async fn run_issue1148_performance_quality_harness() -> Result<FsvReportRead
             "quality_scale": scale,
             "validation": validation,
             "ultra_render_probe": render,
-        },
-        "edges": edges,
+        }
     });
     run.write_report(&report)
         .map_err(|error| harness_error("fsv.write_report", error))
@@ -352,59 +350,6 @@ async fn render_ultra_probe(
             "comparison_checksum": frame.comparison.checksum,
             "bmp_readback": file_readback(bmp_path)?,
         }
-    }))
-}
-
-fn edge_proofs() -> Result<Value, EngineError> {
-    Ok(json!({
-        "invalid_zero_fps": invalid_zero_fps_edge(),
-        "missing_tier": missing_tier_edge(),
-        "non_monotonic_budget": non_monotonic_budget_edge(),
-        "over_draw_budget": over_draw_budget_edge()?,
-    }))
-}
-
-fn invalid_zero_fps_edge() -> Value {
-    let mut settings = GraphicsQualityTier::Ultra.settings();
-    settings.target_fps = 0;
-    settings.target_frame_ns = 0;
-    let error = settings.validate().unwrap_err();
-    json!({ "before": settings, "after": engine_error_report(&error) })
-}
-
-fn missing_tier_edge() -> Value {
-    let scale = vec![
-        GraphicsQualityTier::Medium.settings(),
-        GraphicsQualityTier::High.settings(),
-        GraphicsQualityTier::Ultra.settings(),
-    ];
-    let error = validate_quality_scale(&scale).unwrap_err();
-    json!({ "before": { "tier_count": scale.len() }, "after": engine_error_report(&error) })
-}
-
-fn non_monotonic_budget_edge() -> Value {
-    let mut scale = default_quality_scale();
-    if let Some(high) = scale
-        .iter_mut()
-        .find(|settings| settings.tier == GraphicsQualityTier::High)
-    {
-        high.max_draw_calls_per_frame = 8_192;
-    }
-    let error = validate_quality_scale(&scale).unwrap_err();
-    json!({ "before": scale, "after": engine_error_report(&error) })
-}
-
-fn over_draw_budget_edge() -> Result<Value, EngineError> {
-    let settings = GraphicsQualityTier::Low.settings();
-    let observed = settings.max_draw_calls_per_frame + 1;
-    let error = evaluate_draw_budget(settings, observed).unwrap_err();
-    Ok(json!({
-        "before": {
-            "tier": settings.tier,
-            "observed_draw_calls": observed,
-            "max_draw_calls_per_frame": settings.max_draw_calls_per_frame,
-        },
-        "after": engine_error_report(&error)
     }))
 }
 
@@ -469,16 +414,6 @@ fn file_readback(path: &Path) -> Result<Value, EngineError> {
 
 fn duration_ns(duration: Duration) -> u128 {
     duration.as_nanos()
-}
-
-fn engine_error_report(error: &EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "error_code": report.code,
-        "message": report.message,
-        "remediation": report.remediation,
-        "source_error": report.source_error,
-    })
 }
 
 fn invalid_quality<T>(

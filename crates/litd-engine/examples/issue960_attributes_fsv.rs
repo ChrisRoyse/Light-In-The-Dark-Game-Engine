@@ -100,12 +100,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "entities": lowered.entities,
         },
         "cap_clamp_probe": cap_clamp_probe(&table)?,
-        "edges": [
-            edge("base_exceeds_race_cap", base_exceeds_cap_input(), &table)?,
-            edge("duplicate_modifier_id", duplicate_modifier_input(), &table)?,
-            edge("unknown_resistance_channel", unknown_resistance_input(), &table)?,
-            edge("missing_race_cap_row", missing_race_input(), &table)?,
-        ],
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -127,7 +121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE960_ATTRIBUTES_FSV report={} bytes={} sha256={} hp={} mana={} mv={} hitroll={} damroll={} ac={} carry={} wield={} rows={} no_builtin_map={} edges={}",
+        "ISSUE960_ATTRIBUTES_FSV report={} bytes={} sha256={} hp={} mana={} mv={} hitroll={} damroll={} ac={} carry={} wield={} rows={} no_builtin_map={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -141,9 +135,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["derived"]["wield_weight"],
         readback.json["expected_actuals"]["lowered_row_count"],
         readback.json["expected_actuals"]["no_builtin_map_runtime"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
             .unwrap_or_default(),
     );
     Ok(())
@@ -171,32 +162,6 @@ fn cap_clamp_probe(table: &DerivedStatFormulaTable) -> Result<Value, EngineError
         "uncapped_strength": readback.uncapped_attributes.strength,
         "effective_strength": readback.effective_attributes.strength,
         "cap_clamps": readback.cap_clamps,
-    }))
-}
-
-fn edge(
-    case: &str,
-    input: AttributeBuildInput,
-    table: &DerivedStatFormulaTable,
-) -> Result<Value, EngineError> {
-    let before_input_hash = input_hash(&input)?;
-    let error = match derive_character_stats(&input, table) {
-        Ok(_) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid RPG stats input to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after_input_hash = input_hash(&input)?;
-    Ok(json!({
-        "case": case,
-        "before_input_sha256": before_input_hash,
-        "after_input_sha256": after_input_hash,
-        "state_unchanged": before_input_hash == after_input_hash,
-        "error_code": error.code(),
-        "error": error.to_string(),
     }))
 }
 

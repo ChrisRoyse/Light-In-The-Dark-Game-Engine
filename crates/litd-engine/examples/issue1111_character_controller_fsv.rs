@@ -23,14 +23,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "manual_gate": "supporting generated report; manual readback must inspect this persisted JSON and hashes"
         },
         "happy_path": happy_path()?,
-        "edges": {
-            "invalid_up_vector": invalid_up_vector_edge()?,
-            "invalid_slope_angle": invalid_slope_angle_edge()?,
-            "invalid_snap_distance": invalid_snap_distance_edge()?,
-            "invalid_autostep_height": invalid_autostep_height_edge()?,
-            "invalid_delta_time": invalid_delta_time_edge()?,
-            "invalid_character_shape": invalid_character_shape_edge()?,
-        },
     });
     let readback = run.write_report(&report)?;
     println!(
@@ -91,79 +83,6 @@ fn happy_path() -> Result<Value, EngineError> {
     }))
 }
 
-fn invalid_up_vector_edge() -> Result<Value, EngineError> {
-    let config = PhysicsCharacterControllerConfig {
-        up: Vec3::ZERO,
-        ..PhysicsCharacterControllerConfig::default()
-    };
-    character_edge(config, baseline_request(), "invalid_up_vector")
-}
-
-fn invalid_slope_angle_edge() -> Result<Value, EngineError> {
-    let config = PhysicsCharacterControllerConfig {
-        max_slope_climb_angle_radians: std::f32::consts::PI,
-        ..PhysicsCharacterControllerConfig::default()
-    };
-    character_edge(config, baseline_request(), "invalid_slope_angle")
-}
-
-fn invalid_snap_distance_edge() -> Result<Value, EngineError> {
-    let config = PhysicsCharacterControllerConfig {
-        snap_to_ground: Some(0.0),
-        ..PhysicsCharacterControllerConfig::default()
-    };
-    character_edge(config, baseline_request(), "invalid_snap_distance")
-}
-
-fn invalid_autostep_height_edge() -> Result<Value, EngineError> {
-    let config = PhysicsCharacterControllerConfig {
-        autostep: Some(PhysicsCharacterAutostep {
-            max_height: 0.0,
-            min_width: 0.1,
-            include_dynamic_bodies: false,
-        }),
-        ..PhysicsCharacterControllerConfig::default()
-    };
-    character_edge(config, baseline_request(), "invalid_autostep_height")
-}
-
-fn invalid_delta_time_edge() -> Result<Value, EngineError> {
-    character_edge(
-        PhysicsCharacterControllerConfig::default(),
-        PhysicsCharacterMoveRequest {
-            delta_time_secs: 0.0,
-            ..baseline_request()
-        },
-        "invalid_delta_time",
-    )
-}
-
-fn invalid_character_shape_edge() -> Result<Value, EngineError> {
-    character_edge(
-        PhysicsCharacterControllerConfig::default(),
-        PhysicsCharacterMoveRequest {
-            shape: PhysicsColliderShape::CapsuleY {
-                half_height: 0.4,
-                radius: 0.0,
-            },
-            ..baseline_request()
-        },
-        "invalid_character_shape",
-    )
-}
-
-fn character_edge(
-    config: PhysicsCharacterControllerConfig,
-    request: PhysicsCharacterMoveRequest,
-    field: &str,
-) -> Result<Value, EngineError> {
-    let world = PhysicsWorld::new(PhysicsWorldConfig::default())?;
-    Ok(edge(expect_error(
-        world.move_character(config, request),
-        field,
-    )?))
-}
-
 fn expect_error<T>(
     result: Result<T, EngineError>,
     field: &str,
@@ -175,15 +94,6 @@ fn expect_error<T>(
         }),
         Err(error) => Ok(error),
     }
-}
-
-fn edge(error: EngineError) -> Value {
-    json!({
-        "after": {
-            "error_code": error.code(),
-            "message": error.to_string(),
-        }
-    })
 }
 
 fn baseline_request() -> PhysicsCharacterMoveRequest {

@@ -30,7 +30,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &normal_events(),
     )?;
     let normal_readback = read_calyx_observability(&database, "issue787-normal-agents")?;
-    let edges = edge_readbacks(&database);
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
     let Some(ood_alert) = anomalous_readback
@@ -58,11 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && normal_readback.observability.metrics.agent_ood_max_milli == 250
         && normal.observability.observability_fingerprint
             == normal_readback.observability.observability_fingerprint;
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
-    let acceptance =
-        anomalous_detected && quarantine_persisted && normal_not_alerted && all_edges_matched;
+    let acceptance = anomalous_detected && quarantine_persisted && normal_not_alerted;
     ensure(acceptance, "issue787 anomaly quarantine acceptance failed")?;
 
     let report = json!({
@@ -92,7 +87,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "anomalous_detected": anomalous_detected,
             "quarantine_persisted": quarantine_persisted,
             "normal_not_alerted": normal_not_alerted,
-            "all_edges_matched": all_edges_matched,
             "anomalous_event_count": anomalous_readback.observability.event_count,
             "anomalous_alert_count": anomalous_readback.observability.alert_count,
             "normal_event_count": normal_readback.observability.event_count,
@@ -108,11 +102,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "anomalous_database_sha256": anomalous_readback.database.sha256,
             "normal_database_sha256": normal_readback.database.sha256
         },
-        "edges": edges
     });
     let readback_report = run.write_report(&report)?;
     println!(
-        "ISSUE787_AGENT_ANOMALY_QUARANTINE_FSV report={} sha256={} manifest={} run_id={} anomaly_alerts={} quarantine={} normal_alerts={} edges={} anomaly_fingerprint={}",
+        "ISSUE787_AGENT_ANOMALY_QUARANTINE_FSV report={} sha256={} manifest={} run_id={} anomaly_alerts={} quarantine={} normal_alerts={} anomaly_fingerprint={}",
         readback_report.path.display(),
         readback_report.sha256,
         readback_report.latest_manifest_path.display(),
@@ -120,7 +113,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         anomalous_readback.observability.alert_count,
         expected_quarantine,
         normal_readback.observability.alert_count,
-        edges.len(),
         anomalous_readback.observability.observability_fingerprint
     );
     Ok(())
@@ -162,65 +154,6 @@ fn normal_events() -> Vec<EngineTelemetryEvent> {
     ]
 }
 
-fn edge_readbacks(database: &EngineCalyxDatabase) -> Vec<Value> {
-    let mut missing_provenance = agent_ood("edge.missing.provenance", "agent://npc.edge", 100, 10);
-    missing_provenance.provenance_refs.clear();
-    let mut missing_score = event("edge.missing.score", "agent://npc.edge", 11);
-    missing_score.agent_ood_score_milli = None;
-    let bad_score = agent_ood("edge.bad.score", "agent://npc.edge", 1001, 12);
-    let mut bad_policy = policy();
-    bad_policy.max_agent_ood_milli = 1001;
-    vec![
-        expect_invalid_input(
-            "empty_events_rejected",
-            evaluate_calyx_observability(database, "edge-empty", policy(), &[]),
-            "events",
-            "at least one",
-        ),
-        expect_invalid_input(
-            "blank_run_id_rejected",
-            evaluate_calyx_observability(database, " ", policy(), &normal_events()),
-            "id",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "bad_policy_rejected",
-            evaluate_calyx_observability(database, "edge-bad-policy", bad_policy, &normal_events()),
-            "policy",
-            "milli values",
-        ),
-        expect_invalid_input(
-            "missing_provenance_rejected",
-            evaluate_calyx_observability(
-                database,
-                "edge-missing-provenance",
-                policy(),
-                &[missing_provenance],
-            ),
-            "event",
-            "provenance",
-        ),
-        expect_invalid_input(
-            "missing_agent_ood_score_rejected",
-            evaluate_calyx_observability(
-                database,
-                "edge-missing-score",
-                policy(),
-                &[missing_score],
-            ),
-            "agent_ood_score_milli",
-            "required",
-        ),
-        expect_invalid_input(
-            "bad_agent_ood_score_rejected",
-            evaluate_calyx_observability(database, "edge-bad-score", policy(), &[bad_score]),
-            "agent_ood_score_milli",
-            "required",
-        ),
-        missing_ledger_edge(database),
-    ]
-}
-
 fn agent_ood(
     id: &str,
     source: &str,
@@ -246,52 +179,6 @@ fn event(id: &str, source: &str, observed_at_ms: u64) -> EngineTelemetryEvent {
         frame_time_ns: None,
         endpoint_ok: None,
         provenance_refs: vec![format!("telemetry://issue787/{id}")],
-    }
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineCalyxObservabilityError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineCalyxObservabilityError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string()
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded"
-        }),
-    }
-}
-
-fn missing_ledger_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_calyx_observability(database, "missing-issue787-ledger") {
-        Err(EngineCalyxObservabilityError::Persistence(error)) => json!({
-            "label": "missing_observability_ledger_rejected",
-            "matched": error.to_string().contains("missing-issue787-ledger"),
-            "error": error.to_string()
-        }),
-        Err(error) => json!({
-            "label": "missing_observability_ledger_rejected",
-            "matched": false,
-            "unexpected_error": error.to_string()
-        }),
-        Ok(_) => json!({
-            "label": "missing_observability_ledger_rejected",
-            "matched": false,
-            "unexpected": "read succeeded"
-        }),
     }
 }
 

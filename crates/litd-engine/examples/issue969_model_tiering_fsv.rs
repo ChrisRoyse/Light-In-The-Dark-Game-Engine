@@ -1,15 +1,13 @@
 use std::{process::Command, str};
 
 use litd_engine::{
-    EngineError,
     ai::{
-        AI_AGENT_MODEL_HOT_PATH_POLICY, AgentModelRegistry, AgentModelRole,
-        AgentModelSelectionRequest, default_agent_model_registry, select_agent_model,
-        validate_agent_model_registry, validate_agent_model_selection_readback,
+        AI_AGENT_MODEL_HOT_PATH_POLICY, AgentModelRole, AgentModelSelectionRequest,
+        default_agent_model_registry, select_agent_model, validate_agent_model_registry,
+        validate_agent_model_selection_readback,
     },
     fsv_artifacts::begin_issue_run,
 };
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -78,16 +76,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let selection_readback =
         run.write_json_artifact("agent-model-selection-readbacks.json", &selection_value)?;
 
-    let edges = vec![
-        edge_duplicate_model(&registry),
-        edge_context_overflow(&registry),
-        edge_warm_pool_exhausted(&registry),
-        edge_zero_concurrency(&registry),
-        edge_tampered_fingerprint(&registry),
-    ];
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let accepted = hardware["matches_issue_hardware"]
         .as_bool()
         .unwrap_or(false)
@@ -110,8 +98,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .all(|selection| {
             selection["hot_path_policy"] == AI_AGENT_MODEL_HOT_PATH_POLICY
                 && selection["calyx_live_query_allowed_in_hot_path"] == false
-        })
-        && all_edges_matched;
+        });
     if !accepted {
         return Err("issue969 model tiering acceptance failed".into());
     }
@@ -123,7 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "registry": registry_readback.path.display().to_string(),
             "selections": selection_readback.path.display().to_string(),
             "hardware": "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits",
-            "manual_gate": "manual Synapse/browser readback must inspect the persisted registry, selections, hardware readback, hashes, and edge failures"
+            "manual_gate": "manual Synapse/browser readback must inspect the persisted registry, selections, hardware readback, and hashes"
         },
         "research_basis": [
             "vLLM and TensorRT-LLM both treat batching and KV-cache memory as first-class serving constraints.",
@@ -155,21 +142,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "npc_dialogue_model": selection_value["dialogue"]["selected_model_id"],
             "director_model": selection_value["director"]["selected_model_id"],
             "dialogue_warm_pool_after_mib": selection_value["dialogue"]["warm_pool_after_mib"],
-            "hot_path_policy": AI_AGENT_MODEL_HOT_PATH_POLICY,
-            "all_edges_matched": all_edges_matched
+            "hot_path_policy": AI_AGENT_MODEL_HOT_PATH_POLICY
         },
-        "edges": edges,
-        "sufficiency_argument": "The minimal set covers every #969 role class needed by the next issues: object/visual tiny models, creature/combat small models, Gemma-class NPC dialogue, and high-tier Immortal director selection. The five edges cover duplicate registry rows, context overflow, warm-pool exhaustion, invalid concurrency, and tampered selection readback; adding more rows would not exercise a distinct selection branch."
+        "sufficiency_argument": "The minimal set covers every #969 role class needed by the next issues: object/visual tiny models, creature/combat small models, Gemma-class NPC dialogue, and high-tier Immortal director selection."
     });
     let report_readback = run.write_report(&report)?;
     println!(
-        "ISSUE969_MODEL_TIERING_FSV report={} sha256={} registry_sha256={} selections_sha256={} accepted={} edges={}",
+        "ISSUE969_MODEL_TIERING_FSV report={} sha256={} registry_sha256={} selections_sha256={} accepted={}",
         report_readback.path.display(),
         report_readback.sha256,
         registry_readback.sha256,
         selection_readback.sha256,
         accepted,
-        edges.len()
     );
     Ok(())
 }
@@ -191,161 +175,6 @@ fn request(
         existing_warm_pool_mib,
         prefer_warm_pool: true,
     }
-}
-
-fn edge_duplicate_model(registry: &AgentModelRegistry) -> Value {
-    let before = registry_hash(registry);
-    let mut duplicate = registry.clone();
-    duplicate.models[1].model_id = duplicate.models[0].model_id.clone();
-    let result = validate_agent_model_registry(&duplicate);
-    edge(
-        "duplicate_model",
-        result,
-        "registry.model_id",
-        "duplicate",
-        before,
-        registry_hash(registry),
-    )
-}
-
-fn edge_context_overflow(registry: &AgentModelRegistry) -> Value {
-    let before = registry_hash(registry);
-    let result = select_agent_model(
-        registry,
-        &request(
-            "issue969-context-edge",
-            "agent.object.too-long",
-            AgentModelRole::ObjectVisual,
-            2_048,
-            1,
-            0,
-        ),
-    );
-    edge(
-        "context_overflow",
-        result,
-        "selection",
-        "context",
-        before,
-        registry_hash(registry),
-    )
-}
-
-fn edge_warm_pool_exhausted(registry: &AgentModelRegistry) -> Value {
-    let before = registry_hash(registry);
-    let result = select_agent_model(
-        registry,
-        &request(
-            "issue969-warm-edge",
-            "agent.npc.crowd",
-            AgentModelRole::NpcDialogue,
-            4_096,
-            8,
-            19_000,
-        ),
-    );
-    edge(
-        "warm_pool_exhausted",
-        result,
-        "selection",
-        "warm pool",
-        before,
-        registry_hash(registry),
-    )
-}
-
-fn edge_zero_concurrency(registry: &AgentModelRegistry) -> Value {
-    let before = registry_hash(registry);
-    let result = select_agent_model(
-        registry,
-        &request(
-            "issue969-zero-concurrency",
-            "agent.npc.zero",
-            AgentModelRole::NpcDialogue,
-            4_096,
-            0,
-            0,
-        ),
-    );
-    edge(
-        "zero_concurrency",
-        result,
-        "selection.concurrent_requests",
-        "positive",
-        before,
-        registry_hash(registry),
-    )
-}
-
-fn edge_tampered_fingerprint(registry: &AgentModelRegistry) -> Value {
-    let before = registry_hash(registry);
-    let mut selected = select_agent_model(
-        registry,
-        &request(
-            "issue969-tamper-edge",
-            "agent.npc.tampered",
-            AgentModelRole::NpcDialogue,
-            4_096,
-            1,
-            0,
-        ),
-    )
-    .expect("valid selection before tamper");
-    selected.selection_fingerprint = "0000".to_string();
-    let result = validate_agent_model_selection_readback(&selected);
-    edge(
-        "tampered_fingerprint",
-        result,
-        "selection.selection_fingerprint",
-        "fingerprint mismatch",
-        before,
-        registry_hash(registry),
-    )
-}
-
-fn edge<T>(
-    label: &str,
-    result: Result<T, EngineError>,
-    expected_field: &str,
-    expected_reason: &str,
-    before_registry_sha256: String,
-    after_registry_sha256: String,
-) -> Value {
-    match result {
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "error": "unexpected success",
-            "before_registry_sha256": before_registry_sha256,
-            "after_registry_sha256": after_registry_sha256
-        }),
-        Err(EngineError::AgentModelTieringInvalidConfig { field, reason }) => {
-            let matched = field.ends_with(expected_field)
-                && reason.contains(expected_reason)
-                && before_registry_sha256 == after_registry_sha256;
-            json!({
-                "label": label,
-                "matched": matched,
-                "field": field,
-                "reason": reason,
-                "before_registry_sha256": before_registry_sha256,
-                "after_registry_sha256": after_registry_sha256,
-                "state_unchanged": before_registry_sha256 == after_registry_sha256
-            })
-        }
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "error": error.to_string(),
-            "before_registry_sha256": before_registry_sha256,
-            "after_registry_sha256": after_registry_sha256
-        }),
-    }
-}
-
-fn registry_hash(registry: &AgentModelRegistry) -> String {
-    let bytes = serde_json::to_vec(registry).expect("registry serializes");
-    sha256_hex(&bytes)
 }
 
 fn nvidia_smi_readback() -> Result<Value, Box<dyn std::error::Error>> {

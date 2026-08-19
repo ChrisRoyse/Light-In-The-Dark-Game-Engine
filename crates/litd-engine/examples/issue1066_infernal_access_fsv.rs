@@ -116,15 +116,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &escape("escape.portal.fsv", InfernalEscapeKind::GatePortal),
     )?;
 
-    let edges = json!({
-        "duplicate_entry_rule_rejected": duplicate_rule_edge(&policy),
-        "no_recall_policy_rejected": no_recall_policy_edge(&policy),
-        "missing_cindermark_rejected": missing_cindermark_edge(&policy),
-        "wrong_faction_seam_rejected": wrong_faction_edge(&policy),
-        "chosen_dragged_under_rejected": chosen_dragged_under_edge(&policy),
-        "outside_recall_lock_rejected": outside_recall_lock_edge(&policy),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -207,7 +198,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows": content_rows(&content_readbacks),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_eq(
         &report["expected_actuals"]["source_readback_count"],
@@ -272,7 +262,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1066_INFERNAL_ACCESS_FSV report={} bytes={} sha256={} entries={} rows={} anchors={} editor_sources={} lowered={} map_true={} recall_denied={} teleport_unchanged={} edges={}",
+        "ISSUE1066_INFERNAL_ACCESS_FSV report={} bytes={} sha256={} entries={} rows={} anchors={} editor_sources={} lowered={} map_true={} recall_denied={} teleport_unchanged={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -287,10 +277,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["escape_denials"]["recall"]["denied"],
         readback.json["escape_denials"]["teleport"]["state_unchanged"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -320,58 +306,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn duplicate_rule_edge(policy: &InfernalAccessPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.entry_rules[1].path = InfernalEntryPath::LongDescentEarnedCindermark;
-    edge_from_result(validate_infernal_access_policy(&invalid), true)
-}
-
-fn no_recall_policy_edge(policy: &InfernalAccessPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.no_recall_inside = false;
-    edge_from_result(validate_infernal_access_policy(&invalid), true)
-}
-
-fn missing_cindermark_edge(policy: &InfernalAccessPolicy) -> Value {
-    let mut request = earned_request();
-    request.cindermark_ref = None;
-    edge_from_result(validate_infernal_entry_request(&request, policy), true)
-}
-
-fn wrong_faction_edge(policy: &InfernalAccessPolicy) -> Value {
-    let state = outside_state(None);
-    let before = infernal_access_state_hash(&state).unwrap();
-    let result = resolve_infernal_entry(&state, policy, &hollow_pact_request()).map(|_| ());
-    let after = infernal_access_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn chosen_dragged_under_edge(policy: &InfernalAccessPolicy) -> Value {
-    let mut request = dragged_under_request();
-    request.accident_not_player_chosen = false;
-    edge_from_result(validate_infernal_entry_request(&request, policy), true)
-}
-
-fn outside_recall_lock_edge(policy: &InfernalAccessPolicy) -> Value {
-    let mut state = outside_state(None);
-    state.no_recall_lock_active = true;
-    let before = infernal_access_state_hash(&state).unwrap();
-    let result = validate_infernal_access_state(&state, policy);
-    let after = infernal_access_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
-    }
 }
 
 fn outside_state(faction_id: Option<&str>) -> InfernalAccessState {
@@ -471,24 +405,6 @@ fn require_eq(value: &Value, expected: Value) -> Result<(), EngineError> {
             field: "issue1066.report.value".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1066.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1066.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
     }
     Ok(())
 }

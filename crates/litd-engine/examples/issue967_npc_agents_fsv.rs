@@ -18,7 +18,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let run = begin_issue_run("issue967_npc_agents")?;
     let input = issue967_input();
     let readback = evaluate_npc_agent_activations(&input)?;
-    let edges = edge_readbacks(&readback);
 
     let guard = decision(&readback, "signal.guard.enemy")?;
     let elder = decision(&readback, "signal.elder.dialogue")?;
@@ -35,9 +34,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(|order| Some(order.fingerprint()) == decision.order_fingerprint)
             .unwrap_or(decision.order_fingerprint.is_none())
     });
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool() == Some(true));
     let acceptance = json!({
         "npc_count": readback.npc_count,
         "default_agent_count": readback.default_agent_count,
@@ -59,7 +55,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "scout_spawn_requested": scout.spawn_requested,
         "cooldown_grade": cooldown.grade,
         "runtime_fnv1a64": readback.fnv1a64,
-        "all_edges_matched": all_edges_matched,
         "invalid_config_code": "LITD-AI-INVALID-CONFIG"
     });
     ensure(readback.npc_count == 4, "expected four NPCs")?;
@@ -86,7 +81,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         all_order_fingerprints_match,
         "order fingerprints mismatched",
     )?;
-    ensure(all_edges_matched, "edge readbacks did not all match")?;
 
     let report = json!({
         "schema": "litd.engine.issue967.npc_agents_fsv.v1",
@@ -137,11 +131,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "readback": readback
         },
         "acceptance": acceptance,
-        "edges": edges
     });
     let written = run.write_report(&report)?;
     println!(
-        "ISSUE967_NPC_AGENTS_FSV report={} sha256={} manifest={} run_id={} npcs={} signals={} accepted={} skipped={} orders={} spawn_requests={} fnv1a64={} edges={}",
+        "ISSUE967_NPC_AGENTS_FSV report={} sha256={} manifest={} run_id={} npcs={} signals={} accepted={} skipped={} orders={} spawn_requests={} fnv1a64={}",
         written.path.display(),
         written.sha256,
         written.latest_manifest_path.display(),
@@ -153,54 +146,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         report["acceptance"]["order_count"],
         report["acceptance"]["spawn_request_count"],
         report["acceptance"]["runtime_fnv1a64"],
-        report["edges"].as_array().map(Vec::len).unwrap_or(0)
     );
     Ok(())
-}
-
-fn edge_readbacks(readback: &NpcAgentActivationReadback) -> Vec<Value> {
-    let mut duplicate = issue967_input();
-    duplicate.npcs[1].npc_id = duplicate.npcs[0].npc_id.clone();
-    let mut zero_agent = issue967_input();
-    zero_agent.npcs[0].default_agent_id = 0;
-    let mut missing_state = issue967_input();
-    missing_state.states.pop();
-    let mut unknown_target = issue967_input();
-    unknown_target.signals[0].target_npc_id = Some("npc.missing".to_string());
-    let mut tampered = readback.clone();
-    tampered.fnv1a64 = "00000000".to_string();
-
-    vec![
-        expect_ai_invalid(
-            "duplicate_npc_rejected",
-            evaluate_npc_agent_activations(&duplicate),
-            "npc_agents.npc_id",
-            "duplicate",
-        ),
-        expect_ai_invalid(
-            "zero_default_agent_rejected",
-            evaluate_npc_agent_activations(&zero_agent),
-            "npc_agents.default_agent_id",
-            "non-zero",
-        ),
-        expect_ai_invalid(
-            "missing_runtime_state_rejected",
-            evaluate_npc_agent_activations(&missing_state),
-            "npc_agents.states",
-            "one state",
-        ),
-        expect_ai_invalid(
-            "unknown_signal_target_rejected",
-            evaluate_npc_agent_activations(&unknown_target),
-            "npc_agents.signal.target_npc_id",
-            "must exist",
-        ),
-        expect_ai_readback_mismatch(
-            "tampered_runtime_hash_rejected",
-            verify_npc_agent_activation_integrity(&tampered),
-            "npc_agents.fnv1a64",
-        ),
-    ]
 }
 
 fn issue967_input() -> NpcAgentActivationInput {

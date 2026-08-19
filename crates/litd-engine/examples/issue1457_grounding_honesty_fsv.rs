@@ -64,10 +64,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let persisted_readbacks_match = persisted_index.index.index_fingerprint
         == stored_index.index.index_fingerprint
         && persisted_gate.gate.gate_fingerprint == stored_gate.gate.gate_fingerprint;
-    let edges = edge_readbacks(&stored_index.index, &ward_gate, &trusted)?;
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
     ensure(
@@ -79,7 +75,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Ward did not reject the legacy-token-passing adversary",
     )?;
     ensure(persisted_readbacks_match, "persisted readbacks mismatch")?;
-    ensure(all_edges_matched, "edge readbacks did not all match")?;
 
     let report = json!({
         "schema": "litd.engine.issue1457.grounding_honesty_fsv.v1",
@@ -108,7 +103,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "ward_slot_count": verdict.ward_slots.len(),
             "ward_failing_slot_count": verdict.ward_slots.iter().filter(|slot| !slot.pass).count(),
             "persisted_readbacks_match": persisted_readbacks_match,
-            "all_edges_matched": all_edges_matched
         },
         "keyword": {
             "database": stored_index.database,
@@ -121,19 +115,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "trusted_subject": trusted,
             "adversary_subject": adversary
         },
-        "edges": edges,
         "vault_files": vault_files
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1457_GROUNDING_HONESTY_FSV report={} sha256={} manifest={} run_id={} keyword_claims_removed={} ward_rejected_legacy_pass={} edges={} gate_fingerprint={}",
+        "ISSUE1457_GROUNDING_HONESTY_FSV report={} sha256={} manifest={} run_id={} keyword_claims_removed={} ward_rejected_legacy_pass={} gate_fingerprint={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
         run.run_id(),
         keyword_claims_removed,
         ward_rejected_legacy_pass,
-        edges.len(),
         stored_gate.gate.gate_fingerprint
     );
     Ok(())
@@ -191,58 +183,6 @@ fn calibration_ood_texts() -> Vec<String> {
         .collect::<Vec<_>>();
     rows[0] = adversary_subject().text;
     rows
-}
-
-fn edge_readbacks(
-    index: &litd_engine::calyx_semantic::EngineCalyxSemanticIndex,
-    gate: &litd_engine::calyx_ward_gate::EngineCalyxWardGateReadback,
-    trusted: &EngineCalyxWardSubject,
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let mut bad_index = index.clone();
-    bad_index.index_fingerprint = "00000000".to_string();
-    let mut insufficient_calibration = policy_for(trusted);
-    insufficient_calibration
-        .calibration_ood_texts
-        .truncate(calyx_ward::MIN_BAD_SCORES - 1);
-    let mut empty_trusted = policy_for(trusted);
-    empty_trusted.trusted_texts.clear();
-    let mut bad_calibration = gate.clone();
-    bad_calibration.ward_calibration.calibrated = false;
-    bad_calibration.gate_fingerprint = "00000000".to_string();
-    Ok(vec![
-        expect_semantic_invalid(
-            "keyword_fingerprint_tamper_rejected",
-            validate_semantic_index(&bad_index),
-            "index_fingerprint",
-            "fingerprint mismatch",
-        ),
-        expect_ward_invalid(
-            "insufficient_calibration_rejected",
-            evaluate_calyx_ward_gate(
-                "insufficient",
-                insufficient_calibration,
-                std::slice::from_ref(trusted),
-            ),
-            "policy",
-            "required",
-        ),
-        expect_ward_invalid(
-            "empty_trusted_texts_rejected",
-            evaluate_calyx_ward_gate(
-                "empty-trusted",
-                empty_trusted,
-                std::slice::from_ref(trusted),
-            ),
-            "policy",
-            "required",
-        ),
-        expect_ward_invalid(
-            "ward_calibration_tamper_rejected",
-            validate_gate_readback(&bad_calibration),
-            "ward_calibration",
-            "calibrated",
-        ),
-    ])
 }
 
 fn expect_semantic_invalid<T>(

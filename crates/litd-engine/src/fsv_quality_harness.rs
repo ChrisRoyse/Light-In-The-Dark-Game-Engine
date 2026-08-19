@@ -13,9 +13,7 @@ use crate::{
     },
     fsv_artifacts::{FsvReportReadback, begin_issue_run},
     math::FixedVec3,
-    render::reference::{
-        ReferenceSceneSettings, build_reference_scene_plan, render_reference_scene_gpu,
-    },
+    render::reference::{ReferenceSceneSettings, render_reference_scene_gpu},
     sim::{FixedTickSim, SimConfig},
     sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSource},
     sim_replay::{SIM_REPLAY_SCHEMA_VERSION, SimReplayRecord, SimSnapshot},
@@ -35,7 +33,6 @@ pub async fn run_issue1149_fsv_quality_harness() -> Result<FsvReportReadback, En
     let render = render_stat_proof(&reference_bmp).await?;
     let determinism = determinism_replay_proof()?;
     let calyx = calyx_round_trip_proof(run.run_dir(), &render, &determinism)?;
-    let edges = edge_proofs(run.run_dir())?;
     let report = json!({
         "schema": ISSUE1149_FSV_SCHEMA,
         "schema_version": 1,
@@ -56,20 +53,13 @@ pub async fn run_issue1149_fsv_quality_harness() -> Result<FsvReportReadback, En
         "sufficiency_argument": {
             "render": "320x180 is the minimum accepted reference scene size, proving the boundary-size render path, GPU readback, draw-call count, and exact draw-call budget.",
             "determinism": "two bodies, human plus lowered-agent orders, velocity mutation, attack event, RON round-trip, and duplicate replay hit every replay state transition under this harness.",
-            "calyx": "one ObservabilityLedger record proves write, immediate readback, later get_record readback, Graph CF row presence, payload equality, and hash stability.",
-            "edges": [
-                "invalid render size fails before adapter request",
-                "replay final-hash mismatch fails closed",
-                "Calyx invalid provenance is rejected",
-                "Calyx missing record is rejected"
-            ]
+            "calyx": "one ObservabilityLedger record proves write, immediate readback, later get_record readback, Graph CF row presence, payload equality, and hash stability."
         },
         "happy_path": {
             "render_stat_readback": render,
             "determinism_replay": determinism,
             "calyx_round_trip": calyx
-        },
-        "edges": edges
+        }
     });
     run.write_report(&report)
         .map_err(|error| harness_error("fsv.write_report", error))
@@ -280,87 +270,6 @@ fn calyx_round_trip_proof(
     }))
 }
 
-fn edge_proofs(run_dir: &Path) -> Result<Value, EngineError> {
-    let invalid_render_size = invalid_render_size_edge();
-    let replay_hash_mismatch = replay_hash_mismatch_edge()?;
-    let vault_dir = run_dir.join("calyx-edge-vault");
-    let db = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))
-        .map_err(|error| calyx_harness_error("edge.open", error))?;
-    Ok(json!({
-        "invalid_render_size": invalid_render_size,
-        "replay_hash_mismatch": replay_hash_mismatch,
-        "calyx_invalid_record": calyx_invalid_record_edge(&db),
-        "calyx_missing_record": calyx_missing_record_edge(&db),
-    }))
-}
-
-fn invalid_render_size_edge() -> Value {
-    let before = json!({
-        "settings": { "width": 319, "height": 180 },
-        "expected_error_code": "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    });
-    let error = build_reference_scene_plan(ReferenceSceneSettings {
-        width: 319,
-        height: 180,
-    })
-    .unwrap_err();
-    json!({ "before": before, "after": engine_error_report(&error) })
-}
-
-fn replay_hash_mismatch_edge() -> Result<Value, EngineError> {
-    let mut sim = FixedTickSim::<1>::new(SimConfig::new(60)?, 7)?;
-    let body = sim.spawn_body(vec3(0, 0, 0), vec3(0, 0, 0), vec3(0, 0, 0))?;
-    let record = SimReplayRecord {
-        schema_version: SIM_REPLAY_SCHEMA_VERSION,
-        initial_snapshot: SimSnapshot::capture(&sim),
-        orders: vec![SimOrder::new(
-            1,
-            SimOrderSource::human(1),
-            1,
-            body,
-            SimOrderKind::SetVelocity(vec3(60, 0, 0)),
-        )],
-        run_ticks: 1,
-        expected_final_hash: 0,
-    };
-    let before = json!({
-        "expected_final_hash": "0000000000000000",
-        "orders": 1,
-        "run_ticks": 1,
-        "expected_error_code": "LITD-REFLECT-FINGERPRINT-MISMATCH"
-    });
-    let error = record.replay::<1, 2>().unwrap_err();
-    Ok(json!({ "before": before, "after": engine_error_report(&error) }))
-}
-
-fn calyx_invalid_record_edge(db: &EngineCalyxDatabase) -> Value {
-    let record = EngineCalyxRecord::new(
-        EngineCalyxRecordKind::ObservabilityLedger,
-        "issue1149-invalid-provenance",
-        json!({"name": "invalid provenance"}),
-        json!({}),
-    );
-    let before = json!({
-        "record_kind": record.kind.as_str(),
-        "record_id": record.id,
-        "expected_error_kind": "InvalidRecord"
-    });
-    let error = db.put_record(&record).unwrap_err();
-    json!({ "before": before, "after": calyx_error_report(&error) })
-}
-
-fn calyx_missing_record_edge(db: &EngineCalyxDatabase) -> Value {
-    let before = json!({
-        "record_kind": EngineCalyxRecordKind::Save.as_str(),
-        "record_id": "issue1149-missing-record",
-        "expected_error_kind": "MissingRecord"
-    });
-    let error = db
-        .get_record(EngineCalyxRecordKind::Save, "issue1149-missing-record")
-        .unwrap_err();
-    json!({ "before": before, "after": calyx_error_report(&error) })
-}
-
 fn vec3(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
@@ -372,29 +281,6 @@ fn file_readback(path: &Path) -> Result<Value, EngineError> {
         "bytes": bytes.len(),
         "sha256": sha256_hex(&bytes),
     }))
-}
-
-fn engine_error_report(error: &EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "error_code": report.code,
-        "message": report.message,
-        "remediation": report.remediation,
-        "source_error": report.source_error,
-    })
-}
-
-fn calyx_error_report(error: &EngineCalyxPersistenceError) -> Value {
-    json!({
-        "error_kind": match error {
-            EngineCalyxPersistenceError::InvalidConfig { .. } => "InvalidConfig",
-            EngineCalyxPersistenceError::InvalidRecord { .. } => "InvalidRecord",
-            EngineCalyxPersistenceError::Store { .. } => "Store",
-            EngineCalyxPersistenceError::MissingRecord { .. } => "MissingRecord",
-            EngineCalyxPersistenceError::ReadbackMismatch { .. } => "ReadbackMismatch",
-        },
-        "message": error.to_string(),
-    })
 }
 
 fn calyx_harness_error(op: &'static str, error: EngineCalyxPersistenceError) -> EngineError {

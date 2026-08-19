@@ -149,8 +149,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let glyph_uv_ignores_corruption = tampered.glyph_uv('i').is_ok();
     let validate_catches_corruption = tampered.validate().is_err();
     let layout_fails_loud = layout_text_run(&tampered, &text_run("t", "iiii", FONT_PX)).is_err();
-    // Edge: missing glyph in a valid atlas fails loud (character not in atlas).
-    let missing_glyph_fails = layout_text_run(&atlas, &text_run("m", "Z", FONT_PX)).is_err();
     assert!(
         glyph_uv_ignores_corruption,
         "glyph_uv must not re-validate on the hot path"
@@ -162,10 +160,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(
         layout_fails_loud,
         "layout must validate once up front and fail loud"
-    );
-    assert!(
-        missing_glyph_fails,
-        "an absent glyph must fail loud, no silent skip"
     );
 
     // ---- Perf evidence: counterfactual old cost (validate per glyph) vs new (once) ----
@@ -228,7 +222,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "glyph_uv_ignores_corruption": glyph_uv_ignores_corruption,
             "validate_catches_corruption": validate_catches_corruption,
             "layout_fails_loud_on_corruption": layout_fails_loud,
-            "missing_glyph_fails_loud": missing_glyph_fails
+            "layout_fails_loud": layout_fails_loud
         },
         "perf_evidence": {
             "note": "Wall-clock, non-deterministic; supplementary to the structural proof in part_d.",

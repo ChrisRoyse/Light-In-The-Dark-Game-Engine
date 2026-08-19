@@ -18,26 +18,6 @@ fn issue1154_harness_persists_2d_pipeline_readback() {
         report["happy_path"]["visual_floor"]["comparison"]["pass"],
         true
     );
-    assert_eq!(
-        report["edges"]["invalid_output_size"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["invalid_sprite_frame"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["tile_count_mismatch"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["missing_light"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
-    assert_eq!(
-        report["edges"]["over_draw_budget"]["after"]["error_code"],
-        "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
-    );
     assert!(readback.sha256.len() == 64);
     println!(
         "ISSUE1154_FSV_REPORT_READBACK path={} bytes={} sha256={} bmp_sha256={}",

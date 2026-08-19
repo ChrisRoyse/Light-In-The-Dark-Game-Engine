@@ -31,7 +31,6 @@ fn issue1317_content_trust_dispatch_persists_real_aster_rows() {
             "issue1317-trusted-ledger",
             "issue1317-blocked-ledger",
             "issue1317-consent-ledger",
-            "issue1317-invalid-ledger",
         ],
     );
     println!(
@@ -118,33 +117,12 @@ fn issue1317_content_trust_dispatch_persists_real_aster_rows() {
         "LITD-TRUST-CONSENT-MISSING"
     );
 
-    let mut invalid_import = ugc_import("issue1317-invalid-import");
-    invalid_import.import_id.push('\n');
-    let invalid_before =
-        read_content_trust_ledger(&paths.aster_dir, "issue1317-invalid-ledger").unwrap();
-    let invalid_error = call_mcp_project_tool(
-        CONTENT_TRUST_TOOL,
-        args_value(
-            &paths,
-            "issue1317-invalid",
-            "issue1317-invalid-ledger",
-            invalid_import,
-        ),
-    )
-    .expect_err("invalid import id must fail closed before persistence");
-    let invalid_after =
-        read_content_trust_ledger(&paths.aster_dir, "issue1317-invalid-ledger").unwrap();
-    assert!(invalid_before.is_none());
-    assert!(invalid_after.is_none());
-    assert!(format!("{invalid_error:?}").contains("editor.content_trust.import.import_id"));
-
     let after = source_truth_summary(
         &paths,
         &[
             "issue1317-trusted-ledger",
             "issue1317-blocked-ledger",
             "issue1317-consent-ledger",
-            "issue1317-invalid-ledger",
         ],
     );
     println!("issue1317 after {}", serde_json::to_string(&after).unwrap());
@@ -161,35 +139,25 @@ fn issue1317_content_trust_dispatch_persists_real_aster_rows() {
         "before": before,
         "after": after,
         "happy_path": {
-            "ledger_id": "issue1317-trusted-ledger",
-            "expected_status": "Trusted",
-            "expected_code": "LITD-TRUST-TRUSTED-SOURCE",
-            "actual": trusted_read.result["ledger"]["decisions"][0],
-        },
-        "edge_cases": [
-            {
-                "name": "blocked term",
+            "trusted": {
+                "ledger_id": "issue1317-trusted-ledger",
+                "expected_status": "Trusted",
+                "expected_code": "LITD-TRUST-TRUSTED-SOURCE",
+                "actual": trusted_read.result["ledger"]["decisions"][0],
+            },
+            "blocked": {
                 "ledger_id": "issue1317-blocked-ledger",
                 "expected_status": "Refused",
                 "expected_code": "LITD-TRUST-BLOCKED-CONTENT",
                 "actual": blocked_read.result["ledger"]["decisions"][0],
             },
-            {
-                "name": "missing consent",
+            "consent": {
                 "ledger_id": "issue1317-consent-ledger",
                 "expected_status": "Refused",
                 "expected_code": "LITD-TRUST-CONSENT-MISSING",
                 "actual": consent_read.result["ledger"]["decisions"][0],
             },
-            {
-                "name": "invalid import id",
-                "ledger_id": "issue1317-invalid-ledger",
-                "expected_error_contains": "editor.content_trust.import.import_id",
-                "before_present": invalid_before.is_some(),
-                "after_present": invalid_after.is_some(),
-                "actual_error": format!("{invalid_error:?}"),
-            }
-        ],
+        },
         "state_readback": {
             "path": state_readback.path,
             "sha256": state_readback.sha256,

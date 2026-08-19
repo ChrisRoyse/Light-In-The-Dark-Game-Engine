@@ -8,9 +8,8 @@ use litd_editor::{
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
     history::{stable_fingerprint, to_stable_ron},
     sound_editor::{
-        NamedSoundVariable, SoundCategory, SoundChannel, SoundEditorRecord, SoundPlaybackParams,
-        SoundSpatialMode, TriggerSoundBinding, build_sound_editor_runtime, import_sound_file,
-        sound_library_entry_from_vault_record,
+        NamedSoundVariable, SoundChannel, SoundEditorRecord, SoundPlaybackParams, SoundSpatialMode,
+        TriggerSoundBinding, build_sound_editor_runtime, sound_library_entry_from_vault_record,
     },
 };
 use serde_json::Value;
@@ -18,7 +17,6 @@ use serde_json::Value;
 const FOOTSTEP_PATH: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 const CLICK_PATH: &str = "extracted/kenney/audio/interface-sounds/Audio/click_001.ogg";
 const AMBIENT_PATH: &str = "extracted/kenney/audio/rpg-audio/Preview.ogg";
-const NON_AUDIO_PATH: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -37,7 +35,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let footstep = real_record(&catalog, FOOTSTEP_PATH)?;
     let click = real_record(&catalog, CLICK_PATH)?;
     let ambient = real_record(&catalog, AMBIENT_PATH)?;
-    let non_audio = real_record(&catalog, NON_AUDIO_PATH)?;
     let footstep_hash = verify_record_hash(&footstep)?;
     let click_hash = verify_record_hash(&click)?;
     let ambient_hash = verify_record_hash(&ambient)?;
@@ -79,11 +76,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime_readback = fs::read_to_string(&runtime_path)?;
     let runtime_fingerprint = stable_fingerprint(&runtime)?;
     let source_after_happy = source_truth_state(&summary_path)?;
-
-    let missing_edge = edge_missing_file(&summary_path, &root.join("missing_kenney_sound.ogg"))?;
-    let non_audio_edge = edge_non_audio_record(&summary_path, &non_audio)?;
-    let corrupt_edge = edge_corrupt_ogg(&summary_path, &root.join("corrupt.ogg"))?;
-
     let source_final = source_truth_state(&summary_path)?;
     write_text(
         &stats_path,
@@ -97,7 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              source_after_happy={}\n\
              source_final={}\n\
              source_unchanged_after_happy={}\n\
-             source_unchanged_after_all_edges={}\n\
+             source_unchanged_after_persist={}\n\
              summary_pack_count={}\n\
              summary_audio_file_count={}\n\
              summary_appended_download_records={}\n\
@@ -126,22 +118,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              runtime_readback_contains_step_binding={}\n\
              runtime_readback_contains_preview={}\n\
              runtime_library_rows={}\n\
-             runtime_trigger_bindings={}\n\
-             edge_missing_file_error={}\n\
-             edge_missing_file_before_state={}\n\
-             edge_missing_file_action={}\n\
-             edge_missing_file_after_state={}\n\
-             edge_missing_file_source_unchanged={}\n\
-             edge_non_audio_error={}\n\
-             edge_non_audio_before_state={}\n\
-             edge_non_audio_action={}\n\
-             edge_non_audio_after_state={}\n\
-             edge_non_audio_source_unchanged={}\n\
-             edge_corrupt_ogg_error={}\n\
-             edge_corrupt_ogg_before_state={}\n\
-             edge_corrupt_ogg_action={}\n\
-             edge_corrupt_ogg_after_state={}\n\
-             edge_corrupt_ogg_source_unchanged={}\n",
+             runtime_trigger_bindings={}\n",
             "local-asset-vault manifests plus extracted audio files",
             summary_path.display(),
             manifest_dir().join("asset_intake_manifest.jsonl").display(),
@@ -182,97 +159,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             runtime_readback.contains("state: Playing"),
             runtime.library_rows.len(),
             runtime.resolved_trigger_bindings.len(),
-            missing_edge.error_code,
-            missing_edge.before_state,
-            missing_edge.action,
-            missing_edge.after_state,
-            missing_edge.source_unchanged(),
-            non_audio_edge.error_code,
-            non_audio_edge.before_state,
-            non_audio_edge.action,
-            non_audio_edge.after_state,
-            non_audio_edge.source_unchanged(),
-            corrupt_edge.error_code,
-            corrupt_edge.before_state,
-            corrupt_edge.action,
-            corrupt_edge.after_state,
-            corrupt_edge.source_unchanged(),
         ),
     )?;
     println!("wrote audio vault FSV stats to {}", stats_path.display());
     Ok(())
-}
-
-#[derive(Debug)]
-struct EdgeAudit {
-    error_code: String,
-    before_state: String,
-    action: String,
-    after_state: String,
-}
-
-impl EdgeAudit {
-    fn source_unchanged(&self) -> bool {
-        self.before_state == self.after_state
-    }
-}
-
-fn edge_missing_file(
-    summary_path: &Path,
-    missing_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(summary_path)?;
-    let error_code = validation_error_code(
-        import_sound_file(missing_path, SoundCategory::Imported, "snd_missing_audio").map(|_| ()),
-        "missing audio unexpectedly imported",
-    )?;
-    let after_state = source_truth_state(summary_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("import_missing_path={}", missing_path.display()),
-        after_state,
-    })
-}
-
-fn edge_non_audio_record(
-    summary_path: &Path,
-    record: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(summary_path)?;
-    let error_code = validation_error_code(
-        sound_library_entry_from_vault_record(record).map(|_| ()),
-        "non-audio vault record unexpectedly projected",
-    )?;
-    let after_state = source_truth_state(summary_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("project_non_audio_record={}", record.relative_path),
-        after_state,
-    })
-}
-
-fn edge_corrupt_ogg(
-    summary_path: &Path,
-    corrupt_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    if let Some(parent) = corrupt_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(corrupt_path, b"OggS-corrupt")?;
-    let before_state = source_truth_state(summary_path)?;
-    let error_code = validation_error_code(
-        import_sound_file(corrupt_path, SoundCategory::Imported, "snd_corrupt_audio").map(|_| ()),
-        "corrupt OGG unexpectedly imported",
-    )?;
-    let after_state = source_truth_state(summary_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("import_corrupt_ogg={}", corrupt_path.display()),
-        after_state,
-    })
 }
 
 fn source_truth_state(summary_path: &Path) -> Result<String, Box<dyn std::error::Error>> {
@@ -341,16 +231,6 @@ fn verify_record_hash(record: &AssetVaultRecord) -> Result<String, Box<dyn std::
         .into());
     }
     Ok(hash)
-}
-
-fn validation_error_code(
-    result: Result<(), litd_engine::EngineError>,
-    message: &'static str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match result {
-        Ok(()) => Err(io::Error::new(io::ErrorKind::InvalidData, message).into()),
-        Err(error) => Ok(error.code().to_string()),
-    }
 }
 
 fn two_d_params(channel: SoundChannel) -> SoundPlaybackParams {

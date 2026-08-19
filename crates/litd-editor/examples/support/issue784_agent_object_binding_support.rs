@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use litd_editor::{
-    agent_object_binding::{AgentObjectBindingRunArgs, BoundAgentObject, lower_bound_agent_orders},
+    agent_object_binding::{AgentObjectBindingRunArgs, BoundAgentObject},
     mcp_agent_tools::{
         BIND_AGENT_TOOL, SET_PROMPT_MODEL_TOOL, SET_WARD_ENVELOPE_TOOL, call_mcp_agent_tool,
     },
@@ -21,101 +21,6 @@ use litd_engine::{
     sim::{FixedTickSim, SimBodyId, SimConfig},
 };
 use serde_json::{Value, json};
-
-pub(crate) fn edge_no_decision(
-    root: &Path,
-    state_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let (sim, mob, player) = duel_sim(0, 10)?;
-    let args = run_args(
-        root,
-        state_path,
-        "edge-no-decision",
-        mob,
-        NavCellCoord::new(0, 0),
-    );
-    let result = lower_bound_agent_orders(
-        &args,
-        &line_navmesh(11),
-        &perception_for(&sim, mob, player, NavCellCoord::new(0, 0), 10, 2)?,
-        &sim,
-    );
-    Ok(edge_report(
-        "no_decision",
-        result,
-        "orders",
-        "no deterministic order",
-    ))
-}
-
-pub(crate) fn edge_illegal_order(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let state_path = root.join("edge-illegal-state-aster");
-    write_agent_state(&state_path, root, &["intent.attack"], &[])?;
-    let (sim, mob, player) = duel_sim(0, 2)?;
-    let args = run_args(
-        root,
-        &state_path,
-        "edge-illegal-order",
-        mob,
-        NavCellCoord::new(0, 0),
-    );
-    let result = lower_bound_agent_orders(
-        &args,
-        &line_navmesh(3),
-        &perception_for(&sim, mob, player, NavCellCoord::new(0, 0), 2, 8)?,
-        &sim,
-    );
-    Ok(edge_report(
-        "illegal_order",
-        result,
-        "allowed_intents",
-        "intent.chase",
-    ))
-}
-
-pub(crate) fn edge_agent_death(
-    root: &Path,
-    state_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let (mut sim, mob, player) = duel_sim(0, 2)?;
-    let perception = perception_for(&sim, mob, player, NavCellCoord::new(0, 0), 2, 8)?;
-    sim.despawn_body(mob)?;
-    let args = run_args(
-        root,
-        state_path,
-        "edge-agent-death",
-        mob,
-        NavCellCoord::new(0, 0),
-    );
-    let result = lower_bound_agent_orders(&args, &line_navmesh(3), &perception, &sim);
-    Ok(edge_report(
-        "agent_death",
-        result,
-        "body_id",
-        "absent from sim",
-    ))
-}
-
-fn edge_report<T>(label: &str, result: Result<T, EngineError>, field: &str, reason: &str) -> Value {
-    match result {
-        Err(EngineError::AiInvalidConfig {
-            field: actual,
-            reason: actual_reason,
-        }) => json!({
-            "label": label,
-            "matched": actual.contains(field) && actual_reason.contains(reason),
-            "error_code": "LITD-AI-INVALID-CONFIG",
-            "field": actual,
-            "reason": actual_reason
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string()
-        }),
-        Ok(_) => json!({"label": label, "matched": false, "unexpected": "operation succeeded"}),
-    }
-}
 
 pub(crate) fn write_agent_state(
     path: &Path,

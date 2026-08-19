@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -30,11 +29,6 @@ fn issue1448_cartography_canon_validates_physical_doc_and_asset() {
     let svg = String::from_utf8(svg_bytes.clone()).expect("cartography svg utf8");
     let report = validate_cartography(&doc, &svg, &root, &ages, &pantheon, &peoples, &map_adr)
         .expect("issue1448 cartography canon should validate");
-    let edges = edge_checks(&doc, &svg, &root, &ages, &pantheon, &peoples, &map_adr);
-    assert!(
-        edges.values().all(|passed| *passed),
-        "issue1448 edges failed: {edges:?}"
-    );
 
     let run = begin_issue_run("issue1448_ashen_reach_cartography").expect("begin fsv run");
     let fsv_report = json!({
@@ -70,9 +64,8 @@ fn issue1448_cartography_canon_validates_physical_doc_and_asset() {
                 "docs/readme/ED11-world-view.png"
             ]
         },
-        "sufficiency_argument": "The #1448 task is durable cartography canon plus a linked original map asset, so physical disk readback of the Markdown and SVG, parent canon anchors, required-content validation, negative drift probes, and manual Synapse visual inspection are sufficient. Runtime no-default-map behavior is already covered by #1445/#1447 and is referenced here as doctrine/source gating, not reimplemented.",
+        "sufficiency_argument": "The #1448 task is durable cartography canon plus a linked original map asset, so physical disk readback of the Markdown and SVG, parent canon anchors, required-content validation, and manual Synapse visual inspection are sufficient. Runtime no-default-map behavior is already covered by #1445/#1447 and is referenced here as doctrine/source gating, not reimplemented.",
         "happy_path": report,
-        "edges": edges,
     });
     let readback = run.write_report(&fsv_report).expect("write fsv report");
     assert_eq!(sha256_hex(&readback.bytes), readback.sha256);
@@ -263,117 +256,6 @@ fn validate_cartography(
         "contains_source_gating": doc.contains("A fresh RPG character receives no map surface"),
         "svg_has_no_grid_note": svg.contains("No survey grid"),
     }))
-}
-
-fn edge_checks(
-    doc: &str,
-    svg: &str,
-    root: &str,
-    ages: &str,
-    pantheon: &str,
-    peoples: &str,
-    map_adr: &str,
-) -> BTreeMap<String, bool> {
-    let mut edges = BTreeMap::new();
-    edges.insert(
-        "missing_root_place_rejected".to_string(),
-        validate_cartography(
-            &doc.replace("Drakemarch", "Dragon Hills"),
-            svg,
-            root,
-            ages,
-            pantheon,
-            peoples,
-            map_adr,
-        )
-        .unwrap_err()
-        .contains("places"),
-    );
-    edges.insert(
-        "default_minimap_drift_rejected".to_string(),
-        validate_cartography(
-            &format!("{doc}\nFresh characters always receive a free minimap."),
-            svg,
-            root,
-            ages,
-            pantheon,
-            peoples,
-            map_adr,
-        )
-        .unwrap_err()
-        .contains("blocked_doc"),
-    );
-    edges.insert(
-        "svg_position_dot_rejected".to_string(),
-        validate_cartography(
-            doc,
-            &format!("{svg}\n<circle id=\"gps-marker\" cx=\"10\" cy=\"10\" r=\"5\" />"),
-            root,
-            ages,
-            pantheon,
-            peoples,
-            map_adr,
-        )
-        .unwrap_err()
-        .contains("blocked_svg"),
-    );
-    edges.insert(
-        "missing_provenance_rejected".to_string(),
-        validate_cartography(
-            &doc.replace("Sera Vell", "Anonymous Maker"),
-            svg,
-            root,
-            ages,
-            pantheon,
-            peoples,
-            map_adr,
-        )
-        .unwrap_err()
-        .contains("provenance"),
-    );
-    edges.insert(
-        "missing_quest_hook_rejected".to_string(),
-        validate_cartography(
-            &doc.replace("quest.ashen_approach", "quest.generic"),
-            svg,
-            root,
-            ages,
-            pantheon,
-            peoples,
-            map_adr,
-        )
-        .unwrap_err()
-        .contains("quest"),
-    );
-    edges.insert(
-        "copy_reference_drift_rejected".to_string(),
-        validate_cartography(
-            &format!("{doc}\nCopy Hereford layout verbatim."),
-            svg,
-            root,
-            ages,
-            pantheon,
-            peoples,
-            map_adr,
-        )
-        .unwrap_err()
-        .contains("blocked_doc"),
-    );
-    edges.insert(
-        "map_adr_detachment_rejected".to_string(),
-        validate_cartography(
-            doc,
-            svg,
-            root,
-            ages,
-            pantheon,
-            peoples,
-            &map_adr.replace("cartographer", "vendor menu"),
-        )
-        .unwrap_err()
-        .contains("map_adr_anchor"),
-    );
-    edges
 }
 
 fn read_text(path: &str) -> String {

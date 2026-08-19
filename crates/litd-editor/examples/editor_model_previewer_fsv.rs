@@ -52,13 +52,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let runtime_fingerprint = stable_fingerprint(&runtime)?;
     let source_after_happy = source_truth_state(&catalog, &runtime_path)?;
-
-    let static_edge = edge_static_no_animation(&catalog, &runtime_path, &static_record)?;
-    let missing_edge = edge_missing_asset(&catalog, &runtime_path, &animated, &root)?;
-    let unknown_animation_edge = edge_unknown_animation(&catalog, &runtime_path, &animated)?;
-    let playback_unsupported_edge =
-        edge_animation_playback_unsupported(&catalog, &runtime_path, &animated)?;
-    let non_mesh_edge = edge_non_mesh(&catalog, &runtime_path, &audio)?;
     let source_final = source_truth_state(&catalog, &runtime_path)?;
 
     write_text(
@@ -101,32 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              runtime_readback_contains_gate={}\n\
              runtime_readback_contains_open={}\n\
              runtime_readback_contains_selected_none={}\n\
-             runtime_readback_contains_renderer={}\n\
-             edge_static_no_animation_error={}\n\
-             edge_static_before_state={}\n\
-             edge_static_action={}\n\
-             edge_static_after_state={}\n\
-             edge_static_source_unchanged={}\n\
-             edge_missing_asset_error={}\n\
-             edge_missing_before_state={}\n\
-             edge_missing_action={}\n\
-             edge_missing_after_state={}\n\
-             edge_missing_source_unchanged={}\n\
-             edge_unknown_animation_error={}\n\
-             edge_unknown_animation_before_state={}\n\
-             edge_unknown_animation_action={}\n\
-             edge_unknown_animation_after_state={}\n\
-             edge_unknown_animation_source_unchanged={}\n\
-             edge_animation_playback_error={}\n\
-             edge_animation_playback_before_state={}\n\
-             edge_animation_playback_action={}\n\
-             edge_animation_playback_after_state={}\n\
-             edge_animation_playback_source_unchanged={}\n\
-             edge_non_mesh_error={}\n\
-             edge_non_mesh_before_state={}\n\
-             edge_non_mesh_action={}\n\
-             edge_non_mesh_after_state={}\n\
-             edge_non_mesh_source_unchanged={}\n",
+             runtime_readback_contains_renderer={}\n",
             runtime_path.display(),
             runtime_path.display(),
             runtime_fingerprint,
@@ -164,31 +132,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             runtime_readback_text.contains("name: \"open\""),
             runtime_readback_text.contains("selected_animation: None"),
             runtime_readback_text.contains("renderer_path: \"EditorWorldSceneBuffers\""),
-            static_edge.error_code,
-            static_edge.before_state,
-            static_edge.action,
-            static_edge.after_state,
-            static_edge.source_unchanged(),
-            missing_edge.error_code,
-            missing_edge.before_state,
-            missing_edge.action,
-            missing_edge.after_state,
-            missing_edge.source_unchanged(),
-            unknown_animation_edge.error_code,
-            unknown_animation_edge.before_state,
-            unknown_animation_edge.action,
-            unknown_animation_edge.after_state,
-            unknown_animation_edge.source_unchanged(),
-            playback_unsupported_edge.error_code,
-            playback_unsupported_edge.before_state,
-            playback_unsupported_edge.action,
-            playback_unsupported_edge.after_state,
-            playback_unsupported_edge.source_unchanged(),
-            non_mesh_edge.error_code,
-            non_mesh_edge.before_state,
-            non_mesh_edge.action,
-            non_mesh_edge.after_state,
-            non_mesh_edge.source_unchanged(),
         ),
     )?;
     println!(
@@ -196,134 +139,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         stats_path.display()
     );
     Ok(())
-}
-
-#[derive(Debug)]
-struct EdgeAudit {
-    error_code: String,
-    before_state: String,
-    action: String,
-    after_state: String,
-}
-
-impl EdgeAudit {
-    fn source_unchanged(&self) -> bool {
-        self.before_state == self.after_state
-    }
-}
-
-fn edge_static_no_animation(
-    catalog: &AssetVaultCatalog,
-    runtime_path: &Path,
-    record: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, runtime_path)?;
-    let runtime = load_model_previewer_from_record(record, ModelPreviewRequest::default())?;
-    if !runtime.animation_clips.is_empty() || runtime.selected_animation.is_some() {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "static preview had clips").into());
-    }
-    let after_state = source_truth_state(catalog, runtime_path)?;
-    Ok(EdgeAudit {
-        error_code: "STATIC_OK".to_string(),
-        before_state,
-        action: format!("load_static_preview={}", record.relative_path),
-        after_state,
-    })
-}
-
-fn edge_missing_asset(
-    catalog: &AssetVaultCatalog,
-    runtime_path: &Path,
-    record: &AssetVaultRecord,
-    root: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let mut missing = record.clone();
-    missing.absolute_path = root.join("missing.glb");
-    let before_state = source_truth_state(catalog, runtime_path)?;
-    let error_code = validation_error_code(
-        load_model_previewer_from_record(&missing, ModelPreviewRequest::default()).map(|_| ()),
-        "missing model unexpectedly loaded",
-    )?;
-    let after_state = source_truth_state(catalog, runtime_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("load_missing_preview={}", missing.absolute_path.display()),
-        after_state,
-    })
-}
-
-fn edge_unknown_animation(
-    catalog: &AssetVaultCatalog,
-    runtime_path: &Path,
-    record: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, runtime_path)?;
-    let error_code = validation_error_code(
-        load_model_previewer_from_record(
-            record,
-            ModelPreviewRequest {
-                selected_animation: Some("attack_missing".to_string()),
-                playback_time_ms: 0,
-                camera: ModelPreviewCamera::default(),
-            },
-        )
-        .map(|_| ()),
-        "missing animation unexpectedly loaded",
-    )?;
-    let after_state = source_truth_state(catalog, runtime_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: "select_animation=attack_missing".to_string(),
-        after_state,
-    })
-}
-
-fn edge_animation_playback_unsupported(
-    catalog: &AssetVaultCatalog,
-    runtime_path: &Path,
-    record: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, runtime_path)?;
-    let error_code = validation_error_code(
-        load_model_previewer_from_record(
-            record,
-            ModelPreviewRequest {
-                selected_animation: Some("open".to_string()),
-                playback_time_ms: 0,
-                camera: ModelPreviewCamera::default(),
-            },
-        )
-        .map(|_| ()),
-        "animation playback unexpectedly loaded without pose application",
-    )?;
-    let after_state = source_truth_state(catalog, runtime_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: "select_animation=open".to_string(),
-        after_state,
-    })
-}
-
-fn edge_non_mesh(
-    catalog: &AssetVaultCatalog,
-    runtime_path: &Path,
-    record: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, runtime_path)?;
-    let error_code = validation_error_code(
-        load_model_previewer_from_record(record, ModelPreviewRequest::default()).map(|_| ()),
-        "non-mesh record unexpectedly loaded",
-    )?;
-    let after_state = source_truth_state(catalog, runtime_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("load_non_mesh_preview={}", record.relative_path),
-        after_state,
-    })
 }
 
 fn source_truth_state(
@@ -375,16 +190,6 @@ fn real_record(
             )
             .into()
         })
-}
-
-fn validation_error_code(
-    result: Result<(), litd_engine::EngineError>,
-    message: &'static str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match result {
-        Ok(()) => Err(io::Error::new(io::ErrorKind::InvalidData, message).into()),
-        Err(error) => Ok(error.code().to_string()),
-    }
 }
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {

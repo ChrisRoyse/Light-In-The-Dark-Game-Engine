@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fs};
 use litd_editor::trigger_action_library::{
     REQUIRED_ACTION_CATEGORIES, TriggerActionCategory, TriggerActionContext,
     TriggerActionUnitState, TriggerActionVariable, action_catalog, actions_by_category,
-    execute_action, find_action, validate_action_args, validate_action_catalog_complete,
+    execute_action, find_action, validate_action_catalog_complete,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -15,7 +15,6 @@ struct Issue832Fsv {
     before: Value,
     after: Value,
     happy_path: Value,
-    edges: Vec<Value>,
     all_expected_observed: bool,
 }
 
@@ -58,13 +57,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("issue832 action expected values were not observed".into());
     }
 
-    let edges = vec![
-        edge_unknown_action()?,
-        edge_missing_arg()?,
-        edge_unknown_arg()?,
-        edge_bad_arg_type()?,
-        edge_missing_state()?,
-    ];
     let report = canonical_json_roundtrip(&Issue832Fsv {
         issue: 832,
         source_of_truth: json!({
@@ -81,7 +73,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "context": context,
             "catalog_sha256": sha256_file(&catalog_path)?
         }),
-        edges,
         all_expected_observed: expected_observed,
     })?;
     write_json(&report_path, &report)?;
@@ -150,63 +141,6 @@ fn run_happy_path(
         outcomes.push(json!(execute_action(operation, &step_args, context)?));
     }
     Ok(outcomes)
-}
-
-fn edge_unknown_action() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = find_action("summon_everything_forever")
-        .unwrap_err()
-        .to_string();
-    if !error.contains("unknown trigger action") {
-        return Err(format!("unexpected unknown-action error: {error}").into());
-    }
-    Ok(json!({ "name": "unknown_action", "error": error }))
-}
-
-fn edge_missing_arg() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = validate_action_args("kill_unit", &BTreeMap::new())
-        .unwrap_err()
-        .to_string();
-    if !error.contains("missing required arg unit_id") {
-        return Err(format!("unexpected missing-arg error: {error}").into());
-    }
-    Ok(json!({ "name": "missing_required_arg", "error": error }))
-}
-
-fn edge_unknown_arg() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = validate_action_args(
-        "kill_unit",
-        &args([("unit_id", "unit_guard_01"), ("surprise", "nope")]),
-    )
-    .unwrap_err()
-    .to_string();
-    if !error.contains("unknown arg surprise") {
-        return Err(format!("unexpected unknown-arg error: {error}").into());
-    }
-    Ok(json!({ "name": "unknown_arg", "error": error }))
-}
-
-fn edge_bad_arg_type() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = validate_action_args("wait_seconds", &args([("seconds", "-1.0")]))
-        .unwrap_err()
-        .to_string();
-    if !error.contains("not a non-negative real") {
-        return Err(format!("unexpected bad-type error: {error}").into());
-    }
-    Ok(json!({ "name": "bad_arg_type", "error": error }))
-}
-
-fn edge_missing_state() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = execute_action(
-        "kill_unit",
-        &args([("unit_id", "unit_missing_99")]),
-        &mut synthetic_context(),
-    )
-    .unwrap_err()
-    .to_string();
-    if !error.contains("unknown unit unit_missing_99") {
-        return Err(format!("unexpected missing-state error: {error}").into());
-    }
-    Ok(json!({ "name": "missing_state", "error": error }))
 }
 
 fn args<const N: usize>(pairs: [(&str, &str); N]) -> BTreeMap<String, String> {

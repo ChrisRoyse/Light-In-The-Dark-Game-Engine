@@ -135,14 +135,6 @@ pub(crate) fn manual_activation() -> AgentActivationPolicy {
     }
 }
 
-pub(crate) fn signal_activation_without_refs() -> AgentActivationPolicy {
-    AgentActivationPolicy {
-        mode: "signal".to_string(),
-        signal_refs: Vec::new(),
-        cooldown_ticks: 1,
-    }
-}
-
 pub(crate) fn state_summary(path: &Path) -> Value {
     match read_mcp_agent_state(path) {
         Ok(readback) => json!({
@@ -158,34 +150,6 @@ pub(crate) fn state_summary(path: &Path) -> Value {
             "exists": path.exists(),
             "error_code": error.code(),
             "error": error.to_string()
-        }),
-    }
-}
-
-pub(crate) fn edge_report(
-    label: &str,
-    before: Value,
-    result: Result<Value, EngineError>,
-    after: Value,
-    expected_text: &str,
-) -> Value {
-    match result {
-        Err(error) => json!({
-            "label": label,
-            "matched": before == after
-                && error.code() == "LITD-RENDER-UI-INVALID-CONFIG"
-                && error.to_string().contains(expected_text),
-            "before": before,
-            "after": after,
-            "error_code": error.code(),
-            "error": error.to_string()
-        }),
-        Ok(value) => json!({
-            "label": label,
-            "matched": false,
-            "before": before,
-            "after": after,
-            "unexpected": value
         }),
     }
 }

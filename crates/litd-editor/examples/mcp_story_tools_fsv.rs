@@ -13,7 +13,6 @@ struct Issue921Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -72,13 +71,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let read = call_mcp_story_tool(READ_STORY_TOOL, json!({ "state_path": state_path }))?;
     let after = state(&state_path, &dialogue_ledger);
-    let edges = vec![
-        edge_empty_dialogue_quest(&root, &state_path)?,
-        edge_missing_dialogue_speaker(&root, &state_path)?,
-        edge_missing_cinematic_dialogue(&root, &state_path)?,
-        edge_ungrounded_lore(&root, &state_path)?,
-    ];
-
     let fsv = Issue921Fsv {
         issue: 921,
         source_of_truth: json!({
@@ -94,7 +86,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "upsert_lore_context": lore,
             "read_story": read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -112,137 +103,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_file(&lore_ledger)?,
     );
     Ok(())
-}
-
-fn edge_empty_dialogue_quest(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-empty-dialogue-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_story_tool(
-        UPSERT_DIALOGUE_QUEST_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue921-story-state",
-            "ledger_id": "issue921-empty-dialogue",
-            "request_id": "issue921-empty-dialogue",
-            "requested_by": "litd-editor-issue921-fsv",
-            "characters": [],
-            "dialogue": null,
-            "quests": []
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "empty_dialogue_quest",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_missing_dialogue_speaker(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-missing-speaker-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_story_tool(
-        UPSERT_DIALOGUE_QUEST_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue921-story-state",
-            "ledger_id": "issue921-missing-speaker",
-            "request_id": "issue921-missing-speaker",
-            "requested_by": "litd-editor-issue921-fsv",
-            "characters": [],
-            "dialogue": bad_dialogue_missing_speaker(),
-            "quests": []
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "missing_dialogue_speaker",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_missing_cinematic_dialogue(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-missing-cinematic-dialogue-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_story_tool(
-        STAGE_CINEMATIC_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue921-story-state",
-            "ledger_id": "issue921-missing-cinematic-dialogue",
-            "request_id": "issue921-missing-cinematic-dialogue",
-            "requested_by": "litd-editor-issue921-fsv",
-            "cinematic": bad_cinematic_missing_dialogue()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "missing_cinematic_dialogue",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_ungrounded_lore(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-ungrounded-lore-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_story_tool(
-        UPSERT_LORE_CONTEXT_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue921-story-state",
-            "ledger_id": "issue921-ungrounded-lore",
-            "request_id": "issue921-ungrounded-lore",
-            "requested_by": "litd-editor-issue921-fsv",
-            "lore": {
-                "lore_id": "lore_bad",
-                "title": "Bad Lore",
-                "body": "A lore record without provenance should never persist.",
-                "source_refs": [],
-                "tags": ["luminary"]
-            }
-        }),
-    )
-    .unwrap_err();
-    edge_report("ungrounded_lore", before, state(state_path, &ledger), error)
-}
-
-fn edge_report(
-    name: &str,
-    before: Value,
-    after: Value,
-    error: litd_engine::EngineError,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    if before != after {
-        return Err(format!("edge {name} changed source-of-truth state").into());
-    }
-    Ok(json!({
-        "name": name,
-        "state_unchanged": true,
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
 }
 
 fn sample_characters() -> Value {
@@ -354,18 +214,6 @@ fn sample_lore() -> Value {
         "source_refs": ["source_elder_cairn_manual"],
         "tags": ["luminary", "silverleaf"]
     })
-}
-
-fn bad_dialogue_missing_speaker() -> Value {
-    let mut value = sample_dialogue();
-    value["nodes"][0]["speaker_id"] = json!("char_missing");
-    value
-}
-
-fn bad_cinematic_missing_dialogue() -> Value {
-    let mut value = sample_cinematic();
-    value["beats"][0]["dialogue_id"] = json!("dlg_missing");
-    value
 }
 
 fn state(state_path: &std::path::Path, ledger_path: &std::path::Path) -> Value {

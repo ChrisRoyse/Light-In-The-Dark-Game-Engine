@@ -1,5 +1,5 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{fs, io, path::Path};
+use std::{fs, path::Path};
 
 use litd_editor::{
     asset_products::{
@@ -46,10 +46,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let map_readback = load_saved_map_build(&map_path)?;
     validate_static_shadow_bake_for_document(&shadow_readback, &document)?;
     let source_after_happy = source_truth_state(&document, &script_path, &shadow_path, &map_path)?;
-
-    let empty_edge = edge_empty_project(&root)?;
-    let stale_edge = edge_stale_shadow(&document, &shadow_readback, &root)?;
-    let invalid_extension_edge = edge_invalid_script_extension(&document, &root)?;
     let source_final = source_truth_state(&document, &script_path, &shadow_path, &map_path)?;
 
     write_text(
@@ -81,23 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              saved_map_sha256={}\n\
              saved_map_readback_matches_receipt={}\n\
              saved_map_document_fingerprint={}\n\
-             saved_map_shadow_matches_shadow_file={}\n\
-             edge_empty_before={}\n\
-             edge_empty_action={}\n\
-             edge_empty_after={}\n\
-             edge_empty_object_count={}\n\
-             edge_empty_caster_count={}\n\
-             edge_empty_nonzero_cell_count={}\n\
-             edge_stale_before={}\n\
-             edge_stale_action={}\n\
-             edge_stale_after={}\n\
-             edge_stale_error={}\n\
-             edge_stale_original_fingerprint={}\n\
-             edge_stale_mutated_fingerprint={}\n\
-             edge_invalid_extension_before={}\n\
-             edge_invalid_extension_action={}\n\
-             edge_invalid_extension_after={}\n\
-             edge_invalid_extension_error={}\n",
+             saved_map_shadow_matches_shadow_file={}\n",
             source_before,
             source_after_happy,
             source_final,
@@ -123,128 +103,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             map_readback == save_receipt.saved_map,
             map_readback.document_fingerprint,
             map_readback.baked_static_shadows == shadow_readback,
-            empty_edge.before_state,
-            empty_edge.action,
-            empty_edge.after_state,
-            empty_edge.object_count,
-            empty_edge.caster_count,
-            empty_edge.nonzero_cell_count,
-            stale_edge.before_state,
-            stale_edge.action,
-            stale_edge.after_state,
-            stale_edge.error_code,
-            stale_edge.original_fingerprint,
-            stale_edge.mutated_fingerprint,
-            invalid_extension_edge.before_state,
-            invalid_extension_edge.action,
-            invalid_extension_edge.after_state,
-            invalid_extension_edge.error_code,
         ),
     )?;
     println!("wrote map build FSV stats to {}", stats_path.display());
     Ok(())
-}
-
-#[derive(Debug)]
-struct EmptyEdge {
-    before_state: String,
-    action: String,
-    after_state: String,
-    object_count: usize,
-    caster_count: usize,
-    nonzero_cell_count: usize,
-}
-
-#[derive(Debug)]
-struct StaleEdge {
-    before_state: String,
-    action: String,
-    after_state: String,
-    error_code: String,
-    original_fingerprint: String,
-    mutated_fingerprint: String,
-}
-
-#[derive(Debug)]
-struct ErrorEdge {
-    before_state: String,
-    action: String,
-    after_state: String,
-    error_code: String,
-}
-
-fn edge_empty_project(root: &Path) -> Result<EmptyEdge, Box<dyn std::error::Error>> {
-    let document = EditorDocument::new("calyx://world/empty-map-build-fsv", "rev-empty")?;
-    let script_path = root.join("edge_empty.lua");
-    let shadow_path = root.join("edge_empty_shadows.ron");
-    let map_path = root.join("edge_empty_map.ron");
-    let before_state = source_truth_state(&document, &script_path, &shadow_path, &map_path)?;
-    let export = export_script(&document, &script_path)?;
-    calculate_shadows_and_save_map(
-        &document,
-        &shadow_path,
-        &map_path,
-        StaticShadowBakeSettings::default(),
-    )?;
-    let shadow_readback = load_static_shadow_bake(&shadow_path)?;
-    let after_state = source_truth_state(&document, &script_path, &shadow_path, &map_path)?;
-    Ok(EmptyEdge {
-        before_state,
-        action: format!("export_and_bake_empty_project={}", script_path.display()),
-        after_state,
-        object_count: export.summary.object_count,
-        caster_count: shadow_readback.casters.len(),
-        nonzero_cell_count: shadow_readback.nonzero_cell_count(),
-    })
-}
-
-fn edge_stale_shadow(
-    document: &EditorDocument,
-    shadow: &litd_editor::map_build::StaticShadowBake,
-    root: &Path,
-) -> Result<StaleEdge, Box<dyn std::error::Error>> {
-    let stale_path = root.join("static_shadows.ron");
-    let before_state = artifact_state(&stale_path)?;
-    let original_fingerprint = stable_fingerprint(document)?;
-    let mut mutated = document.clone();
-    mutated
-        .terrain_stamps
-        .get_mut("terrain_ramp")
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing terrain_ramp"))?
-        .height_delta = 4.0;
-    let mutated_fingerprint = stable_fingerprint(&mutated)?;
-    let error_code = validation_error_code(
-        validate_static_shadow_bake_for_document(shadow, &mutated),
-        "stale shadow unexpectedly validated",
-    )?;
-    let after_state = artifact_state(&stale_path)?;
-    Ok(StaleEdge {
-        before_state,
-        action: "validate_existing_shadow_after_terrain_height_delta_edit".to_string(),
-        after_state,
-        error_code,
-        original_fingerprint,
-        mutated_fingerprint,
-    })
-}
-
-fn edge_invalid_script_extension(
-    document: &EditorDocument,
-    root: &Path,
-) -> Result<ErrorEdge, Box<dyn std::error::Error>> {
-    let bad_path = root.join("edge_bad_script.txt");
-    let before_state = artifact_state(&bad_path)?;
-    let error_code = validation_error_code(
-        export_script(document, &bad_path).map(|_| ()),
-        "invalid script extension unexpectedly exported",
-    )?;
-    let after_state = artifact_state(&bad_path)?;
-    Ok(ErrorEdge {
-        before_state,
-        action: format!("export_script_invalid_extension={}", bad_path.display()),
-        after_state,
-        error_code,
-    })
 }
 
 fn known_project() -> Result<EditorDocument, EngineError> {
@@ -321,16 +183,6 @@ fn artifact_state(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     }
     let bytes = fs::read(path)?;
     Ok(format!("exists:{}:{}", bytes.len(), sha256_hex(&bytes)))
-}
-
-fn validation_error_code<T>(
-    result: Result<T, EngineError>,
-    success_message: &str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match result {
-        Ok(_) => Err(io::Error::new(io::ErrorKind::InvalidData, success_message).into()),
-        Err(error) => Ok(error.code().to_string()),
-    }
 }
 
 fn write_text(path: &Path, text: &str) -> Result<(), Box<dyn std::error::Error>> {

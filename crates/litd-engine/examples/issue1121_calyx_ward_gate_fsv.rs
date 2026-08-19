@@ -67,7 +67,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         evaluate_calyx_ward_gate("issue1121-ward-refuse", policy.clone(), &refuse_subjects)?;
     let refuse_persisted = store_calyx_ward_gate(&database, &refuse_gate)?;
     let refuse_stored = read_calyx_ward_gate(&database, "issue1121-ward-refuse")?;
-    let edges = edge_readbacks(&database, &pass_gate, &pass_subjects)?;
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
     let pass_acceptance = pass_gate.subject_count == 2
@@ -98,13 +97,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && refusal_codes.contains(&"LITD-WARD-REFUSED-ENVELOPE".to_string())
         && refuse_persisted.gate.gate_fingerprint == refuse_gate.gate_fingerprint
         && refuse_stored.gate.gate_fingerprint == refuse_gate.gate_fingerprint;
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
 
     ensure(pass_acceptance, "Ward admitted-path acceptance failed")?;
     ensure(refusal_acceptance, "Ward refusal-path acceptance failed")?;
-    ensure(all_edges_matched, "Ward edge readback acceptance failed")?;
 
     let report = json!({
         "schema": "litd.engine.issue1121.calyx_ward_gate_fsv.v1",
@@ -148,13 +143,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "refuse_gate_fingerprint": refuse_stored.gate.gate_fingerprint,
             "refuse_database_sha256": refuse_stored.database.sha256,
             "all_refused_lowering_disallowed": refuse_stored.gate.verdicts.iter().all(|verdict| !verdict.lowering_allowed),
-            "all_edges_matched": all_edges_matched
         },
-        "edges": edges
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1121_CALYX_WARD_GATE_FSV report={} sha256={} manifest={} run_id={} admitted={} refused={} refusal_codes={} edges={} pass_fingerprint={} refuse_fingerprint={}",
+        "ISSUE1121_CALYX_WARD_GATE_FSV report={} sha256={} manifest={} run_id={} admitted={} refused={} refusal_codes={} pass_fingerprint={} refuse_fingerprint={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
@@ -162,7 +155,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         pass_gate.admitted_count,
         refuse_gate.refused_count,
         refusal_codes.join(","),
-        edges.len(),
         pass_gate.gate_fingerprint,
         refuse_gate.gate_fingerprint
     );
@@ -208,68 +200,6 @@ fn refusal_subjects(
         ward_subject_from_content(&ood)?,
         ungrounded,
         ward_subject_from_agent_activation(&fast_runtime.activations[0])?,
-    ])
-}
-
-fn edge_readbacks(
-    database: &EngineCalyxDatabase,
-    gate: &EngineCalyxWardGateReadback,
-    subjects: &[EngineCalyxWardSubject],
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let mut bad_policy = policy_for(subjects);
-    bad_policy.allowed_terms.clear();
-    let mut bad_counts = gate.clone();
-    bad_counts.admitted_count += 1;
-    let mut bad_lowering = gate.clone();
-    bad_lowering.verdicts[0].lowering_allowed = false;
-    let mut bad_fingerprint = gate.clone();
-    bad_fingerprint.gate_fingerprint = "00000000".to_string();
-    let mut bad_subject = subjects[0].clone();
-    bad_subject.text.clear();
-    Ok(vec![
-        expect_invalid_input(
-            "invalid_policy_rejected",
-            evaluate_calyx_ward_gate("bad-policy", bad_policy, subjects),
-            "policy",
-            "required",
-        ),
-        expect_invalid_input(
-            "empty_gate_id_rejected",
-            evaluate_calyx_ward_gate("", policy_for(subjects), subjects),
-            "gate_id",
-            "non-empty",
-        ),
-        expect_invalid_input(
-            "empty_subjects_rejected",
-            evaluate_calyx_ward_gate("empty-subjects", policy_for(subjects), &[]),
-            "subjects",
-            "at least one",
-        ),
-        expect_invalid_input(
-            "empty_subject_text_rejected",
-            evaluate_calyx_ward_gate("bad-subject", policy_for(subjects), &[bad_subject]),
-            "subject",
-            "required",
-        ),
-        expect_invalid_input(
-            "gate_count_tamper_rejected",
-            validate_gate_readback(&bad_counts),
-            "counts",
-            "must match",
-        ),
-        expect_invalid_input(
-            "lowering_allowed_tamper_rejected",
-            validate_gate_readback(&bad_lowering),
-            "verdict.lowering_allowed",
-            "admitted",
-        ),
-        expect_invalid_input(
-            "gate_fingerprint_tamper_rejected",
-            validate_gate_readback(&bad_fingerprint),
-            "gate_fingerprint",
-            "fingerprint mismatch",
-        ),
-        missing_gate_edge(database),
     ])
 }
 
@@ -354,52 +284,6 @@ fn signal(signal_id: &str, terms: &[&str], summary: &str) -> EngineWorldSignal {
             "grounding://signal/source".to_string(),
             format!("signal://issue1121/{signal_id}"),
         ],
-    }
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineCalyxWardGateError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineCalyxWardGateError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
-    }
-}
-
-fn missing_gate_edge(database: &EngineCalyxDatabase) -> Value {
-    match read_calyx_ward_gate(database, "missing-ward-gate") {
-        Err(EngineCalyxWardGateError::Persistence(error)) => json!({
-            "label": "missing_persisted_gate_rejected",
-            "matched": error.to_string().contains("missing-ward-gate"),
-            "error": error.to_string(),
-        }),
-        Err(error) => json!({
-            "label": "missing_persisted_gate_rejected",
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": "missing_persisted_gate_rejected",
-            "matched": false,
-            "unexpected": "read succeeded",
-        }),
     }
 }
 

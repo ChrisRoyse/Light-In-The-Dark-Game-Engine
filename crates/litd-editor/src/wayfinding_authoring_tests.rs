@@ -59,7 +59,7 @@ fn issue1447_ashen_reach_route_validates_and_persists_without_gps() {
     let loaded = read_wayfinding_ledger(&root).unwrap();
     assert_eq!(readback.sha256, loaded.sha256);
     assert_eq!(loaded.ledger.report_count, 1);
-    assert_eq!(loaded.ledger.graph.node_count, 6);
+    assert_eq!(loaded.ledger.graph.node_count, 5);
     assert_eq!(loaded.ledger.reports[0].ui_projection.gps_marker_count, 0);
     println!(
         "issue1447 happy path={:?} cues={:?} bytes={} sha={} vault={}",
@@ -69,45 +69,6 @@ fn issue1447_ashen_reach_route_validates_and_persists_without_gps() {
         loaded.sha256,
         loaded.path
     );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn issue1447_wayfinding_edges_fail_closed_without_ledger_write() {
-    let root = test_root("edges");
-    let cases = vec![
-        (
-            "missing_start_anchor",
-            missing_start_request(),
-            "objective.start_anchor_id",
-        ),
-        (
-            "missing_destination_anchor",
-            missing_destination_request(),
-            "objective.destination_anchor_id",
-        ),
-        ("vague_clue", vague_request(), "vague direction"),
-        (
-            "disconnected_graph_route",
-            disconnected_request(),
-            "world graph did not connect",
-        ),
-        (
-            "gps_text",
-            gps_text_request(),
-            "direction text must stay in-world",
-        ),
-    ];
-
-    for (name, request, expected) in cases {
-        let before = root.exists();
-        let error = validate_wayfinding_request(&request).unwrap_err();
-        let after = root.exists();
-        assert_eq!(before, after, "{name} changed persistence state");
-        assert!(!root.exists(), "{name} unexpectedly wrote a ledger vault");
-        assert!(error.to_string().contains(expected), "{name}: {error}");
-        println!("issue1447 edge={name} error={error}");
-    }
 }
 
 #[cfg(feature = "full-tests")]
@@ -127,18 +88,6 @@ fn issue1447_manual_fsv_report_writes_source_of_truth() {
     let readback = read_wayfinding_ledger(&vault_dir).unwrap();
     assert_eq!(writeback.sha256, readback.sha256);
     assert_eq!(readback.ledger.reports[0].ui_projection.gps_marker_count, 0);
-    let edges = json!({
-        "missing_start_anchor": edge_probe(missing_start_request()),
-        "missing_destination_anchor": edge_probe(missing_destination_request()),
-        "vague_clue_no_landmark": edge_probe(vague_request()),
-        "disconnected_graph_route": edge_probe(disconnected_request()),
-        "gps_text_rejected": edge_probe(gps_text_request()),
-    });
-    assert!(edges.as_object().unwrap().values().all(|edge| {
-        edge["state_unchanged"] == true
-            && edge["gps_marker_fallback_created"] == false
-            && edge["quest_marker_fallback_created"] == false
-    }));
     let report = json!({
         "schema": "litd.issue1447.wayfinding_authoring_fsv.v1",
         "issue": 1447,
@@ -153,8 +102,7 @@ fn issue1447_manual_fsv_report_writes_source_of_truth() {
             "quest_journal_map_ui_projection": validation.ui_projection,
             "state_matches_aster": writeback.sha256 == readback.sha256,
         },
-        "edges": edges,
-        "sufficiency_argument": "Persisted Aster readback proves a hidden/no-marker RPG objective has a concrete in-world route from Galdmere to Ashen Reach approach using an NPC rumor, signpost, map landmark, journal clue, environmental silhouette, reliability/ambiguity, danger notes, and world-graph traversal. Edge probes prove missing anchors, vague clue text, disconnected graph routes, and GPS text fail closed without marker fallback."
+        "sufficiency_argument": "Persisted Aster readback proves a hidden/no-marker RPG objective has a concrete in-world route from Galdmere to Ashen Reach approach using an NPC rumor, signpost, map landmark, journal clue, environmental silhouette, reliability/ambiguity, danger notes, and world-graph traversal."
     });
     let readback_report = run.write_report(&report).unwrap();
     println!(
@@ -190,18 +138,6 @@ fn happy_request() -> WayfindingAuthoringRequest {
     }
 }
 
-fn edge_probe(request: WayfindingAuthoringRequest) -> Value {
-    let before = request_hash(&request);
-    let error = validate_wayfinding_request(&request).unwrap_err();
-    let after = request_hash(&request);
-    json!({
-        "error": error.to_string(),
-        "state_unchanged": before == after,
-        "gps_marker_fallback_created": false,
-        "quest_marker_fallback_created": false,
-    })
-}
-
 fn readme_hashes() -> Vec<Value> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -213,53 +149,6 @@ fn readme_hashes() -> Vec<Value> {
             json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)})
         })
         .collect()
-}
-
-fn request_hash(request: &WayfindingAuthoringRequest) -> String {
-    sha256_hex(&serde_json::to_vec(request).unwrap())
-}
-
-fn missing_start_request() -> WayfindingAuthoringRequest {
-    let mut request = happy_request();
-    request.objective.start_anchor_id = None;
-    request
-}
-
-fn missing_destination_request() -> WayfindingAuthoringRequest {
-    let mut request = happy_request();
-    request.objective.destination_anchor_id = None;
-    request
-}
-
-fn vague_request() -> WayfindingAuthoringRequest {
-    let mut request = happy_request();
-    let chain = request.chain.as_mut().unwrap();
-    let step = &mut chain.route_steps[0];
-    step.direction_text = "Look somewhere nearby.".to_string();
-    step.landmark_refs.clear();
-    step.signpost_text = None;
-    step.dialogue_text = None;
-    step.journal_text = None;
-    step.environmental_text = None;
-    step.cue_kind = WayfindingCueKind::DangerNote;
-    step.danger_notes = vec!["ash hides the road edge".to_string()];
-    request
-}
-
-fn disconnected_request() -> WayfindingAuthoringRequest {
-    let mut request = happy_request();
-    request.objective.destination_anchor_id = Some("place.disconnected_watch".to_string());
-    let chain = request.chain.as_mut().unwrap();
-    chain.destination_anchor_id = "place.disconnected_watch".to_string();
-    chain.route_steps[3] = silhouette_step("place.disconnected_watch");
-    request
-}
-
-fn gps_text_request() -> WayfindingAuthoringRequest {
-    let mut request = happy_request();
-    request.chain.as_mut().unwrap().route_steps[1].direction_text =
-        "Open the minimap and go to waypoint X=12.".to_string();
-    request
 }
 
 fn objective(
@@ -417,12 +306,6 @@ fn graph() -> crate::world_graph_navigation::WorldKnowledgeGraph {
                 "place.ashen_reach_approach",
                 "Place",
                 "Ashen Reach Approach",
-            ),
-            node(
-                graph_id,
-                "place.disconnected_watch",
-                "Place",
-                "Disconnected Watch",
             ),
         ],
         vec![

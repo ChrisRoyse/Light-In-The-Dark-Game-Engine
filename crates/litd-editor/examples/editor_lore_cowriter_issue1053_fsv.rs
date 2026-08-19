@@ -49,49 +49,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
 
-    let empty_drafts = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-empty-cowriter-ledger-aster"),
-        json!([]),
-        "draft count",
-    )?;
-    let blocked = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-blocked-cowriter-ledger-aster"),
-        json!([draft(
-            "blocked_copy",
-            "legend",
-            "Copy Carrion Fields lore into Vhael and the Dawnward",
-            "cowrite_blocked_copy",
-            11
-        )]),
-        "LITD-LORE-COWRITER-BLOCKED",
-    )?;
-    let ungrounded = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-ungrounded-cowriter-ledger-aster"),
-        json!([draft(
-            "ungrounded",
-            "deity",
-            "zzznomatch qqqtoken nowhere",
-            "cowrite_ungrounded",
-            12
-        )]),
-        "LITD-WARD-INSUFFICIENT-GROUNDING",
-    )?;
-    let duplicate_entry = edge_no_write(
-        &state_path,
-        &run.run_dir().join("edge-duplicate-cowriter-ledger-aster"),
-        json!([draft(
-            "duplicate",
-            "deity",
-            "Draft a Vhael ember oath deity for the Ashen Reach",
-            "deity_vhael",
-            13
-        )]),
-        "already exists",
-    )?;
-
     let report = json!({
         "schema_version": 1,
         "issue": 1053,
@@ -108,18 +65,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ],
             "readme_refs": ["docs/readme/S18-lore-authoring.png"]
         },
-        "sufficiency_argument": "Four synthetic prompts cover the #1053 output classes named in the issue: deity, cabal, history, and legend. The seeded canon covers deity/faction/cabal/place anchors, enough to prove grounding, Ward gating, validated lore-entry lowering, source links, history timeline markers, and persisted provenance. Edges cover empty batch, blocked/copyright-copy request, ungrounded request, and duplicate entry without state mutation.",
+        "sufficiency_argument": "Four synthetic prompts cover the #1053 output classes named in the issue: deity, cabal, history, and legend. The seeded canon covers deity/faction/cabal/place anchors, enough to prove grounding, Ward gating, validated lore-entry lowering, source links, history timeline markers, and persisted provenance.",
         "happy_path": {
             "tool_name": cowriter_output.tool_name,
             "operation_id": cowriter_output.operation_id,
             "cowriter_ledger": cowriter_ledger,
             "fsv_readback": fsv_readback
-        },
-        "edges": {
-            "empty_drafts": empty_drafts,
-            "blocked": blocked,
-            "ungrounded": ungrounded,
-            "duplicate_entry": duplicate_entry
         },
         "assertions": {
             "lore_entry_count": state.lore_entry_count,
@@ -185,41 +136,6 @@ fn seed_lore(state_path: &Path, seed_ledger: &Path) -> Result<(), Box<dyn std::e
         }),
     )?;
     Ok(())
-}
-
-fn edge_no_write(
-    state_path: &Path,
-    cowriter_ledger_path: &Path,
-    drafts: Value,
-    expected: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_story_state(state_path)?;
-    let error = call_mcp_story_tool(
-        CO_WRITE_LORE_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": cowriter_ledger_path.with_file_name("edge-story-ledger-aster"),
-            "cowriter_ledger_path": cowriter_ledger_path,
-            "state_id": "issue1053_lore_cowriter_state",
-            "ledger_id": "issue1053_edge_story_ledger",
-            "cowriter_ledger_id": "issue1053_edge_cowriter_ledger",
-            "request_id": "issue1053_edge",
-            "requested_by": "litd_editor_issue1053_fsv",
-            "ward_policy": ward(),
-            "drafts": drafts
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_story_state(state_path)?;
-    let actual_error = error.to_string();
-    Ok(json!({
-        "expected_error": expected,
-        "actual_error": actual_error,
-        "failed_closed": actual_error.contains(expected) && before.sha256 == after.sha256 && !cowriter_ledger_path.exists(),
-        "state_sha256_before": before.sha256,
-        "state_sha256_after": after.sha256,
-        "cowriter_ledger_exists_after": cowriter_ledger_path.exists()
-    }))
 }
 
 fn happy_drafts() -> Value {

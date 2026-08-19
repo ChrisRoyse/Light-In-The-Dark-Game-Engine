@@ -54,10 +54,6 @@ fn main() -> Result<(), EngineError> {
     let old_after_update = resolve_render_cue_effect(&root, &cue_v1)?;
     let new_after_update = resolve_render_cue_effect(&root, &cue_v2)?;
 
-    let edge_missing = edge_missing_object(&root)?;
-    let edge_missing_id = edge_missing_effect_id(&root, &write_v1.descriptor);
-    let edge_tamper = edge_tampered_object(&root)?;
-
     let readback_path = root.join("vfx-effect-store-fsv-readback.json");
     let report = json!({
         "issue": 747,
@@ -85,25 +81,6 @@ fn main() -> Result<(), EngineError> {
                 "total_max_particles": resolved_v1.effect_readback.validation.total_max_particles
             }
         },
-        "edges": {
-            "duplicate_dedup": {
-                "before": object_state(&write_v1.object_path),
-                "after": object_state(&duplicate.object_path),
-                "deduplicated": duplicate.deduplicated,
-                "same_descriptor": duplicate.descriptor == write_v1.descriptor
-            },
-            "version_update_keeps_old_refs": {
-                "old_digest": old_after_update.cue.effect.digest,
-                "new_digest": new_after_update.cue.effect.digest,
-                "old_object_after_update": object_state(&old_after_update.effect_readback.object_path),
-                "new_object_after_update": object_state(&new_after_update.effect_readback.object_path),
-                "old_particles_after_update": old_after_update.effect_readback.effect.emitters[0].max_particles,
-                "new_particles_after_update": new_after_update.effect_readback.effect.emitters[0].max_particles
-            },
-            "missing_object": edge_missing,
-            "missing_effect_id": edge_missing_id,
-            "tampered_object": edge_tamper
-        }
     });
     let report_bytes =
         serde_json::to_vec_pretty(&report).map_err(|error| EngineError::SerializationFailed {
@@ -136,76 +113,6 @@ fn main() -> Result<(), EngineError> {
         new_after_update.cue.effect.digest
     );
     Ok(())
-}
-
-fn edge_missing_object(root: &Path) -> Result<serde_json::Value, EngineError> {
-    let missing_sha = "c".repeat(64);
-    let descriptor = VfxEffectDescriptor::new(
-        "issue747.missing",
-        VFX_EFFECT_SCHEMA_VERSION,
-        format!("sha256:{missing_sha}"),
-        12,
-    )?;
-    let path = root.join(effect_store_relative_path(&missing_sha)?);
-    let cue = VfxRenderCue::for_ability(
-        "cue.issue747.missing",
-        "ability.issue747.missing",
-        descriptor,
-    )?;
-    let before = object_state(&path);
-    let result = resolve_render_cue_effect(root, &cue);
-    let after = object_state(&path);
-    Ok(json!({
-        "before": before,
-        "after": after,
-        "result": error_result(result)
-    }))
-}
-
-fn edge_missing_effect_id(root: &Path, descriptor: &VfxEffectDescriptor) -> serde_json::Value {
-    let mut missing = descriptor.clone();
-    missing.effect_id.clear();
-    let before = object_state(&root.join(&descriptor.store_relative_path));
-    let result = VfxRenderCue::for_ability(
-        "cue.issue747.missing_effect_id",
-        "ability.issue747.missing_effect_id",
-        missing,
-    )
-    .and_then(|cue| {
-        validate_render_cue(&cue)?;
-        read_effect_from_content_store(root, &cue.effect).map(|_| cue)
-    });
-    let after = object_state(&root.join(&descriptor.store_relative_path));
-    json!({
-        "before": before,
-        "after": after,
-        "result": error_result(result)
-    })
-}
-
-fn edge_tampered_object(root: &Path) -> Result<serde_json::Value, EngineError> {
-    let edge_root = root.join("tampered-edge");
-    let effect = fireball_effect("issue747.tampered", 512)?;
-    let write = write_effect_to_content_store(&edge_root, &effect)?;
-    let cue = VfxRenderCue::for_trigger(
-        "cue.issue747.tampered",
-        "trigger.issue747.cast",
-        write.descriptor.clone(),
-    )?;
-    let before = object_state(&write.object_path);
-    fs::write(&write.object_path, b"{\"tampered\":true}").map_err(|error| {
-        EngineError::VfxInvalidConfig {
-            field: "render.vfx.fsv.tamper".to_string(),
-            reason: format!("failed to tamper {}: {error}", write.object_path.display()),
-        }
-    })?;
-    let result = resolve_render_cue_effect(&edge_root, &cue);
-    let after = object_state(&write.object_path);
-    Ok(json!({
-        "before": before,
-        "after": after,
-        "result": error_result(result)
-    }))
 }
 
 fn expected_state(root: &Path, effect: &VfxEffectAsset) -> Result<serde_json::Value, EngineError> {

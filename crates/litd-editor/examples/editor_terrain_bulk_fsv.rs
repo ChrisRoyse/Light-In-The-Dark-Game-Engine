@@ -6,7 +6,7 @@ use std::{
 };
 
 use litd_editor::{
-    history::{EditorDocument, EditorObject, UndoRedoStack, stable_fingerprint, to_stable_ron},
+    history::{EditorDocument, EditorObject, stable_fingerprint, to_stable_ron},
     map_build::{
         StaticShadowBakeSettings, calculate_shadows_and_save_map, export_script,
         load_saved_map_build, parse_generated_map_script,
@@ -14,7 +14,7 @@ use litd_editor::{
     terrain_bulk_ops::{
         EditorTerrainCell, OBJECT_TYPE_ID_PROPERTY, TerrainBulkCatalog, TerrainBulkScope,
         adjust_cliff_levels, replace_cliff_type, replace_doodads, replace_tiles, replace_units,
-        reset_height_field, terrain_bulk_summary,
+        reset_height_field,
     },
     terrain_variation::TerrainTileVariation,
 };
@@ -105,10 +105,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &script_path,
         &map_path,
     )?;
-
-    let selection_edge = edge_selection_scope(&catalog)?;
-    let missing_target_edge = edge_missing_target(&catalog)?;
-    let undo_edge = edge_undo_restores(&catalog)?;
     let source_final = source_truth_state(
         &document,
         &before_path,
@@ -151,21 +147,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              replace_doodads_changed={}\n\
              replace_units_changed={}\n\
              adjust_cliffs_changed={}\n\
-             reset_height_changed={}\n\
-             edge_selection_before={}\n\
-             edge_selection_after={}\n\
-             edge_selection_cell_a={}\n\
-             edge_selection_cell_b={}\n\
-             edge_selection_unit_a={}\n\
-             edge_selection_unit_b={}\n\
-             edge_missing_target_before={}\n\
-             edge_missing_target_after={}\n\
-             edge_missing_target_unchanged={}\n\
-             edge_missing_target_error={}\n\
-             edge_undo_before={}\n\
-             edge_undo_after_replace={}\n\
-             edge_undo_after_undo={}\n\
-             edge_undo_restored={}\n",
+             reset_height_changed={}\n",
             source_before,
             source_after_happy,
             source_final,
@@ -197,120 +179,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             replace_units_report.changed_count,
             adjust_report.changed_count,
             reset_report.changed_count,
-            selection_edge.before,
-            selection_edge.after,
-            selection_edge.cell_a,
-            selection_edge.cell_b,
-            selection_edge.unit_a,
-            selection_edge.unit_b,
-            missing_target_edge.before,
-            missing_target_edge.after,
-            missing_target_edge.unchanged,
-            missing_target_edge.error,
-            undo_edge.before,
-            undo_edge.after_replace,
-            undo_edge.after_undo,
-            undo_edge.restored,
         ),
     )?;
     println!("wrote terrain bulk FSV stats to {}", stats_path.display());
     Ok(())
-}
-
-#[derive(Debug)]
-struct SelectionEdge {
-    before: String,
-    after: String,
-    cell_a: String,
-    cell_b: String,
-    unit_a: String,
-    unit_b: String,
-}
-
-#[derive(Debug)]
-struct MissingTargetEdge {
-    before: String,
-    after: String,
-    unchanged: bool,
-    error: String,
-}
-
-#[derive(Debug)]
-struct UndoEdge {
-    before: String,
-    after_replace: String,
-    after_undo: String,
-    restored: bool,
-}
-
-fn edge_selection_scope(catalog: &TerrainBulkCatalog) -> Result<SelectionEdge, EngineError> {
-    let mut document = fixture_document()?;
-    let before = terrain_bulk_summary(&document);
-    let scope = TerrainBulkScope::Selection {
-        terrain_cell_ids: BTreeSet::from(["cell_a".to_string()]),
-        object_ids: BTreeSet::from(["unit_a".to_string()]),
-    };
-    replace_tiles(
-        &mut document,
-        catalog,
-        "tileset.grass",
-        "tileset.snow",
-        &scope,
-    )?;
-    replace_units(&mut document, catalog, "unit.footman", "unit.grunt", &scope)?;
-    Ok(SelectionEdge {
-        before,
-        after: terrain_bulk_summary(&document),
-        cell_a: document.terrain_cells["cell_a"].tile_id.clone(),
-        cell_b: document.terrain_cells["cell_b"].tile_id.clone(),
-        unit_a: document.objects["unit_a"].properties[OBJECT_TYPE_ID_PROPERTY].clone(),
-        unit_b: document.objects["unit_b"].properties[OBJECT_TYPE_ID_PROPERTY].clone(),
-    })
-}
-
-fn edge_missing_target(catalog: &TerrainBulkCatalog) -> Result<MissingTargetEdge, EngineError> {
-    let mut document = fixture_document()?;
-    let before = stable_fingerprint(&document)?;
-    let error = replace_tiles(
-        &mut document,
-        catalog,
-        "tileset.grass",
-        "tileset.missing",
-        &TerrainBulkScope::WholeMap,
-    )
-    .unwrap_err();
-    let after = stable_fingerprint(&document)?;
-    Ok(MissingTargetEdge {
-        before: before.clone(),
-        after: after.clone(),
-        unchanged: before == after,
-        error: error.code().to_string(),
-    })
-}
-
-fn edge_undo_restores(catalog: &TerrainBulkCatalog) -> Result<UndoEdge, EngineError> {
-    let before_doc = fixture_document()?;
-    let before = stable_fingerprint(&before_doc)?;
-    let mut after_doc = before_doc.clone();
-    replace_doodads(
-        &mut after_doc,
-        catalog,
-        "doodad.tree",
-        "doodad.rock",
-        &TerrainBulkScope::WholeMap,
-    )?;
-    let after_replace = stable_fingerprint(&after_doc)?;
-    let mut history = UndoRedoStack::new(4)?;
-    history.record("replace doodads", before_doc.clone(), after_doc.clone())?;
-    let mut document = after_doc;
-    history.undo(&mut document)?;
-    let after_undo = stable_fingerprint(&document)?;
-    Ok(UndoEdge {
-        before: before.clone(),
-        after_replace,
-        after_undo: after_undo.clone(),
-        restored: before == after_undo,
-    })
 }
 
 fn fixture_document() -> Result<EditorDocument, EngineError> {

@@ -103,22 +103,6 @@ impl From<FixturePaths> for BrowserPaths {
     }
 }
 
-pub(crate) fn access_rule_args(paths: &BrowserPaths) -> Value {
-    moderation_args(
-        paths,
-        json!({
-            "request_id": "issue1042-allow-host",
-            "action": "set_access_rule",
-            "rule_id": "rule.lobby.social.allow.account.host",
-            "lobby_id": "lobby.social",
-            "actor_account_id": "account.host",
-            "account_id": "account.host",
-            "access_rule_kind": "allow",
-            "resolution_note": "Allowlist gate proves public browser listing fail-closed"
-        }),
-    )
-}
-
 pub(crate) fn publish_args(
     paths: &BrowserPaths,
     listing_id: &str,

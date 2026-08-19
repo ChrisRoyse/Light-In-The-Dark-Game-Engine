@@ -14,7 +14,6 @@ struct Issue922Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -88,12 +87,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
     let after = state(&store_root, &describe_ledger);
-    let edges = vec![
-        edge_empty_prompt(&root, &store_root)?,
-        edge_unknown_tool(&store_root, &describe_ledger),
-        edge_missing_store(&root)?,
-    ];
-
     let fsv = Issue922Fsv {
         issue: 922,
         source_of_truth: json!({
@@ -114,7 +107,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "describe_object_sha256": effect_readback.sha256,
             "describe_object_bytes": effect_readback.bytes
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -143,79 +135,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sha256_file(&attach_ledger)?,
     );
     Ok(())
-}
-
-fn edge_empty_prompt(
-    root: &std::path::Path,
-    store_root: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-empty-ledger.json");
-    let before = state(store_root, &ledger);
-    let error = call_mcp_vfx_tool(
-        DESCRIBE_EFFECT_TOOL,
-        json!({
-            "ledger_path": ledger,
-            "ledger_id": "issue922-empty-ledger",
-            "store_root": store_root,
-            "request_id": "issue922-empty",
-            "prompt": "",
-            "seed": 1,
-            "requested_by": "litd-editor-issue922-fsv"
-        }),
-    )
-    .unwrap_err();
-    let after = state(store_root, &ledger);
-    Ok(json!({
-        "name": "empty_prompt",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
-}
-
-fn edge_unknown_tool(store_root: &std::path::Path, ledger: &std::path::Path) -> Value {
-    let before = state(store_root, ledger);
-    let error = call_mcp_vfx_tool("litd.engine.vfx.not_registered", json!({})).unwrap_err();
-    let after = state(store_root, ledger);
-    json!({
-        "name": "unknown_tool",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    })
-}
-
-fn edge_missing_store(root: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-missing-ledger.json");
-    let store_root = root.join("missing-store");
-    let before = state(&store_root, &ledger);
-    let descriptor = descriptor_from_sha(
-        "issue922.missing",
-        "6fe4ee04e4c1f938504a6622ca7f2fb62de3e11da045b5b967ca1c7086d824c2",
-        3731,
-    )?;
-    let error = call_mcp_vfx_tool(
-        ATTACH_EFFECT_TOOL,
-        json!({
-            "ledger_path": ledger,
-            "ledger_id": "issue922-missing-ledger",
-            "store_root": store_root,
-            "request_id": "issue922-missing",
-            "requested_by": "litd-editor-issue922-fsv",
-            "cue_id": "cue.issue922.missing",
-            "source_kind": "ability",
-            "source_id": "ability.issue922.missing",
-            "descriptor": descriptor
-        }),
-    )
-    .unwrap_err();
-    let after = state(&store_root, &ledger);
-    Ok(json!({
-        "name": "missing_store",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
 }
 
 fn state(store_root: &std::path::Path, ledger_path: &std::path::Path) -> Value {

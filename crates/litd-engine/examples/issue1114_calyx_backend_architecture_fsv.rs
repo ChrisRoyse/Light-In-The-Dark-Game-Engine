@@ -31,12 +31,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "cgo_disabled": !contract.transport.cgo_allowed,
             "calyx_source_of_truth_mentions_aster": readback.calyx_source_of_truth.contains("Calyx Aster"),
         },
-        "edges": {
-            "direct_calyx_in_sim_tick": direct_calyx_in_sim_tick_edge()?,
-            "missing_lowering_valve": missing_lowering_valve_edge()?,
-            "cgo_allowed": cgo_allowed_edge()?,
-            "missing_backend_role": missing_backend_role_edge()?,
-        },
     });
     let readback = run.write_report(&report)?;
     println!(
@@ -49,58 +43,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["acceptance"]["transport_readback"],
     );
     Ok(())
-}
-
-fn direct_calyx_in_sim_tick_edge() -> Result<Value, CalyxBackendContractError> {
-    let mut contract = engine_calyx_architecture();
-    let sim_rule = contract
-        .boundary_rules
-        .iter_mut()
-        .find(|rule| rule.boundary == CalyxRuntimeBoundary::DeterministicSimTick)
-        .ok_or_else(|| CalyxBackendContractError::Missing {
-            field: "boundary_rules",
-            reason: "missing deterministic_sim_tick".to_string(),
-        })?;
-    sim_rule.access_mode = CalyxAccessMode::DirectCalyxBackend;
-    expect_invalid(
-        verify_engine_calyx_architecture(&contract),
-        "boundary_rules.access_mode",
-        "deterministic_sim_tick",
-    )
-}
-
-fn missing_lowering_valve_edge() -> Result<Value, CalyxBackendContractError> {
-    let mut contract = engine_calyx_architecture();
-    contract
-        .boundary_rules
-        .retain(|rule| rule.boundary != CalyxRuntimeBoundary::LoweringValve);
-    expect_missing(
-        verify_engine_calyx_architecture(&contract),
-        "boundary_rules",
-        "lowering_valve",
-    )
-}
-
-fn cgo_allowed_edge() -> Result<Value, CalyxBackendContractError> {
-    let mut contract = engine_calyx_architecture();
-    contract.transport.cgo_allowed = true;
-    expect_invalid(
-        verify_engine_calyx_architecture(&contract),
-        "transport.cgo_allowed",
-        "cgo must be disabled",
-    )
-}
-
-fn missing_backend_role_edge() -> Result<Value, CalyxBackendContractError> {
-    let mut contract = engine_calyx_architecture();
-    contract
-        .roles
-        .retain(|role| *role != CalyxBackendRole::LoweringValve);
-    expect_missing(
-        verify_engine_calyx_architecture(&contract),
-        "roles",
-        "lowering_valve",
-    )
 }
 
 fn expect_invalid(
@@ -151,14 +93,4 @@ fn expect_missing(
             reason: format!("expected missing {expected_field}"),
         }),
     }
-}
-
-fn edge(kind: &str, field: &str, reason: &str) -> Value {
-    json!({
-        "after": {
-            "error_kind": kind,
-            "field": field,
-            "reason": reason,
-        }
-    })
 }

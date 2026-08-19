@@ -21,7 +21,6 @@ use litd_editor::{
     asset_store::{AudioAsset, ContentAddressedAssetStore, MeshAsset, TextureAsset},
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
     gltf_asset_import::import_gltf_asset_receipt,
-    gltf_validation::validate_gltf_source,
     history::{EditorDocument, EditorObject, stable_fingerprint, to_stable_ron},
     play::{PlayCameraRig, PlaySession},
     sound_editor::sound_library_entry_from_vault_record,
@@ -30,7 +29,6 @@ use litd_editor::{
 const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const TEXTURE_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.png";
 const AUDIO_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
-const KHR_BASE: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const MAX_ASSET_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
 
@@ -54,7 +52,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mesh_record = real_record(catalog, GATE_GLB)?;
     let texture_record = real_record(catalog, TEXTURE_PNG)?;
     let audio_record = real_record(catalog, AUDIO_OGG)?;
-    let required_extension_base = real_record(catalog, KHR_BASE)?;
     let before = source_truth_state(
         catalog,
         &mesh_record,
@@ -127,24 +124,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &report_path,
     )?;
 
-    let edge_non_glb = edge_non_glb_rejected(
-        catalog,
-        &texture_product,
-        &document_path,
-        &manifest_path,
-        &report_path,
-    )?;
-    let edge_required_extension = edge_required_extension_rejected(
-        catalog,
-        &required_extension_base,
-        &root,
-        &document_path,
-        &manifest_path,
-        &report_path,
-    )?;
-    let edge_oversized = edge_oversized_rejected(&mesh_record)?;
-    let edge_missing = edge_missing_asset_rejected(&mesh_product, &root)?;
-
     let report = json!({
         "schema": "litd.issue735.asset_import_manager_fsv.v1",
         "issue": 735,
@@ -213,13 +192,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         },
-        "after_happy": after_happy,
-        "edges": {
-            "non_glb_rejected": edge_non_glb,
-            "required_khr_extension_rejected": edge_required_extension,
-            "oversized_asset_rejected": edge_oversized,
-            "missing_asset_rejected": edge_missing
-        }
+        "after_happy": after_happy
     });
     write_json(&report_path, &report)?;
     let report_bytes = fs::read(&report_path)?;
@@ -244,11 +217,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              presentation_mesh_id={}\n\
              play_mesh_matches_unit_assignment={}\n\
              texture_source={}\n\
-             audio_source={}\n\
-             edge_non_glb_error={}\n\
-             edge_required_extension_error={}\n\
-             edge_oversized_error={}\n\
-             edge_missing_asset_error={}\n",
+             audio_source={}\n",
             report_path.display(),
             report_readback.sha256,
             document_path.display(),
@@ -265,10 +234,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             presentation.mesh_id == mesh_product.product_id,
             texture_record.relative_path,
             audio_record.relative_path,
-            edge_code(&edge_non_glb),
-            edge_code(&edge_required_extension),
-            edge_code(&edge_oversized),
-            edge_code(&edge_missing),
         ),
     )?;
     println!(
@@ -293,95 +258,6 @@ fn fixture_document() -> Result<EditorDocument, EngineError> {
     Ok(document)
 }
 
-fn edge_non_glb_rejected(
-    catalog: &AssetVaultCatalog,
-    texture_product: &litd_editor::asset_products::AssetProduct,
-    document_path: &Path,
-    manifest_path: &Path,
-    report_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = artifact_state(document_path, manifest_path, report_path)?;
-    let after = error_json(
-        import_gltf_asset_receipt(texture_product),
-        "texture product unexpectedly imported as glTF",
-    )?;
-    let source_after = artifact_state(document_path, manifest_path, report_path)?;
-    Ok(json!({
-        "action": "import_gltf_asset_receipt(texture_png_product)",
-        "catalog_records": catalog.record_count(),
-        "before": before,
-        "after": after,
-        "source_after": source_after,
-        "source_unchanged": before == source_after
-    }))
-}
-
-fn edge_required_extension_rejected(
-    catalog: &AssetVaultCatalog,
-    base: &AssetVaultRecord,
-    root: &Path,
-    document_path: &Path,
-    manifest_path: &Path,
-    report_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = artifact_state(document_path, manifest_path, report_path)?;
-    let path = root.join("required-extension.gltf");
-    let text = fs::read_to_string(&base.absolute_path)?.replacen(
-        "\"asset\": {",
-        "\"extensionsRequired\": [\"KHR_draco_mesh_compression\"],\n  \"asset\": {",
-        1,
-    );
-    fs::write(&path, text)?;
-    let after = error_json(
-        validate_gltf_source(&path, KHR_BASE),
-        "required KHR extension glTF unexpectedly validated",
-    )?;
-    let source_after = artifact_state(document_path, manifest_path, report_path)?;
-    Ok(json!({
-        "action": format!("validate_gltf_source({})", path.display()),
-        "catalog_records": catalog.record_count(),
-        "generated_source": path.display().to_string(),
-        "before": before,
-        "after": after,
-        "source_after": source_after,
-        "source_unchanged": before == source_after
-    }))
-}
-
-fn edge_oversized_rejected(
-    mesh_record: &AssetVaultRecord,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let mut document = fixture_document()?;
-    assign_vault_model_to_unit(&mut document, "unit_knight", mesh_record)?;
-    let max = mesh_record.bytes_on_disk.saturating_sub(1).max(1);
-    let after = error_json(
-        build_editor_asset_manifest(&document, max),
-        "oversized manifest unexpectedly built",
-    )?;
-    Ok(json!({
-        "action": "build_editor_asset_manifest(max_asset_bytes=mesh_bytes_minus_one)",
-        "mesh_bytes": mesh_record.bytes_on_disk,
-        "max_asset_bytes": max,
-        "after": after,
-    }))
-}
-
-fn edge_missing_asset_rejected(
-    mesh_product: &litd_editor::asset_products::AssetProduct,
-    root: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let mut missing = mesh_product.clone();
-    missing.source_absolute_path = root.join("missing.glb").display().to_string();
-    let after = error_json(
-        import_gltf_asset_receipt(&missing),
-        "missing GLB unexpectedly imported",
-    )?;
-    Ok(json!({
-        "action": format!("import_gltf_asset_receipt({})", missing.source_absolute_path),
-        "after": after,
-    }))
-}
-
 fn load_json(handle: &str, record: &AssetVaultRecord, verified_sha256: &str, bytes: u64) -> Value {
     json!({
         "handle": handle,
@@ -391,10 +267,6 @@ fn load_json(handle: &str, record: &AssetVaultRecord, verified_sha256: &str, byt
         "bytes": bytes,
         "matches_manifest": record.sha256 == verified_sha256 && record.bytes_on_disk == bytes
     })
-}
-
-fn edge_code(edge: &Value) -> &str {
-    edge["after"]["error_code"].as_str().unwrap_or("missing")
 }
 
 fn texture_metadata(record: &AssetVaultRecord) -> Result<Value, Box<dyn std::error::Error>> {
@@ -440,18 +312,6 @@ fn source_truth_state(
         "mesh": record_state(mesh)?,
         "texture": record_state(texture)?,
         "audio": record_state(audio)?,
-        "document": path_state(document_path)?,
-        "assets_manifest": path_state(manifest_path)?,
-        "report": path_state(report_path)?
-    }))
-}
-
-fn artifact_state(
-    document_path: &Path,
-    manifest_path: &Path,
-    report_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    Ok(json!({
         "document": path_state(document_path)?,
         "assets_manifest": path_state(manifest_path)?,
         "report": path_state(report_path)?

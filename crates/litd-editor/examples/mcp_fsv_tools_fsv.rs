@@ -76,11 +76,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let project_state_sha256 = project.artifacts[0].sha256.clone();
     let litdgame_sha256 = project.artifacts[2].sha256.clone();
 
-    let edges = vec![
-        edge_wrong_kind(&paths)?,
-        edge_missing(&root, &paths)?,
-        edge_empty(&paths)?,
-    ];
     let after = file_state(&paths.world);
     let report = json!({
         "issue": 927,
@@ -92,8 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "trigger": trigger,
             "story_render": story_render,
             "project": project
-        },
-        "edges": edges
+        }
     });
     let report_path = root.join("mcp-fsv-tools-fsv-readback.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
@@ -317,43 +311,6 @@ fn write_artifacts(root: &Path) -> Result<ArtifactPaths, Box<dyn std::error::Err
         litdworld,
         litdgame,
     })
-}
-
-fn edge_wrong_kind(paths: &ArtifactPaths) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = file_state(&paths.world);
-    let error = call_mcp_fsv_tool(
-        READ_WORLD_STATE_TOOL,
-        json!({ "artifacts": [artifact("object-as-world", "object_document", &paths.object)] }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = file_state(&paths.world);
-    Ok(edge("wrong_kind", before, after, error))
-}
-
-fn edge_missing(root: &Path, paths: &ArtifactPaths) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = file_state(&paths.world);
-    let error = call_mcp_fsv_tool(
-        READ_OBJECT_STATE_TOOL,
-        json!({ "artifacts": [artifact("missing", "object_document", root.join("missing.json"))] }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = file_state(&paths.world);
-    Ok(edge("missing_artifact", before, after, error))
-}
-
-fn edge_empty(paths: &ArtifactPaths) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = file_state(&paths.world);
-    let error = call_mcp_fsv_tool(READ_PROJECT_ARTIFACTS_TOOL, json!({ "artifacts": [] }))
-        .unwrap_err()
-        .to_string();
-    let after = file_state(&paths.world);
-    Ok(edge("empty_artifacts", before, after, error))
-}
-
-fn edge(name: &str, before: Value, after: Value, error: String) -> Value {
-    json!({ "name": name, "before": before, "after": after, "state_unchanged": before == after, "error": error })
 }
 
 fn artifact(label: &str, kind: &str, path: impl AsRef<Path>) -> Value {

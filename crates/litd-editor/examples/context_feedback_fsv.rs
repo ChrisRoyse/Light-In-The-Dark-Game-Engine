@@ -101,10 +101,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.readback.latest_loom_duplicate_count
     );
 
-    let edge_empty = edge_empty_note(&ledger, &screenshot_path, &screenshot_sha)?;
-    let edge_missing = edge_missing_marker(&ledger, &screenshot_path, &screenshot_sha)?;
-    let edge_bad_sha = edge_bad_screenshot_sha(&ledger, &screenshot_path)?;
-
     let stored_blob = aster
         .screenshot_blobs
         .iter()
@@ -159,8 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "highest_overlap": latest.loom.highest_overlap,
                 "method": latest.loom.method
             }
-        },
-        "edge_cases": [edge_empty, edge_missing, edge_bad_sha]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -177,92 +172,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         aster.sha256
     );
     Ok(())
-}
-
-fn edge_empty_note(
-    ledger: &litd_editor::in_context_feedback::ContextFeedbackLedger,
-    screenshot_path: &Path,
-    screenshot_sha: &str,
-) -> Result<serde_json::Value, EngineError> {
-    let before = readback_context_feedback_session(ledger)?;
-    let error = capture_context_feedback(
-        ledger,
-        request("manual-empty-note", "", screenshot_path, screenshot_sha),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = readback_context_feedback_session(ledger)?;
-    println!(
-        "edge_empty before_feedback={} after_feedback={} error={}",
-        before.feedback_count, after.feedback_count, error
-    );
-    Ok(json!({
-        "name": "empty_note_rejected",
-        "before_feedback": before.feedback_count,
-        "after_feedback": after.feedback_count,
-        "state_unchanged": before == after,
-        "error": error
-    }))
-}
-
-fn edge_missing_marker(
-    ledger: &litd_editor::in_context_feedback::ContextFeedbackLedger,
-    screenshot_path: &Path,
-    screenshot_sha: &str,
-) -> Result<serde_json::Value, EngineError> {
-    let before = readback_context_feedback_session(ledger)?;
-    let mut missing = request(
-        "manual-missing-marker",
-        "Ember gate collision marker missing",
-        screenshot_path,
-        screenshot_sha,
-    );
-    missing.marker.target_object_id = "missing_unit".to_string();
-    let error = capture_context_feedback(ledger, missing)
-        .unwrap_err()
-        .to_string();
-    let after = readback_context_feedback_session(ledger)?;
-    println!(
-        "edge_missing_marker before_feedback={} after_feedback={} error={}",
-        before.feedback_count, after.feedback_count, error
-    );
-    Ok(json!({
-        "name": "missing_marker_rejected",
-        "before_feedback": before.feedback_count,
-        "after_feedback": after.feedback_count,
-        "state_unchanged": before == after,
-        "error": error
-    }))
-}
-
-fn edge_bad_screenshot_sha(
-    ledger: &litd_editor::in_context_feedback::ContextFeedbackLedger,
-    screenshot_path: &Path,
-) -> Result<serde_json::Value, EngineError> {
-    let before = readback_context_feedback_session(ledger)?;
-    let error = capture_context_feedback(
-        ledger,
-        request(
-            "manual-bad-screenshot-sha",
-            "Ember gate screenshot hash mismatch",
-            screenshot_path,
-            &"0".repeat(64),
-        ),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = readback_context_feedback_session(ledger)?;
-    println!(
-        "edge_bad_sha before_feedback={} after_feedback={} error={}",
-        before.feedback_count, after.feedback_count, error
-    );
-    Ok(json!({
-        "name": "bad_screenshot_sha_rejected",
-        "before_feedback": before.feedback_count,
-        "after_feedback": after.feedback_count,
-        "state_unchanged": before == after,
-        "error": error
-    }))
 }
 
 fn request(

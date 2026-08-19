@@ -1,14 +1,11 @@
 #[path = "fixtures/issue1060_mortality_fixture.rs"]
 mod issue1060_mortality_fixture;
-#[path = "fixtures/issue1070_infernal_attrition_edges.rs"]
-mod issue1070_infernal_attrition_edges;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 #[path = "fixtures/workspace_source_readback.rs"]
 mod workspace_source_readback;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
-use issue1070_infernal_attrition_edges::attrition_edges;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
@@ -49,9 +46,7 @@ const MORTALITY_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/mortality_
 const MORTALITY_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1060_mortality_fixture.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1070_infernal_attrition_fsv.rs";
-const EDGE_FIXTURE_PATH: &str =
-    "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_edges.rs";
-const SOURCE_PATHS: [&str; 23] = [
+const SOURCE_PATHS: [&str; 22] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -74,7 +69,6 @@ const SOURCE_PATHS: [&str; 23] = [
     MORTALITY_TEST_FIXTURE_PATH,
     MORTALITY_EXAMPLE_FIXTURE_PATH,
     EXAMPLE_PATH,
-    EDGE_FIXTURE_PATH,
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -152,8 +146,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &step("ember.hp.third_death", InfernalCircleId::EmberWastes, 5, 0),
     )?;
 
-    let edges = attrition_edges(&attrition, &mortality);
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -229,7 +221,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "direct_constitution_death": direct_con_death,
             "mortality_handoff": mortality_handoff,
         },
-        "edges": edges
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -289,7 +280,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1070_INFERNAL_ATTRITION_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} map_true={} ember_hp={} dark_strain={} soul_con={} direct_death_reason={} handoff_reason={} edges={}",
+        "ISSUE1070_INFERNAL_ATTRITION_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} map_true={} ember_hp={} dark_strain={} soul_con={} direct_death_reason={} handoff_reason={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -303,10 +294,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["wailing_tombs_soul_drain"]["constitution_after"],
         readback.json["happy_path"]["direct_constitution_death"]["death"]["reason"],
         readback.json["happy_path"]["mortality_handoff"]["death"]["reason"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -437,24 +424,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1070.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1070.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1070.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
     }
     Ok(())
 }

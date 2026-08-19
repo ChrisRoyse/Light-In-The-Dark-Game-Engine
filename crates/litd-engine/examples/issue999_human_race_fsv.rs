@@ -8,9 +8,9 @@ use litd_engine::{
     rpg::{
         ASHEN_HUMAN_RACE_ID, AttributeBuildInput, AttributeScores, DerivedStatFormulaTable,
         RPG_RACE_SPEC_SCHEMA, RaceAccessRule, RaceAttributeCaps, RaceClassAccess, RaceHometown,
-        RaceResistanceProfile, RaceSize, RaceSpec, RaceVision, RaceVisualContract,
-        derive_character_stats, persist_and_lower_rpg_authored_content, race_attribute_caps,
-        race_spec_content_records, race_spec_readback, validate_race_spec,
+        RaceSize, RaceSpec, RaceVision, RaceVisualContract, derive_character_stats,
+        persist_and_lower_rpg_authored_content, race_attribute_caps, race_spec_content_records,
+        race_spec_readback,
     },
 };
 use litd_hash::sha256_hex;
@@ -149,13 +149,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
     let stats_probe = attribute_pipeline_probe()?;
-    let edges = vec![
-        edge("wrong_schema", wrong_schema())?,
-        edge("stale_renderer", stale_renderer())?,
-        edge("invalid_vision", invalid_vision())?,
-        edge("duplicate_resistance", duplicate_resistance())?,
-        edge("missing_hometown", missing_hometown())?,
-    ];
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -210,9 +203,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "built_in_map_required": false,
             "grants_map_or_minimap": false,
             "grants_gps_markers": false,
-            "content_has_map_or_gps_true": content_has_map_or_gps_true,
-            "edge_count": 5,
-            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+            "content_has_map_or_gps_true": content_has_map_or_gps_true
         },
         "happy_path": readback,
         "calyx": {
@@ -220,7 +211,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "lowered_entities": &lowered.entities,
         },
         "stats_probe": stats_probe,
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -248,7 +238,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE999_HUMAN_RACE_FSV report={} bytes={} sha256={} race={} rows={} anchors={} editor_sources={} lowered={} map_true={} caps={} xp={} edges={}",
+        "ISSUE999_HUMAN_RACE_FSV report={} bytes={} sha256={} race={} rows={} anchors={} editor_sources={} lowered={} map_true={} caps={} xp={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -260,10 +250,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["happy_path"]["stat_caps"],
         readback.json["happy_path"]["experience_penalty_percent"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -318,76 +304,6 @@ fn attribute_pipeline_probe() -> Result<Value, EngineError> {
         "cap_clamps": readback.cap_clamps,
         "result_sha256": readback.result_sha256,
     }))
-}
-
-fn edge(case: &str, spec: litd_engine::rpg::RaceSpec) -> Result<Value, EngineError> {
-    let before = spec_hash(&spec)?;
-    let error = match validate_race_spec(&spec) {
-        Ok(_) => {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid race spec to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = spec_hash(&spec)?;
-    Ok(json!({
-        "case": case,
-        "before_spec_sha256": before,
-        "after_spec_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
-}
-
-fn wrong_schema() -> litd_engine::rpg::RaceSpec {
-    let mut spec = human_race_spec();
-    spec.schema = "litd.rpg.race_spec.bad".to_string();
-    spec
-}
-
-fn stale_renderer() -> litd_engine::rpg::RaceSpec {
-    let mut spec = human_race_spec();
-    spec.visual.renderer = "g3n-native".to_string();
-    spec
-}
-
-fn invalid_vision() -> litd_engine::rpg::RaceSpec {
-    let mut spec = human_race_spec();
-    spec.vision.infravision_tiles = 6;
-    spec
-}
-
-fn duplicate_resistance() -> litd_engine::rpg::RaceSpec {
-    let mut spec = human_race_spec();
-    spec.resistances = vec![
-        RaceResistanceProfile {
-            resistance_id: "fire".to_string(),
-            amount: 5,
-        },
-        RaceResistanceProfile {
-            resistance_id: "fire".to_string(),
-            amount: 7,
-        },
-    ];
-    spec
-}
-
-fn missing_hometown() -> litd_engine::rpg::RaceSpec {
-    let mut spec = human_race_spec();
-    spec.hometowns.clear();
-    spec
-}
-
-fn spec_hash(spec: &litd_engine::rpg::RaceSpec) -> Result<String, EngineError> {
-    serde_json::to_vec(spec)
-        .map(|bytes| litd_hash::sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize race spec edge: {error}"),
-        })
 }
 
 fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {

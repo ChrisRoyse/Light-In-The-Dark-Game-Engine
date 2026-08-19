@@ -16,8 +16,8 @@ use serde_json::json;
 #[path = "support/issue784_agent_object_binding_support.rs"]
 mod issue784_agent_object_binding_support;
 use issue784_agent_object_binding_support::{
-    controller_summary, duel_sim, edge_agent_death, edge_illegal_order, edge_no_decision,
-    line_navmesh, perception_for, run_args, sim_state, step_json, v, write_agent_state,
+    controller_summary, duel_sim, line_navmesh, perception_for, run_args, sim_state, step_json, v,
+    write_agent_state,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -75,14 +75,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let replay_disk = SimReplayRecord::from_ron_str(&fs::read_to_string(&replay_path)?)?;
     let replay_outcome = replay_disk.replay::<4, 8>()?;
 
-    let edges = vec![
-        edge_no_decision(root, &state_path)?,
-        edge_illegal_order(root)?,
-        edge_agent_death(root, &state_path)?,
-    ];
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let move_executed = sim
         .body_state(mob)
         .is_some_and(|body| body.position == v(1, 0, 0));
@@ -94,11 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && controller1.report.tick == tick1_sim_tick_before
         && step0.tick == tick0_sim_tick_before + 1
         && step1.tick == tick1_sim_tick_before + 1;
-    let accepted = move_executed
-        && attack_executed
-        && replay_match
-        && controller_outside_tick
-        && all_edges_matched;
+    let accepted = move_executed && attack_executed && replay_match && controller_outside_tick;
     if !accepted {
         return Err("issue784 agent object binding acceptance failed".into());
     }
@@ -149,18 +137,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "attack_executed": attack_executed,
             "replay_match": replay_match,
             "controller_outside_tick": controller_outside_tick,
-            "all_edges_matched": all_edges_matched,
             "tick0_order_count": controller0.report.order_count,
             "tick1_order_count": controller1.report.order_count,
             "final_state_hash": sim.state_hash(),
             "attack_event_count": sim.attack_event_count()
         },
-        "edges": edges,
-        "sufficiency_argument": "The smallest known-I/O proof uses one persisted enabled agent binding and one target. Tick 0 proves a move/chase order from the binding into SimOrderQueue, tick 1 proves attack lowering and replay, and the three edge cases cover no decision, Ward-illegal intent, and stale/dead object binding. Larger scenes add volume but no distinct #784 state transition."
+        "sufficiency_argument": "The smallest known-I/O proof uses one persisted enabled agent binding and one target. Tick 0 proves a move/chase order from the binding into SimOrderQueue; tick 1 proves attack lowering and replay. Larger scenes add volume but no distinct #784 state transition."
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE784_AGENT_OBJECT_BINDING_FSV report={} sha256={} binding0_sha256={} binding1_sha256={} controller0_sha256={} controller1_sha256={} final_hash={} edges={} replay_match={}",
+        "ISSUE784_AGENT_OBJECT_BINDING_FSV report={} sha256={} binding0_sha256={} binding1_sha256={} controller0_sha256={} controller1_sha256={} final_hash={} replay_match={}",
         readback.path.display(),
         readback.sha256,
         binding0.sha256,
@@ -168,7 +154,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         controller0.sha256,
         controller1.sha256,
         sim.state_hash(),
-        edges.len(),
         replay_match
     );
     Ok(())

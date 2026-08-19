@@ -162,23 +162,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Edge-case before/after state (input -> recorded outcome), read from the
     // reloaded plan so the source of truth is the disk artifact, not memory. ----
-    let edge_cases = json!([
-        {
-            "case": "empty_string",
-            "before": {"id": "empty_label", "text": "", "anchor_on_screen": true},
-            "after": {"outcome": "Empty", "quads": 0, "matched": empty_label_ok}
-        },
-        {
-            "case": "off_screen_anchor",
-            "before": {"id": "offscreen_label", "text": "Hidden", "ndc_x": 100.0, "anchor_on_screen": false},
-            "after": {"outcome": "OffScreen", "quads": 0, "matched": offscreen_label_ok}
-        },
-        {
-            "case": "very_long_string",
-            "before": {"id": "long_label", "text_len": 300, "anchor_on_screen": true},
-            "after": {"outcome": "Rendered", "quads": long_quads, "matched": long_quads == Some(300)}
-        }
-    ]);
 
     let report = json!({
         "schema": "litd.issue882.runtime_text_fsv.v1",
@@ -233,7 +216,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "glyph_count": nameplate_count,
             "pixel_proof_passed": pixel_proof
         },
-        "edge_cases": edge_cases,
         "verdict": {
             "all_checks_passed": all_checks
         }

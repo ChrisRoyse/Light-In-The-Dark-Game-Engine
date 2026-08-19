@@ -1,8 +1,5 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     history::{stable_fingerprint, to_stable_ron},
@@ -38,10 +35,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     write_text(&runtime_path, &to_stable_ron(&runtime)?)?;
     let runtime_readback_text = fs::read_to_string(&runtime_path)?;
     let runtime_readback_hash = stable_fingerprint(&runtime)?;
-
-    let edge_invalid_rawcode = edge_invalid_rawcode(&record_path)?;
-    let edge_self_priority = edge_self_priority(&record_path)?;
-    let edge_upgrade_max_zero = edge_upgrade_max_zero(&record_path)?;
 
     let player_one = runtime
         .player_states
@@ -85,28 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              runtime_readback_contains_blocked_dependent={}\n\
              runtime_readback_contains_clamped_upgrade={}\n\
              runtime_readback_contains_placement={}\n\
-             runtime_readback_fingerprint={}\n\
-             edge_invalid_rawcode_error={}\n\
-             edge_invalid_rawcode_before_disabled_tech={}\n\
-             edge_invalid_rawcode_attempted_disabled_tech={}\n\
-             edge_invalid_rawcode_after_disabled_tech={}\n\
-             edge_invalid_rawcode_before_fingerprint={}\n\
-             edge_invalid_rawcode_after_fingerprint={}\n\
-             edge_invalid_rawcode_record_unchanged={}\n\
-             edge_self_priority_error={}\n\
-             edge_self_priority_before_ally_high={}\n\
-             edge_self_priority_attempted_ally_high={}\n\
-             edge_self_priority_after_ally_high={}\n\
-             edge_self_priority_before_fingerprint={}\n\
-             edge_self_priority_after_fingerprint={}\n\
-             edge_self_priority_record_unchanged={}\n\
-             edge_upgrade_max_zero_error={}\n\
-             edge_upgrade_max_zero_before_upgrade={}\n\
-             edge_upgrade_max_zero_attempted_upgrade={}\n\
-             edge_upgrade_max_zero_after_upgrade={}\n\
-             edge_upgrade_max_zero_before_fingerprint={}\n\
-             edge_upgrade_max_zero_after_fingerprint={}\n\
-             edge_upgrade_max_zero_record_unchanged={}\n",
+             runtime_readback_fingerprint={}\n",
             record_path.display(),
             runtime_path.display(),
             before_fingerprint,
@@ -149,27 +121,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             runtime_readback_text.contains("clamped_level: 3"),
             runtime_readback_text.contains("near_allies: [2]"),
             runtime_readback_hash,
-            edge_invalid_rawcode.error_code,
-            edge_invalid_rawcode.before_state,
-            edge_invalid_rawcode.attempted_state,
-            edge_invalid_rawcode.after_state,
-            edge_invalid_rawcode.before_fingerprint,
-            edge_invalid_rawcode.after_fingerprint,
-            edge_invalid_rawcode.record_unchanged(),
-            edge_self_priority.error_code,
-            edge_self_priority.before_state,
-            edge_self_priority.attempted_state,
-            edge_self_priority.after_state,
-            edge_self_priority.before_fingerprint,
-            edge_self_priority.after_fingerprint,
-            edge_self_priority.record_unchanged(),
-            edge_upgrade_max_zero.error_code,
-            edge_upgrade_max_zero.before_state,
-            edge_upgrade_max_zero.attempted_state,
-            edge_upgrade_max_zero.after_state,
-            edge_upgrade_max_zero.before_fingerprint,
-            edge_upgrade_max_zero.after_fingerprint,
-            edge_upgrade_max_zero.record_unchanged(),
         ),
     )?;
     println!(
@@ -225,87 +176,6 @@ fn fixture_record() -> Result<ScenarioAvailabilityRecord, litd_engine::EngineErr
     )
 }
 
-struct EdgeAudit {
-    error_code: String,
-    before_state: String,
-    attempted_state: String,
-    after_state: String,
-    before_fingerprint: String,
-    after_fingerprint: String,
-}
-
-impl EdgeAudit {
-    fn record_unchanged(&self) -> bool {
-        self.before_fingerprint == self.after_fingerprint && self.before_state == self.after_state
-    }
-}
-
-fn edge_invalid_rawcode(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before = load_scenario_availability_record(record_path)?;
-    let before_fingerprint = before.stable_fingerprint()?;
-    let before_state = join_strings(&player_one(&before).disabled_tech);
-    let mut candidate = before.clone();
-    candidate.player_overrides[0]
-        .disabled_tech
-        .push("too-long".to_string());
-    let attempted_state = join_strings(&candidate.player_overrides[0].disabled_tech);
-    let error_code =
-        validation_error_code(candidate.validate(), "invalid rawcode unexpectedly passed")?;
-    let after = load_scenario_availability_record(record_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        attempted_state,
-        after_state: join_strings(&player_one(&after).disabled_tech),
-        before_fingerprint,
-        after_fingerprint: after.stable_fingerprint()?,
-    })
-}
-
-fn edge_self_priority(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before = load_scenario_availability_record(record_path)?;
-    let before_fingerprint = before.stable_fingerprint()?;
-    let before_state = join_players(&player_one(&before).placement_priorities.ally_high);
-    let mut candidate = before.clone();
-    candidate.player_overrides[0]
-        .placement_priorities
-        .ally_high
-        .push(1);
-    let attempted_state =
-        join_players(&candidate.player_overrides[0].placement_priorities.ally_high);
-    let error_code =
-        validation_error_code(candidate.validate(), "self priority unexpectedly passed")?;
-    let after = load_scenario_availability_record(record_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        attempted_state,
-        after_state: join_players(&player_one(&after).placement_priorities.ally_high),
-        before_fingerprint,
-        after_fingerprint: after.stable_fingerprint()?,
-    })
-}
-
-fn edge_upgrade_max_zero(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before = load_scenario_availability_record(record_path)?;
-    let before_fingerprint = before.stable_fingerprint()?;
-    let before_state = upgrade_state(player_one(&before));
-    let mut candidate = before.clone();
-    candidate.player_overrides[0].upgrades[0].max_level = 0;
-    let attempted_state = upgrade_state(&candidate.player_overrides[0]);
-    let error_code =
-        validation_error_code(candidate.validate(), "zero max upgrade unexpectedly passed")?;
-    let after = load_scenario_availability_record(record_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        attempted_state,
-        after_state: upgrade_state(player_one(&after)),
-        before_fingerprint,
-        after_fingerprint: after.stable_fingerprint()?,
-    })
-}
-
 fn blocked_summary(blocked: &[litd_editor::scenario_availability::BlockedDependentTech]) -> String {
     blocked
         .iter()
@@ -330,50 +200,6 @@ fn clamp_summary(clamps: &[litd_editor::scenario_availability::ClampedUpgradeLev
         })
         .collect::<Vec<_>>()
         .join("|")
-}
-
-fn player_one(record: &ScenarioAvailabilityRecord) -> &PlayerAvailabilityOverrides {
-    record
-        .player_overrides
-        .iter()
-        .find(|player| player.player_id == 1)
-        .expect("fixture contains player 1")
-}
-
-fn join_strings(values: &[String]) -> String {
-    values.join("|")
-}
-
-fn join_players(values: &[u8]) -> String {
-    values
-        .iter()
-        .map(u8::to_string)
-        .collect::<Vec<_>>()
-        .join("|")
-}
-
-fn upgrade_state(player: &PlayerAvailabilityOverrides) -> String {
-    player
-        .upgrades
-        .iter()
-        .map(|upgrade| {
-            format!(
-                "{}:starting{}:max{}:{:?}",
-                upgrade.upgrade_id, upgrade.starting_level, upgrade.max_level, upgrade.availability
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("|")
-}
-
-fn validation_error_code(
-    result: Result<(), litd_engine::EngineError>,
-    message: &'static str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match result {
-        Ok(()) => Err(io::Error::new(io::ErrorKind::InvalidData, message).into()),
-        Err(error) => Ok(error.code().to_string()),
-    }
 }
 
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {

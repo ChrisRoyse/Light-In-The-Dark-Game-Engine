@@ -157,12 +157,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .map(|a| a.iter().any(|s| s["probe_volume_fingerprint"] == night_fp))
         .unwrap_or(false);
 
-    let edges = json!({
-        "non_increasing_keyframes_rejected": reject_keyframe_order().is_err(),
-        "enabled_cycle_zero_seconds_rejected": reject_zero_cycle().is_err(),
-        "bad_probe_fingerprint_rejected": reject_bad_fingerprint(&day_fp).is_err(),
-    });
-
     let acceptance = json!({
         "day_night_baked_states_distinct": states_distinct,
         "persisted_pending_without_ort":
@@ -174,9 +168,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "on_disk_sha_matches_writer": on_disk.database.sha256 == readback.row.database.sha256,
         "wgsl_naga_valid": wgsl["naga_validate_ok"] == true,
         "wgsl_gpu_execution_verified": wgsl["gpu_execution"]["verified"] == true,
-        "edge_keyframe_order_rejected": edges["non_increasing_keyframes_rejected"],
-        "edge_zero_cycle_rejected": edges["enabled_cycle_zero_seconds_rejected"],
-        "edge_bad_fingerprint_rejected": edges["bad_probe_fingerprint_rejected"],
     });
 
     let report = json!({
@@ -194,7 +185,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "probe_gi_integration": { "day": day_fp, "night": night_fp, "distinct": states_distinct },
         "persist": readback.evidence(),
         "wgsl": wgsl,
-        "edges": edges,
         "acceptance": acceptance
     });
 

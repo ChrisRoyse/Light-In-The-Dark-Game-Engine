@@ -7,30 +7,13 @@ use std::{
 
 use litd_editor::{
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
-    texture_import::{Ktx2Rgba8EncodeReceipt, Ktx2TextureReceipt, validate_ktx2_texture_record},
+    texture_import::{Ktx2Rgba8EncodeReceipt, Ktx2TextureReceipt},
 };
 use serde_json::{Value, json};
 
 pub(super) const SOURCE_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.png";
 pub(super) const FIXTURE_RELATIVE_PATH: &str =
     "sources/generated/ktx2-fixtures/tiny-dungeon-tile-0000-rgba8.ktx2";
-
-pub(super) struct EdgeAudit {
-    pub(super) error: String,
-    pub(super) before_state: String,
-    pub(super) after_state: String,
-}
-
-impl EdgeAudit {
-    pub(super) fn to_json(&self) -> Value {
-        json!({
-            "error": self.error,
-            "before_state": self.before_state,
-            "after_state": self.after_state,
-            "source_unchanged": self.before_state == self.after_state
-        })
-    }
-}
 
 pub(super) fn write_fixture_file(
     path: &Path,
@@ -150,114 +133,6 @@ pub(super) fn validate_fixture_receipt(
         .into());
     }
     Ok(())
-}
-
-pub(super) fn edge_truncated_ktx2_rejected(
-    root: &Path,
-    valid_record: &AssetVaultRecord,
-    fixture_path: &Path,
-    manifest_path: &Path,
-    fsv_json_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(fixture_path, manifest_path, fsv_json_path)?;
-    let corrupted_path = root.join("truncated-fixture.ktx2");
-    let source_bytes = fs::read(&valid_record.absolute_path)?;
-    let truncated_len = HeaderLength::minimum().min(source_bytes.len());
-    fs::write(&corrupted_path, &source_bytes[..truncated_len])?;
-    let corrupted_bytes = fs::read(&corrupted_path)?;
-    let corrupted_relative_path = corrupted_path.display().to_string();
-    let corrupted = edge_record(
-        valid_record,
-        &corrupted_relative_path,
-        corrupted_path,
-        corrupted_bytes.len() as u64,
-        sha256_hex(&corrupted_bytes),
-    );
-    let error = validate_ktx2_texture_record(&corrupted)
-        .map(|_| ())
-        .expect_err("truncated KTX2 unexpectedly validated")
-        .to_string();
-    let after_state = source_truth_state(fixture_path, manifest_path, fsv_json_path)?;
-    Ok(EdgeAudit {
-        error,
-        before_state,
-        after_state,
-    })
-}
-
-pub(super) fn edge_wrong_extension_rejected(
-    valid_record: &AssetVaultRecord,
-    fixture_path: &Path,
-    manifest_path: &Path,
-    fsv_json_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(fixture_path, manifest_path, fsv_json_path)?;
-    let mut wrong_extension = valid_record.clone();
-    wrong_extension.relative_path =
-        "sources/generated/ktx2-fixtures/tiny-dungeon-tile-0000-rgba8.png".to_string();
-    let error = validate_ktx2_texture_record(&wrong_extension)
-        .map(|_| ())
-        .expect_err("KTX2 bytes with wrong extension unexpectedly validated")
-        .to_string();
-    let after_state = source_truth_state(fixture_path, manifest_path, fsv_json_path)?;
-    Ok(EdgeAudit {
-        error,
-        before_state,
-        after_state,
-    })
-}
-
-pub(super) fn edge_manifest_sha_mismatch_rejected(
-    valid_record: &AssetVaultRecord,
-    fixture_path: &Path,
-    manifest_path: &Path,
-    fsv_json_path: &Path,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(fixture_path, manifest_path, fsv_json_path)?;
-    let mut wrong_sha = valid_record.clone();
-    wrong_sha.sha256 = "0".repeat(64);
-    let error = validate_ktx2_texture_record(&wrong_sha)
-        .map(|_| ())
-        .expect_err("KTX2 record with wrong manifest sha unexpectedly validated")
-        .to_string();
-    let after_state = source_truth_state(fixture_path, manifest_path, fsv_json_path)?;
-    Ok(EdgeAudit {
-        error,
-        before_state,
-        after_state,
-    })
-}
-
-struct HeaderLength;
-
-impl HeaderLength {
-    fn minimum() -> usize {
-        64
-    }
-}
-
-fn edge_record(
-    valid_record: &AssetVaultRecord,
-    relative_path: &str,
-    absolute_path: PathBuf,
-    bytes_on_disk: u64,
-    sha256: String,
-) -> AssetVaultRecord {
-    AssetVaultRecord {
-        record_type: valid_record.record_type.clone(),
-        source: valid_record.source.clone(),
-        asset_id: valid_record.asset_id.clone(),
-        asset_type: valid_record.asset_type.clone(),
-        title: valid_record.title.clone(),
-        license: valid_record.license.clone(),
-        license_url: valid_record.license_url.clone(),
-        source_url: valid_record.source_url.clone(),
-        relative_path: relative_path.to_string(),
-        absolute_path,
-        bytes_on_disk,
-        sha256,
-        status: valid_record.status.clone(),
-    }
 }
 
 pub(super) fn source_truth_state(

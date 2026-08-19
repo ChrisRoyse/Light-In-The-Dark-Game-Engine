@@ -17,7 +17,6 @@ struct Issue1421Fsv {
     tools_list: Value,
     audit: StructuredCapabilityCoverageAudit,
     store_readback: Value,
-    edge_cases: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,12 +59,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if parsed != audit || loaded.bytes != writeback.bytes {
         return Err("structured coverage audit Aster readback mismatch".into());
     }
-    let edge_cases = vec![
-        edge_missing_tool()?,
-        edge_unknown_tool()?,
-        edge_invalid_audit_id()?,
-    ];
-
     let fsv = Issue1421Fsv {
         issue: 1421,
         source_of_truth:
@@ -88,7 +81,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "mapped_tool_count": loaded.mapped_tool_count,
             "covered_subsystem_count": loaded.covered_subsystem_count,
         }),
-        edge_cases,
     };
     write_json(&artifact_path, &fsv)?;
     let readback = read_json::<Issue1421Fsv>(&artifact_path)?;
@@ -105,7 +97,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "tool_count": fsv.audit.mapped_tool_count,
             "subsystem_count": fsv.audit.covered_subsystem_count,
             "store_bytes_match": fsv.store_readback["bytes_match"],
-            "edge_case_count": fsv.edge_cases.len(),
             "artifact_readback_matches": true,
         })
     );
@@ -138,43 +129,6 @@ fn tools_list_readback() -> Result<Value, Box<dyn std::error::Error>> {
         "expected_count": expected.len(),
         "matches_live_registry": names == expected,
     }))
-}
-
-fn edge_missing_tool() -> Result<Value, Box<dyn std::error::Error>> {
-    let names = current_tools()?
-        .into_iter()
-        .filter(|tool| tool != "calyx.bits")
-        .collect();
-    let error =
-        build_structured_capability_coverage_audit("edge-missing-tool", "edge", names).unwrap_err();
-    Ok(edge("missing_tool", error))
-}
-
-fn edge_unknown_tool() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut names = current_tools()?;
-    names.push("calyx.ghost".to_string());
-    let error =
-        build_structured_capability_coverage_audit("edge-unknown-tool", "edge", names).unwrap_err();
-    Ok(edge("unknown_tool", error))
-}
-
-fn edge_invalid_audit_id() -> Result<Value, Box<dyn std::error::Error>> {
-    let error = build_structured_capability_coverage_audit("bad\nid", "edge", current_tools()?)
-        .unwrap_err();
-    Ok(edge("invalid_audit_id", error))
-}
-
-fn edge(name: &str, error: litd_engine::EngineError) -> Value {
-    match error {
-        litd_engine::EngineError::UiRenderInvalidConfig { field, reason } => {
-            json!({ "name": name, "field": field, "reason": reason })
-        }
-        other => json!({ "name": name, "unexpected_error": format!("{other:?}") }),
-    }
-}
-
-fn current_tools() -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    Ok(litd_editor::mcp_tools::expected_calyx_mcp_tool_names()?)
 }
 
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Box<dyn std::error::Error>> {

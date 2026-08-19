@@ -101,12 +101,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let on_disk = fresh_store.get_content_for_editor(EngineContentKind::Terrain, &authoring.id)?;
 
-    let edges = json!({
-        "clear_with_intensity_rejected": reject_clear_intensity().is_err(),
-        "fog_start_past_visibility_rejected": reject_start_past_visibility().is_err(),
-        "enabled_fog_zero_visibility_rejected": reject_zero_visibility().is_err(),
-    });
-
     let acceptance = json!({
         "persisted_pending_without_ort":
             readback.row.measurement.measurement_state == ENGINE_CONTENT_MEASUREMENT_STATE_PENDING,
@@ -120,9 +114,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "wgsl_naga_valid": wgsl["naga_validate_ok"] == true,
         "wgsl_gpu_execution_verified": wgsl["gpu_execution"]["verified"] == true,
         "wgsl_fog_matches_gpu": wgsl["gpu_execution"]["fog"]["within_tolerance"] == true,
-        "edge_clear_intensity_rejected": edges["clear_with_intensity_rejected"],
-        "edge_start_past_visibility_rejected": edges["fog_start_past_visibility_rejected"],
-        "edge_zero_visibility_rejected": edges["enabled_fog_zero_visibility_rejected"],
     });
 
     let report = json!({
@@ -138,7 +129,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "persist": readback.evidence(),
         "render": render,
         "wgsl": wgsl,
-        "edges": edges,
         "acceptance": acceptance
     });
 

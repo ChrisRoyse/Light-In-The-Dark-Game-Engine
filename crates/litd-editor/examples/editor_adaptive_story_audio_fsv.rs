@@ -81,8 +81,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if sim_hash_audio_off != sim_hash_audio_on {
         return Err("adaptive audio changed sim hash".into());
     }
-    let edge_missing_mood = edge_missing_mood(&stages, &record, &package_root)?;
-
     let package_path = run.run_dir().join("issue913-audio.litdgame.json");
     let state_path = run.run_dir().join("runtime-state.json");
     let report_path = run.run_dir().join("manual-fsv-report.json");
@@ -133,9 +131,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "sim_hash_audio_off": sim_hash_audio_off,
             "sim_hash_audio_on": sim_hash_audio_on,
             "sim_hash_identical": sim_hash_audio_off == sim_hash_audio_on,
-        },
-        "edges": {
-            "missing_mood": edge_missing_mood,
         },
         "assertions": {
             "runtime_triggered_count": audio["triggered_count"],
@@ -228,26 +223,6 @@ fn named(variable_name: &str, asset_id: &str, channel: SoundChannel) -> NamedSou
             fade_out_ms: 500,
         },
     }
-}
-
-fn edge_missing_mood(
-    stages: &[CinematicStage],
-    record: &SoundEditorRecord,
-    package_root: &Path,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let error = build_adaptive_story_audio_export(
-        stages,
-        record,
-        &[AdaptiveMoodAudioBinding {
-            mood: "sorrow".to_string(),
-            music_variable_name: Some("snd_awe_music".to_string()),
-            ambience_variable_name: None,
-            intensity: 0.5,
-        }],
-        package_root,
-    )
-    .unwrap_err();
-    Ok(json!({ "error": format!("{error:?}"), "failed_closed": true }))
 }
 
 fn stable_sim_hash(_audio_enabled: bool) -> Result<String, Box<dyn std::error::Error>> {

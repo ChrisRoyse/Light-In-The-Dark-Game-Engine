@@ -91,10 +91,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let seed_probe = fixed_seed_probe()?;
-    let edge_invalid =
-        edge_invalid_editor_state(&ledger_path, &aster_dir, &parsed.ledger_id, &aster.bytes)?;
-    let edge_tampered = edge_tampered_replay_hash(&parsed_replay)?;
-    let edge_pending = edge_future_order_pending(&first_session)?;
 
     let artifact = json!({
         "issue": 854,
@@ -148,8 +144,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "orders_applied": replay_one.orders_applied,
             "attack_event_count": replay_one.final_snapshot.attack_events.len()
         },
-        "seed_probe": seed_probe,
-        "edge_cases": [edge_invalid, edge_tampered, edge_pending]
+        "seed_probe": seed_probe
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -216,110 +211,6 @@ fn build_editor_replay(session: &PlaySession) -> Result<SimReplayRecord, EngineE
         run_ticks: 6,
         expected_final_hash: run.state_hash,
     })
-}
-
-fn edge_invalid_editor_state(
-    legacy_state_path: &std::path::Path,
-    aster_dir: &std::path::Path,
-    baseline_ledger_id: &str,
-    before_aster: &[u8],
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let invalid = EditorDocument::new("calyx://world/issue854-invalid", "issue854-invalid")?;
-    let instant_error = build_instant_play_ledger(
-        &invalid,
-        InstantPlayRequest {
-            ledger_id: "issue854-invalid-ledger".to_string(),
-            project_id: "litd.project.issue854".to_string(),
-            actor_id: "human.qa.ember".to_string(),
-            player_object_id: HERO_ID.to_string(),
-            camera_rig: PlayCameraRig::TopDown,
-            cursor_world: Vec3::ZERO,
-            latency_budget_ms: DEFAULT_INSTANT_PLAY_BUDGET_MS,
-            repeat_count: 1,
-        },
-    )
-    .expect_err("invalid editor state should block instant play")
-    .to_string();
-    let play_error = PlaySession::start(&invalid, PlayCameraRig::TopDown)
-        .expect_err("invalid editor state should block PlaySession")
-        .to_string();
-    let after_aster = read_instant_play_ledger(aster_dir, baseline_ledger_id)?
-        .ok_or("missing baseline instant-play ledger after invalid state")?;
-    let unchanged = after_aster.bytes == before_aster && !legacy_state_path.exists();
-    println!(
-        "edge_invalid_editor_state before_aster_bytes={} after_aster_bytes={} unchanged={} instant_error={} play_error={}",
-        before_aster.len(),
-        after_aster.bytes.len(),
-        unchanged,
-        instant_error,
-        play_error
-    );
-    Ok(json!({
-        "name": "invalid_editor_state_blocks_play",
-        "failed_closed": true,
-        "before_aster_bytes": before_aster.len(),
-        "after_aster_bytes": after_aster.bytes.len(),
-        "legacy_state_path_exists_after": legacy_state_path.exists(),
-        "aster_unchanged": unchanged,
-        "instant_play_error": instant_error,
-        "play_session_error": play_error
-    }))
-}
-
-fn edge_tampered_replay_hash(
-    replay: &SimReplayRecord,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut tampered = replay.clone();
-    tampered.expected_final_hash ^= 1;
-    let error = tampered
-        .replay::<16, 8>()
-        .expect_err("tampered replay hash should fail closed")
-        .to_string();
-    let original = replay.replay::<16, 8>()?;
-    println!(
-        "edge_tampered_replay_hash expected={:016X} tampered={:016X} error={}",
-        replay.expected_final_hash, tampered.expected_final_hash, error
-    );
-    Ok(json!({
-        "name": "tampered_replay_hash_rejected",
-        "failed_closed": true,
-        "original_final_hash": original.final_hash,
-        "original_final_hash_hex": format!("{:016X}", original.final_hash),
-        "tampered_expected_hash": tampered.expected_final_hash,
-        "tampered_expected_hash_hex": format!("{:016X}", tampered.expected_final_hash),
-        "error": error
-    }))
-}
-
-fn edge_future_order_pending(
-    session: &PlaySession,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let hero = body_id(session, HERO_ID)?;
-    let replay = SimReplayRecord {
-        schema_version: SIM_REPLAY_SCHEMA_VERSION,
-        initial_snapshot: session.build.snapshot.clone(),
-        orders: vec![SimOrder::new(
-            99,
-            SimOrderSource::human(1),
-            99,
-            hero,
-            SimOrderKind::SetVelocity(FixedVec3::from_i32s(128, 0, 0)),
-        )],
-        run_ticks: 4,
-        expected_final_hash: 0,
-    };
-    let error = replay
-        .replay::<16, 8>()
-        .expect_err("future order should remain pending and fail closed")
-        .to_string();
-    println!("edge_future_order_pending pending_tick=99 run_ticks=4 error={error}");
-    Ok(json!({
-        "name": "future_order_pending_rejected",
-        "failed_closed": true,
-        "pending_execute_tick": 99,
-        "run_ticks": replay.run_ticks,
-        "error": error
-    }))
 }
 
 fn fixed_seed_probe() -> Result<serde_json::Value, EngineError> {

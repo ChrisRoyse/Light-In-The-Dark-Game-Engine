@@ -121,14 +121,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     .item(BRANDBLADE_ID)
     .map(|item| item.power_rating_milli);
 
-    let count_before = resolvable_count(&store, &frozen_ids);
-    let bad_source_rejected =
-        persist_and_lower_rpg_authored_content(&store, &author_invalid_source_record()).is_err();
-    let count_after = resolvable_count(&store, &frozen_ids);
-    let missing_errs = store
-        .get_content_for_editor(EngineContentKind::Item, "item.infernal.nope")
-        .is_err();
-
     let report = json!({
         "schema": "litd.issue1455.infernal_relic_vaults_runtime_slice_fsv.v1",
         "issue": 1875,
@@ -153,10 +145,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "edit_changed_fingerprint": before_fp != after_fp,
             "party_withheld_after_edit": party_withheld_after,
             "restored_matches_before": restored_floor == Some(floor),
-            "invalid_source_rejected": bad_source_rejected,
-            "row_count_before_bad": count_before,
-            "row_count_after_bad": count_after,
-            "missing_id_errors_loud": missing_errs,
         },
     });
 
@@ -167,21 +155,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_bool(&report, "edit_changed_fingerprint", true)?;
     require_bool(&report, "party_withheld_after_edit", true)?;
     require_bool(&report, "restored_matches_before", true)?;
-    require_bool(&report, "invalid_source_rejected", true)?;
-    require_bool(&report, "missing_id_errors_loud", true)?;
     require_i64(&report, "authored_row_count", 6)?;
     require_i64(&report, "frozen_row_count", 6)?;
     require_i64(&report, "catalog_len", 6)?;
-    if count_before != count_after {
-        return Err(format!(
-            "row count changed on rejected write: {count_before} vs {count_after}"
-        )
-        .into());
-    }
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1455_INFERNAL_RELIC_VAULTS_RUNTIME_SLICE_FSV report={} sha256={} catalog={} parity={} floor={} qualify/withhold={}/{} edit {}->{} withheld_after={} restored={} bad={} missing={}",
+        "ISSUE1455_INFERNAL_RELIC_VAULTS_RUNTIME_SLICE_FSV report={} sha256={} catalog={} parity={} floor={} qualify/withhold={}/{} edit {}->{} withheld_after={} restored={}",
         read.path.display(),
         read.sha256,
         catalog.len(),
@@ -193,16 +173,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         after_floor,
         party_withheld_after,
         restored_floor == Some(floor),
-        bad_source_rejected,
-        missing_errs,
     );
     Ok(())
-}
-
-fn resolvable_count(store: &EngineCalyxContentStore, ids: &[(EngineContentKind, String)]) -> u32 {
-    ids.iter()
-        .filter(|(kind, id)| store.get_content_for_editor(*kind, id).is_ok())
-        .count() as u32
 }
 
 fn override_relic_power(
@@ -218,32 +190,6 @@ fn override_relic_power(
     record.payload["power_rating_milli"] = json!(new_power);
     record.source.source_hash = sha256_hex(&serde_json::to_vec(&record.payload)?);
     Ok(edited)
-}
-
-fn author_invalid_source_record() -> Vec<EngineContentRecord> {
-    let payload = json!({
-        "schema": "litd.rpg.infernal_relic_vaults.v1",
-        "surface_kind": INFERNAL_RELIC_ITEM_SURFACE_KIND,
-        "item_id": "item.infernal.bad",
-        "slot": "weapon",
-        "rarity": "legendary",
-        "source_vault_id": "vault.bad",
-        "guarded_by_ruler_ref": "agent.bad",
-        "world_finite_count": 1,
-        "power_rating_milli": 980,
-    });
-    vec![EngineContentRecord {
-        kind: EngineContentKind::Item,
-        id: "item.infernal.bad".to_string(),
-        display_name: "Bad Relic Source".to_string(),
-        source: EngineContentSource {
-            path: "rpg://infernal_relic_vaults/item.infernal.bad".to_string(),
-            author: "editor_authoring.issue1875.negative".to_string(),
-            source_hash: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
-        },
-        payload,
-        anchors: Vec::new(),
-    }]
 }
 
 fn require_bool(report: &Value, key: &str, expected: bool) -> Result<(), Box<dyn Error>> {

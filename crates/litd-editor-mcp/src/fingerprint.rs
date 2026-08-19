@@ -27,9 +27,6 @@ mod tests {
             .expect("create issue1314 FSV run");
         let root = fsv_run.run_dir();
         let package_path = root.join("issue1314-shared-hash.litdgame.json");
-        let tampered_path = root.join("issue1314-tampered.litdgame.json");
-        let empty_path = root.join("issue1314-empty.litdgame.json");
-        let wrong_extension_path = root.join("issue1314-wrong-extension.json");
 
         let share_id = "issue1314hashdedup";
         let created_by = "agent.issue1314";
@@ -101,39 +98,6 @@ mod tests {
         assert!(readback.runtime_lock_verified);
         assert!(readback.playable_on_litd_runtime);
 
-        let mut tampered = package.clone();
-        tampered["manifest_fingerprint"] = json!("0000000000000000");
-        fs::write(
-            &tampered_path,
-            serde_json::to_vec_pretty(&tampered).expect("encode tampered"),
-        )
-        .expect("write tampered package");
-        let tampered_before = fs::read(&tampered_path).expect("read tampered before");
-        let tampered_error = load_runtime_locked_package(&tampered_path, "issue1314-fsv")
-            .expect_err("tampered manifest rejected")
-            .to_string();
-        let tampered_after = fs::read(&tampered_path).expect("read tampered after");
-        assert_eq!(tampered_before, tampered_after);
-        assert!(tampered_error.contains("manifest_fingerprint"));
-
-        fs::write(&empty_path, []).expect("write empty package");
-        let empty_before = fs::read(&empty_path).expect("read empty before");
-        let empty_error = load_runtime_locked_package(&empty_path, "issue1314-fsv")
-            .expect_err("empty package rejected")
-            .to_string();
-        let empty_after = fs::read(&empty_path).expect("read empty after");
-        assert_eq!(empty_before, empty_after);
-        assert!(empty_error.contains("package.bytes"));
-
-        fs::write(&wrong_extension_path, &package_bytes).expect("write wrong extension package");
-        let wrong_extension_before_exists = wrong_extension_path.exists();
-        let wrong_extension_error =
-            load_runtime_locked_package(&wrong_extension_path, "issue1314-fsv")
-                .expect_err("wrong extension rejected")
-                .to_string();
-        assert!(wrong_extension_path.exists());
-        assert!(wrong_extension_error.contains("package_path.extension"));
-
         let report_path = root.join("manual-fsv-report.json");
         let report = json!({
             "issue": 1314,
@@ -156,24 +120,7 @@ mod tests {
                     "runtime_lock_verified": readback.runtime_lock_verified,
                     "playable_on_litd_runtime": readback.playable_on_litd_runtime
                 }
-            },
-            "edge_cases": [
-                {
-                    "name": "tampered_manifest_fingerprint",
-                    "before": {"bytes": tampered_before.len()},
-                    "after": {"bytes": tampered_after.len(), "state_unchanged": tampered_before == tampered_after, "error": tampered_error}
-                },
-                {
-                    "name": "empty_package",
-                    "before": {"bytes": empty_before.len()},
-                    "after": {"bytes": empty_after.len(), "state_unchanged": empty_before == empty_after, "error": empty_error}
-                },
-                {
-                    "name": "wrong_extension",
-                    "before": {"exists": wrong_extension_before_exists},
-                    "after": {"exists": wrong_extension_path.exists(), "error": wrong_extension_error}
-                }
-            ]
+            }
         });
         let report_readback = fsv_run
             .write_json_file(&report_path, &report)

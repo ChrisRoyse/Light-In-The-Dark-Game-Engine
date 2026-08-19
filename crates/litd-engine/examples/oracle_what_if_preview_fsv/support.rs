@@ -143,27 +143,6 @@ pub fn seed_prediction_rows(
     write_series(vault, action, &format!("{action}-{outcome}-{count}"), &rows);
 }
 
-pub fn seed_edge(
-    vault: &calyx_aster::vault::AsterVault<FixedClock>,
-    from: &str,
-    to: &str,
-    outcome: &str,
-    grounded: bool,
-) {
-    write_series(
-        vault,
-        from,
-        &format!("{from}-{to}"),
-        &[EdgeRow {
-            outcome: "edge".to_string(),
-            truth: None,
-            consequence: Some(to.to_string()),
-            consequence_outcome: outcome.to_string(),
-            grounded,
-        }],
-    );
-}
-
 pub fn fsv_root() -> PathBuf {
     std::env::var("LITD_ISSUE1197_FSV_ROOT")
         .map(PathBuf::from)

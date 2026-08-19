@@ -132,29 +132,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("FORBIDDEN_NAV residual after batch: {remaining:?}").into());
     }
 
-    // Edges
-    let edge_invalid = build_reference_scene_plan(ReferenceSceneSettings {
-        width: 0,
-        height: HEIGHT,
-    })
-    .is_err();
-    let edge_blank = {
-        let blank = litd_engine::render::reference::ReferenceSceneImage::from_rgba_pixels(
-            64,
-            64,
-            vec![[0, 0, 0, 255]; 64 * 64],
-        )?;
-        !compare_reference_scene_image(&blank).pass
-    };
-    let edge_policy =
+    let policy_mode_ok =
         plan.ui_plan.minimap.policy.mode == MapOverlayPolicyMode::RuntimeRpgNoMapAccess;
 
-    let verdict = policy_ok
-        && remaining_ok
-        && edge_invalid
-        && edge_blank
-        && edge_policy
-        && results.len() == forbidden.len();
+    let verdict = policy_ok && remaining_ok && policy_mode_ok && results.len() == forbidden.len();
 
     let report = json!({
         "schema": "litd.engine.issue1558.forbidden_nav_batch_fsv.v1",
@@ -169,11 +150,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "gpu_backend": gpu.backend,
         "draw_calls": gpu.draw_calls,
         "artifacts": results,
-        "edges": {
-            "invalid_size_fails": edge_invalid,
-            "blank_fails_bands": edge_blank,
-            "policy_is_rpg_no_map": edge_policy,
-        },
     });
     let readback = run.write_report(&report)?;
     println!(

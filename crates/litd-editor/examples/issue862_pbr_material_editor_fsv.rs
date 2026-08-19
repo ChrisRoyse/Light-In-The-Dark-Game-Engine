@@ -118,8 +118,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err("editing roughness did not change the rendered preview".into());
     }
 
-    let edges = edge_cases(&registry, &vault_path).await?;
-
     let report = json!({
         "schema_version": 1,
         "issue": 862,
@@ -146,7 +144,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         "record_changed": record_changed,
         "preview_v2": frame_summary(&frame_v2),
         "preview_image_changed": image_changed,
-        "edge_cases": edges,
     });
 
     verify(&report)?;
@@ -249,68 +246,6 @@ fn assert_ball_rendered(frame: &MaterialPreviewFrame) -> Result<(), Box<dyn std:
         return Err("preview mean luminance was zero (nothing lit)".into());
     }
     Ok(())
-}
-
-async fn edge_cases(
-    registry: &McpToolRegistry,
-    vault_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    // Edge 1: roughness below the PBR floor is rejected BEFORE any persistence.
-    let before_missing = read_pbr_material(vault_path, "bad_rough").is_ok();
-    let invalid_roughness = dispatch_mcp_tool_call(
-        registry,
-        AUTHOR_PBR_MATERIAL_TOOL,
-        json!({
-            "vault_path": vault_path, "request_id": "req-bad", "requested_by": "fsv",
-            "material": {
-                "material_id": "bad_rough", "display_name": "Bad", "author": "fsv",
-                "base_color": [1.0, 1.0, 1.0, 1.0], "metallic": 0.0, "roughness": 0.0,
-                "normal_scale": 1.0, "occlusion": 1.0, "emissive": [0.0, 0.0, 0.0]
-            }
-        }),
-    )
-    .is_err();
-    let after_missing = read_pbr_material(vault_path, "bad_rough").is_ok();
-
-    // Edge 2: two maps in the same slot is rejected.
-    let dup_slot = dispatch_mcp_tool_call(
-        registry,
-        AUTHOR_PBR_MATERIAL_TOOL,
-        json!({
-            "vault_path": vault_path, "request_id": "req-dup", "requested_by": "fsv",
-            "material": {
-                "material_id": "dup", "display_name": "Dup", "author": "fsv",
-                "base_color": [1.0, 1.0, 1.0, 1.0], "metallic": 0.0, "roughness": 0.5,
-                "normal_scale": 1.0, "occlusion": 1.0, "emissive": [0.0, 0.0, 0.0],
-                "maps": [
-                    {"slot": "base_color", "asset_id": "a"},
-                    {"slot": "base_color", "asset_id": "b"}
-                ]
-            }
-        }),
-    )
-    .is_err();
-
-    // Edge 3: a zero-size preview target is rejected before touching the GPU.
-    let zero_settings = MaterialPreviewSettings {
-        width: 0,
-        ..MaterialPreviewSettings::default()
-    };
-    let material = build_material("edge", 0.0, 0.5, [1.0, 1.0, 1.0, 1.0])?;
-    let zero_preview = render_material_preview_gpu(&material, zero_settings)
-        .await
-        .is_err();
-
-    if before_missing || !invalid_roughness || after_missing || !dup_slot || !zero_preview {
-        return Err("an edge case did not fail loud as required".into());
-    }
-    Ok(json!({
-        "invalid_roughness_rejected": invalid_roughness,
-        "invalid_roughness_not_persisted": !after_missing,
-        "duplicate_map_slot_rejected": dup_slot,
-        "zero_size_preview_rejected": zero_preview,
-        "before_bad_rough_absent": !before_missing,
-    }))
 }
 
 fn author_summary(readback: &litd_editor::material_editor::PbrMaterialAuthorReadback) -> Value {

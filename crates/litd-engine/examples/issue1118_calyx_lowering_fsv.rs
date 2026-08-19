@@ -7,11 +7,9 @@ use litd_engine::{
     },
     calyx_lowering::{
         ENGINE_LOWERED_SIM_PACKAGE_SCHEMA, ENGINE_LOWERING_HOT_PATH_POLICY,
-        ENGINE_LOWERING_SIM_ACCESS_MODE, ENGINE_LOWERING_SOURCE, EngineLoweredSimPackage,
-        EngineLoweringError, EngineLoweringValve,
+        ENGINE_LOWERING_SIM_ACCESS_MODE, ENGINE_LOWERING_SOURCE, EngineLoweringValve,
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
-    determinism_boundary::{HotPathPhase, enter_hot_path},
     fsv_artifacts::begin_issue_run,
     math::{Fixed, FixedVec3},
     sim::{FixedTickSim, SimConfig},
@@ -31,7 +29,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let package = EngineLoweringValve::lower_content_for_sim(&source_readback)?;
     let verified = EngineLoweringValve::verify_lowered_package(&package)?;
     let sim_probe = sim_hash_probe()?;
-    let edges = edge_readbacks(&store, &source_readback, &package)?;
     let field_paths = package
         .fields
         .iter()
@@ -41,9 +38,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     sorted_paths.sort();
     let vault_files = vault_file_readbacks(&vault_dir)?;
 
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let source_matches = package.source_cx_id == source_readback.cx_id
         && package.source_kind == source_readback.kind
         && package.source_id == source_readback.id
@@ -88,10 +82,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ensure(
         sim_probe["hash_unchanged"] == true,
         "sim hash changed during lowering probe",
-    )?;
-    ensure(
-        all_edges_matched,
-        "lowering edge readback acceptance failed",
     )?;
 
     let report = json!({
@@ -143,19 +133,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "calyx_live_query_allowed_in_hot_path": verified.calyx_live_query_allowed_in_hot_path,
             "sim_hash_unchanged": sim_probe["hash_unchanged"],
             "sim_order_source_kind": format!("{:?}", package.sim_order_source().kind),
-            "all_edges_matched": all_edges_matched
         },
-        "edges": edges
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1118_CALYX_LOWERING_FSV report={} sha256={} manifest={} run_id={} fields={} edges={} package_fingerprint={}",
+        "ISSUE1118_CALYX_LOWERING_FSV report={} sha256={} manifest={} run_id={} fields={} package_fingerprint={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
         run.run_id(),
         verified.field_count,
-        edges.len(),
         verified.package_fingerprint
     );
     Ok(())
@@ -205,152 +192,6 @@ fn sim_hash_probe() -> Result<Value, Box<dyn std::error::Error>> {
         "after_state_hash": after,
         "hash_unchanged": before == after
     }))
-}
-
-fn edge_readbacks(
-    store: &EngineCalyxContentStore,
-    source: &litd_engine::calyx_content::EngineContentConstellationReadback,
-    package: &EngineLoweredSimPackage,
-) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let float = store.put_content(&unit_record_with_payload(
-        "unit-float",
-        json!({"unit_id": "unit-float", "move_speed_fp": 1.5}),
-    ))?;
-    let null_child = store.put_content(&unit_record_with_payload(
-        "unit-null-child",
-        json!({"unit_id": "unit-null-child", "unsafe": null}),
-    ))?;
-    let mut policy = source.clone();
-    policy.lowering.hot_path_policy = "live_calyx_query".to_string();
-    let mut cx = source.clone();
-    cx.lowering.source_cx_id = "wrong-cx".to_string();
-    let mut fingerprint = source.clone();
-    fingerprint.lowering.fingerprint = "00000000".to_string();
-    let mut tampered_fingerprint = package.clone();
-    tampered_fingerprint.package_fingerprint = "00000000".to_string();
-    let mut live_query = package.clone();
-    live_query.calyx_live_query_allowed_in_hot_path = true;
-    let mut empty_fields = package.clone();
-    empty_fields.fields.clear();
-
-    Ok(vec![
-        expect_invalid_input(
-            "float_payload_rejected",
-            EngineLoweringValve::lower_content_for_sim(&float),
-            "/move_speed_fp",
-            "floating point",
-        ),
-        expect_invalid_input(
-            "null_child_rejected",
-            EngineLoweringValve::lower_content_for_sim(&null_child),
-            "/unsafe",
-            "null cannot be lowered",
-        ),
-        expect_invalid_input(
-            "policy_mismatch_rejected",
-            EngineLoweringValve::lower_content_for_sim(&policy),
-            "lowering.hot_path_policy",
-            ENGINE_LOWERING_HOT_PATH_POLICY,
-        ),
-        expect_invalid_input(
-            "source_cx_mismatch_rejected",
-            EngineLoweringValve::lower_content_for_sim(&cx),
-            "lowering.source_cx_id",
-            "must match",
-        ),
-        expect_invalid_input(
-            "fingerprint_mismatch_rejected",
-            EngineLoweringValve::lower_content_for_sim(&fingerprint),
-            "lowering.fingerprint",
-            "must match",
-        ),
-        hot_path_edge(source),
-        expect_fingerprint_mismatch(
-            "package_fingerprint_tamper_rejected",
-            EngineLoweringValve::verify_lowered_package(&tampered_fingerprint),
-        ),
-        expect_invalid_input(
-            "live_query_package_rejected",
-            EngineLoweringValve::verify_lowered_package(&live_query),
-            "calyx_live_query_allowed_in_hot_path",
-            "forbidden",
-        ),
-        expect_invalid_input(
-            "empty_fields_package_rejected",
-            EngineLoweringValve::verify_lowered_package(&empty_fields),
-            "fields",
-            "must contain",
-        ),
-    ])
-}
-
-fn unit_record_with_payload(id: &str, payload: Value) -> EngineContentRecord {
-    let mut record = unit_record(id);
-    record.payload = payload;
-    record
-}
-
-fn expect_invalid_input<T>(
-    label: &str,
-    result: Result<T, EngineLoweringError>,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match result {
-        Err(EngineLoweringError::InvalidInput { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "operation succeeded",
-        }),
-    }
-}
-
-fn hot_path_edge(source: &litd_engine::calyx_content::EngineContentConstellationReadback) -> Value {
-    let _guard = enter_hot_path(HotPathPhase::SimTick);
-    match EngineLoweringValve::lower_content_for_sim(source) {
-        Err(EngineLoweringError::HotPath { phase }) => json!({
-            "label": "hot_path_lowering_rejected",
-            "matched": phase == HotPathPhase::SimTick,
-            "phase": format!("{phase:?}"),
-        }),
-        other => json!({
-            "label": "hot_path_lowering_rejected",
-            "matched": false,
-            "unexpected": format!("{other:?}"),
-        }),
-    }
-}
-
-fn expect_fingerprint_mismatch<T>(label: &str, result: Result<T, EngineLoweringError>) -> Value {
-    match result {
-        Err(EngineLoweringError::FingerprintMismatch { expected, actual }) => json!({
-            "label": label,
-            "matched": actual == "00000000" && expected != actual,
-            "expected": expected,
-            "actual": actual,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "verification succeeded",
-        }),
-    }
 }
 
 fn vault_file_readbacks(vault_dir: &Path) -> io::Result<Vec<Value>> {

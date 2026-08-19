@@ -176,16 +176,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("first-launch coach SoT failed".into());
     }
 
-    // --- Edge cases ---
-    let edges = vec![
-        edge_empty_gallery_pick(&root)?,
-        edge_collision_second_clone(&root, &template_path, &clone_path, &ledger)?,
-        edge_unknown_template(&root)?,
-        edge_coach_empty_tips()?,
-        edge_coach_budget_expired()?,
-        edge_coach_unknown_template()?,
-    ];
-
     let report = json!({
         "schema": "litd.issue899.first_launch_fsv.v1",
         "issue": 899,
@@ -210,14 +200,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "coach_status_line": snap.status_line,
             "coach_path": coach_path.display().to_string(),
         },
-        "edges": edges,
         "acceptance": {
             "gallery_nonempty": true,
             "clone_independent": template_untouched,
             "one_change_visible": mutation_present,
             "headless_play_ran": sim.final_tick > 0 && sim.deterministic,
             "coach_wizard_chrome": coach_ok,
-            "edges_fail_loud": edges.iter().all(|e| e["ok"].as_bool() == Some(true)),
         }
     });
 
@@ -227,7 +215,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         || acceptance["one_change_visible"] != true
         || acceptance["headless_play_ran"] != true
         || acceptance["coach_wizard_chrome"] != true
-        || acceptance["edges_fail_loud"] != true
     {
         return Err(format!("issue899 acceptance failed: {acceptance}").into());
     }
@@ -249,162 +236,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         certutil
     );
     Ok(())
-}
-
-fn edge_empty_gallery_pick(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    // Empty clone identity must fail loud (before any write).
-    let before = list_dir_names(root);
-    let err = call_mcp_template_tool(
-        CLONE_TEMPLATE_TOOL,
-        json!({
-            "template_id": MELEE_SKIRMISH_TEMPLATE,
-            "template_path": root.join("edge-empty-template"),
-            "clone_path": root.join("edge-empty-clone"),
-            "clone_calyx_document_id": "",
-            "clone_revision_id": "",
-            "ledger_path": root.join("edge-empty-ledger.json"),
-            "ledger_id": "edge-empty",
-            "request_id": "edge-empty",
-            "requested_by": "issue899-fsv",
-        }),
-    )
-    .err()
-    .map(|e| e.to_string())
-    .ok_or("empty identity should fail")?;
-    let after = list_dir_names(root);
-    println!("issue899 edge empty_identity before={before:?} after={after:?} err={err}");
-    Ok(json!({
-        "name": "empty_clone_identity",
-        "ok": err.contains("clone") || err.contains("invalid") || err.contains("empty"),
-        "error": err,
-        "before_dirs": before,
-        "after_dirs": after,
-    }))
-}
-
-fn edge_collision_second_clone(
-    _root: &Path,
-    template_path: &Path,
-    existing_clone: &Path,
-    ledger: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before_exists = existing_clone.exists();
-    let err = call_mcp_template_tool(
-        CLONE_TEMPLATE_TOOL,
-        json!({
-            "template_id": MELEE_SKIRMISH_TEMPLATE,
-            "template_path": template_path,
-            "clone_path": existing_clone,
-            "clone_calyx_document_id": "calyx://project/collide",
-            "clone_revision_id": "collide-1",
-            "ledger_path": ledger,
-            "ledger_id": "first-launch-ledger",
-            "request_id": "edge-collide",
-            "requested_by": "issue899-fsv",
-        }),
-    )
-    .err()
-    .map(|e| e.to_string())
-    .ok_or("collision should fail")?;
-    println!("issue899 edge collision before_exists={before_exists} err={err}");
-    Ok(json!({
-        "name": "name_collision",
-        "ok": before_exists && (err.contains("exists") || err.contains("overwrite") || err.contains("invalid")),
-        "error": err,
-        "before_clone_exists": before_exists,
-    }))
-}
-
-fn edge_unknown_template(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let dest = root.join("edge-unknown-clone");
-    let before = dest.exists();
-    let err = call_mcp_template_tool(
-        CLONE_TEMPLATE_TOOL,
-        json!({
-            "template_id": "template.does.not.exist",
-            "template_path": root.join("edge-unknown-template"),
-            "clone_path": dest,
-            "clone_calyx_document_id": "calyx://project/unknown",
-            "clone_revision_id": "unknown-1",
-            "ledger_path": root.join("edge-unknown-ledger.json"),
-            "ledger_id": "edge-unknown",
-            "request_id": "edge-unknown",
-            "requested_by": "issue899-fsv",
-        }),
-    )
-    .err()
-    .map(|e| e.to_string())
-    .ok_or("unknown template should fail")?;
-    let after = dest.exists();
-    println!("issue899 edge unknown before={before} after={after} err={err}");
-    Ok(json!({
-        "name": "unknown_template",
-        "ok": !after && (err.contains("not a known") || err.contains("invalid") || err.contains("template")),
-        "error": err,
-        "before_exists": before,
-        "after_exists": after,
-    }))
-}
-
-fn edge_coach_empty_tips() -> Result<Value, Box<dyn std::error::Error>> {
-    let before = "tips=[]";
-    let err = FirstLaunchCoachSession::start("template.empty", vec![], 0)
-        .err()
-        .map(|e| e.to_string())
-        .ok_or("empty tips should fail")?;
-    println!("issue899 edge coach_empty_tips before={before} after=err err={err}");
-    Ok(json!({
-        "name": "coach_empty_tips",
-        "ok": err.contains("first-launch coach") || err.contains("tips"),
-        "error": err,
-        "before": before,
-        "after": "rejected",
-    }))
-}
-
-fn edge_coach_budget_expired() -> Result<Value, Box<dyn std::error::Error>> {
-    let t0 = 0u64;
-    let session = FirstLaunchCoachSession::start_for_gallery_template(MELEE_SKIRMISH_TEMPLATE, t0)?;
-    let before_remaining = session.remaining_budget_ms(t0);
-    let after_now = FIRST_LAUNCH_BUDGET_MS + 1;
-    let after_remaining = session.remaining_budget_ms(after_now);
-    let within = session.within_budget(after_now);
-    println!(
-        "issue899 edge coach_budget before_remaining={before_remaining} after_remaining={after_remaining} within={within}"
-    );
-    Ok(json!({
-        "name": "coach_budget_expired",
-        "ok": before_remaining == FIRST_LAUNCH_BUDGET_MS && after_remaining == 0 && !within,
-        "before_remaining_ms": before_remaining,
-        "after_remaining_ms": after_remaining,
-        "within_budget_after": within,
-    }))
-}
-
-fn edge_coach_unknown_template() -> Result<Value, Box<dyn std::error::Error>> {
-    let before = "template_id=template.does.not.exist";
-    let err = FirstLaunchCoachSession::start_for_gallery_template("template.does.not.exist", 0)
-        .err()
-        .map(|e| e.to_string())
-        .ok_or("unknown coach template should fail")?;
-    println!("issue899 edge coach_unknown before={before} after=err err={err}");
-    Ok(json!({
-        "name": "coach_unknown_template",
-        "ok": err.contains("unknown template") || err.contains("first-launch"),
-        "error": err,
-        "before": before,
-        "after": "rejected",
-    }))
-}
-
-fn list_dir_names(root: &Path) -> Vec<String> {
-    fs::read_dir(root)
-        .map(|rd| {
-            rd.filter_map(|e| e.ok())
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 fn certutil_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {

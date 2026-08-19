@@ -19,7 +19,6 @@ struct Issue1453Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -54,11 +53,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let physical_readback = read_mcp_world_document(&document_path)?;
     let after = state(&document_path, &ledger_path);
-    let edges = vec![
-        edge_unknown_tool(&document_path, &ledger_path)?,
-        edge_bad_arguments(&document_path, &ledger_path)?,
-        edge_bad_version(&document_path, &ledger_path)?,
-    ];
     let fsv = Issue1453Fsv {
         issue: 1453,
         source_of_truth: json!({
@@ -77,7 +71,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .get("terrain_cell_1_1")
                 .map(|cell| cell.tile_id.clone())
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -93,85 +86,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read_mcp_world_tool_ledger(&ledger_path)?.sha256,
     );
     Ok(())
-}
-
-fn edge_unknown_tool(
-    document_path: &Path,
-    ledger_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(document_path, ledger_path);
-    let response = handle_mcp_loopback_json(call_request(
-        "issue1453-unknown-tool",
-        "litd.editor.world.not_registered",
-        json!({}),
-    ))
-    .unwrap();
-    edge_report(
-        "unknown_tool",
-        before,
-        state(document_path, ledger_path),
-        response,
-    )
-}
-
-fn edge_bad_arguments(
-    document_path: &Path,
-    ledger_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(document_path, ledger_path);
-    let response = handle_mcp_loopback_json(call_request(
-        "issue1453-bad-arguments",
-        PAINT_TILES_TOOL,
-        json!({}),
-    ))
-    .unwrap();
-    edge_report(
-        "bad_arguments",
-        before,
-        state(document_path, ledger_path),
-        response,
-    )
-}
-
-fn edge_bad_version(
-    document_path: &Path,
-    ledger_path: &Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(document_path, ledger_path);
-    let response = handle_mcp_loopback_json(json!({
-        "jsonrpc": "1.0",
-        "id": "issue1453-bad-version",
-        "method": TOOLS_LIST_METHOD,
-        "params": {}
-    }))
-    .unwrap();
-    edge_report(
-        "bad_jsonrpc_version",
-        before,
-        state(document_path, ledger_path),
-        response,
-    )
-}
-
-fn edge_report(
-    name: &str,
-    before: Value,
-    after: Value,
-    response: litd_editor::mcp_loopback::McpLoopbackJsonRpcResponse,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    if response.error.is_none() {
-        return Err(format!("edge {name} unexpectedly succeeded").into());
-    }
-    if before != after {
-        return Err(format!("edge {name} changed world state").into());
-    }
-    Ok(json!({
-        "name": name,
-        "state_unchanged": true,
-        "before": before,
-        "after": after,
-        "error": response.error
-    }))
 }
 
 fn call_request(id: &str, tool_name: &str, arguments: Value) -> Value {

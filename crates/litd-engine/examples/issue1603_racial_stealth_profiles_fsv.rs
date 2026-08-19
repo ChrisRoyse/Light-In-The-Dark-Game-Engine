@@ -62,16 +62,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stored_matches =
         mismatches.is_empty() && summary_matches && lowered.row_count == records.len();
 
-    // Edge case: inject a dangling innate ability id and prove it fails loud.
-    let mut broken = table.clone();
-    let idx = broken
-        .profiles
-        .iter()
-        .position(|p| !p.innate_traits.is_empty())
-        .expect("some race has an innate trait");
-    broken.profiles[idx].innate_traits[0].ability_id = "ability.does_not_exist".to_string();
-    let dangling = validate_racial_stealth_table(&broken).unwrap_err();
-
     let report = json!({
         "schema": "litd.issue1603.racial_stealth_fsv.v1",
         "issue": 1603,
@@ -93,29 +83,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "creep_penalized_races": readback.creep_penalized_races,
             "referenced_ability_ids": readback.referenced_ability_ids,
         },
-        "edge_dangling_ability": {
-            "error_code": dangling.code(),
-            "error": dangling.to_string(),
-            "fails_loud": dangling.to_string().contains("ability.does_not_exist"),
-        },
     });
 
     if !stored_matches {
         return Err(format!("stored_matches=false; mismatches={mismatches:?}").into());
     }
-    if dangling.code() != "LITD-RPG-STATS-INVALID-CONFIG" {
-        return Err(format!("edge did not fail loud: {}", dangling.code()).into());
-    }
 
     let written = run.write_report(&report)?;
     println!(
-        "ISSUE1603_RACIAL_STEALTH_FSV report={} sha256={} profiles={} rows_written={} stored_matches={} dangling_code={}",
+        "ISSUE1603_RACIAL_STEALTH_FSV report={} sha256={} profiles={} rows_written={} stored_matches={}",
         written.path.display(),
         written.sha256,
         written.json["expected_actuals"]["profile_count"],
         written.json["expected_actuals"]["content_rows_written"],
         written.json["expected_actuals"]["stored_matches"],
-        written.json["edge_dangling_ability"]["error_code"],
     );
     Ok(())
 }

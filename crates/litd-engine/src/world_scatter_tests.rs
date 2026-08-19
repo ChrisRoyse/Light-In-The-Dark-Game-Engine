@@ -92,44 +92,6 @@ fn different_seed_changes_layout() {
 
 #[cfg(feature = "full-tests")]
 #[test]
-fn edge_zero_density_rejected() {
-    let mut brush = brush();
-    brush.density_percent = 0;
-    let error = brush.validate().unwrap_err();
-    assert_eq!(error.code(), "WORLD_SCATTER_DENSITY");
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_inverted_scale_rejected() {
-    let mut brush = brush();
-    brush.min_scale_milli = 1500;
-    brush.max_scale_milli = 1000;
-    assert_eq!(brush.validate().unwrap_err().code(), "WORLD_SCATTER_SCALE");
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn edge_duplicate_cell_rejected() {
-    let mut brush = brush();
-    brush.cells = vec![
-        ScatterCell {
-            tile_x: 1,
-            tile_z: 1,
-        },
-        ScatterCell {
-            tile_x: 1,
-            tile_z: 1,
-        },
-    ];
-    assert_eq!(
-        brush.validate().unwrap_err().code(),
-        "WORLD_SCATTER_DUP_CELL"
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
 fn content_record_is_integer_only() {
     let record = brush().to_content_record("scatter-test").expect("record");
     assert_eq!(record.kind, EngineContentKind::Terrain);

@@ -37,9 +37,6 @@ fn main() -> Result<(), EngineError> {
     )?;
 
     let happy = happy_path(&store_root, &cue)?;
-    let edge_over_cap = edge_over_cap(&cue)?;
-    let edge_death = edge_death_after_advance(&store_root, &cue)?;
-    let edge_invalid = edge_invalid_position(&cue)?;
 
     let report_path = root.join("vfx-render-event-fsv-readback.json");
     let report = json!({
@@ -58,11 +55,6 @@ fn main() -> Result<(), EngineError> {
             "object_state": object_state(&stored.object_path)
         },
         "happy_path": happy,
-        "edges": {
-            "over_cap_drop": edge_over_cap,
-            "death_event_after_sim_advance": edge_death,
-            "invalid_position": edge_invalid
-        }
     });
     let bytes =
         serde_json::to_vec_pretty(&report).map_err(|error| EngineError::SerializationFailed {
@@ -141,87 +133,6 @@ fn happy_path(root: &Path, cue: &VfxRenderCue) -> Result<serde_json::Value, Engi
         "vfx_on_final_hash": format!("{on_final:016X}"),
         "vfx_off_final_hash": format!("{off_final:016X}"),
         "hash_identical": on_final == off_final
-    }))
-}
-
-fn edge_over_cap(cue: &VfxRenderCue) -> Result<serde_json::Value, EngineError> {
-    let snapshot = SimSnapshot::capture(&seeded_sim(752));
-    let mut queue = VfxRenderEventQueue::new(1)?;
-    let before = queue_state(&queue);
-    let first = queue.enqueue(VfxRenderEvent::from_snapshot(
-        &snapshot,
-        VfxRenderEventKind::SpellCue,
-        "event.issue751.cap.first",
-        cue.clone(),
-        Vec3::ZERO,
-        None,
-    )?)?;
-    let second = queue.enqueue(VfxRenderEvent::from_snapshot(
-        &snapshot,
-        VfxRenderEventKind::SpellCue,
-        "event.issue751.cap.second",
-        cue.clone(),
-        Vec3::new(1.0, 0.0, 0.0),
-        None,
-    )?)?;
-    let after = queue_state(&queue);
-    Ok(json!({
-        "before": before,
-        "first": first,
-        "second": second,
-        "after": after
-    }))
-}
-
-fn edge_death_after_advance(
-    root: &Path,
-    cue: &VfxRenderCue,
-) -> Result<serde_json::Value, EngineError> {
-    let mut sim = seeded_sim(753);
-    let body = sim.spawn_body(v(2, 0, 0), v(1, 0, 0), FixedVec3::ZERO)?;
-    let snapshot = SimSnapshot::capture(&sim);
-    let event = VfxRenderEvent::from_snapshot(
-        &snapshot,
-        VfxRenderEventKind::Death,
-        "event.issue751.death",
-        cue.clone(),
-        Vec3::new(2.0, 0.0, 0.0),
-        Some(body),
-    )?;
-    let mut queue = VfxRenderEventQueue::new(2)?;
-    let before = queue_state(&queue);
-    queue.enqueue(event)?;
-    let after_enqueue = queue_state(&queue);
-    let sim_after_advance = sim.run_ticks(3)?.state_hash;
-    let drain = queue.drain();
-    let resolved = resolve_render_event_effect(root, &drain.events[0])?;
-    Ok(json!({
-        "before": before,
-        "after_enqueue": after_enqueue,
-        "after_drain": queue_state(&queue),
-        "event_source_hash": format!("{:016X}", resolved.event.source_state_hash),
-        "sim_hash_after_advance": format!("{sim_after_advance:016X}"),
-        "source_body_id": resolved.event.source_body_id,
-        "resolved_kind": resolved.event.kind,
-        "resolved_effect": resolved.cue_resolution.effect_readback.effect.effect_id
-    }))
-}
-
-fn edge_invalid_position(cue: &VfxRenderCue) -> Result<serde_json::Value, EngineError> {
-    let snapshot = SimSnapshot::capture(&seeded_sim(754));
-    let before = json!({ "attempted_world_position": "NaN,0,0" });
-    let result = VfxRenderEvent::from_snapshot(
-        &snapshot,
-        VfxRenderEventKind::Spawn,
-        "event.issue751.invalid",
-        cue.clone(),
-        Vec3::new(f32::NAN, 0.0, 0.0),
-        None,
-    );
-    Ok(json!({
-        "before": before,
-        "after": { "queue_mutated": false },
-        "result": error_result(result)
     }))
 }
 

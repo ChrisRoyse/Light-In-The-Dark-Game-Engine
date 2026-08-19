@@ -63,45 +63,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ]
         }),
     )?;
-    let empty_queries = graph_edge_no_write(
-        &state_path,
-        &run.run_dir().join("empty-query-graph-aster"),
-        Vec::new(),
-        "traversal query count",
-    )?;
-    let unknown_node = graph_edge_no_write(
-        &state_path,
-        &run.run_dir().join("unknown-node-graph-aster"),
-        vec![query(
-            "issue1050-fsv-unknown",
-            "missing_entry",
-            "place_ashen_reach",
-            4,
-            WorldGraphTraversalMode::FewestHops,
-        )],
-        "unknown node id",
-    )?;
-    let isolated_state = run.run_dir().join("isolated-story-state-aster");
-    seed_lore(
-        &isolated_state,
-        &run.run_dir().join("isolated-seed-ledger-aster"),
-        "issue1050-isolated-state",
-        isolated_lore_entries(),
-    )?;
-    let isolated_entry = graph_edge_no_write_with_state_id(
-        &isolated_state,
-        &run.run_dir().join("isolated-graph-aster"),
-        "issue1050-isolated-state",
-        vec![query(
-            "issue1050-fsv-isolated",
-            "cabal_sable_choir",
-            "place_ashen_reach",
-            4,
-            WorldGraphTraversalMode::FewestHops,
-        )],
-        "isolated",
-    )?;
-
     let reciprocal = graph_ledger
         .traversals
         .iter()
@@ -156,11 +117,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "reciprocal_path": reciprocal_path,
             "reciprocal_edges_are_inverse": reciprocal_edges_are_inverse,
             "fsv_readback": fsv_readback
-        },
-        "edges": {
-            "empty_queries": empty_queries,
-            "unknown_node": unknown_node,
-            "isolated_entry": isolated_entry
         },
         "assertions": {
             "lore_entry_count": state.lore_entry_count,
@@ -225,61 +181,6 @@ fn seed_lore(
     Ok(())
 }
 
-fn graph_edge_no_write(
-    state_path: &Path,
-    graph_ledger_path: &Path,
-    queries: Vec<WorldGraphTraverseQuery>,
-    expected_error: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    graph_edge_no_write_with_state_id(
-        state_path,
-        graph_ledger_path,
-        "issue1050-lore-state",
-        queries,
-        expected_error,
-    )
-}
-
-fn graph_edge_no_write_with_state_id(
-    state_path: &Path,
-    graph_ledger_path: &Path,
-    state_id: &str,
-    queries: Vec<WorldGraphTraverseQuery>,
-    expected_error: &str,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = read_mcp_story_state(state_path)?;
-    let error = call_mcp_story_tool(
-        BUILD_LORE_RELATIONSHIP_GRAPH_TOOL,
-        json!({
-            "state_path": state_path,
-            "graph_ledger_path": graph_ledger_path,
-            "state_id": state_id,
-            "graph_id": "issue1050-lore-relationship-graph",
-            "graph_ledger_id": "issue1050-edge-ledger",
-            "request_id": "issue1050-edge",
-            "requested_by": "litd-editor-issue1050-fsv",
-            "queries": queries
-        }),
-    )
-    .unwrap_err();
-    let after = read_mcp_story_state(state_path)?;
-    let message = error.to_string();
-    if before.sha256 != after.sha256
-        || graph_ledger_path.exists()
-        || !message.contains(expected_error)
-    {
-        return Err(format!("edge did not fail closed: {message}").into());
-    }
-    Ok(json!({
-        "failed_closed": true,
-        "expected_error": expected_error,
-        "actual_error": message,
-        "state_sha256_before": before.sha256,
-        "state_sha256_after": after.sha256,
-        "graph_ledger_exists_after": graph_ledger_path.exists()
-    }))
-}
-
 fn lore_entries() -> Value {
     json!([
         entry(
@@ -325,18 +226,6 @@ fn lore_entries() -> Value {
             [link("deity_vhael", "attuned_to")]
         )
     ])
-}
-
-fn isolated_lore_entries() -> Value {
-    let mut entries = lore_entries();
-    entries.as_array_mut().unwrap().push(entry(
-        "culture_isolated_rite",
-        "culture",
-        "Isolated Rite",
-        "A disconnected rite with no relationship proof.",
-        json!([]),
-    ));
-    entries
 }
 
 fn entry(

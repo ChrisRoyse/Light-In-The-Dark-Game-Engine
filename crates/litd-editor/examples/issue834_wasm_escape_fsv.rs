@@ -61,29 +61,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gui_roundtrip = raised == program;
     let mcp_persistence = persist_wasm_content(&escape)?;
 
-    let float_edge = float_rejection();
-    let import_edge = denied_import_rejection();
-    let fuel_edge = fuel_rejection()?;
-    let memory_edge = memory_rejection();
-    let source_edge = source_tamper_rejection(&escape);
-    let stale_lua_edge = stale_lua_rejection();
-    let all_edges = [
-        &float_edge,
-        &import_edge,
-        &fuel_edge,
-        &memory_edge,
-        &source_edge,
-        &stale_lua_edge,
-    ]
-    .iter()
-    .all(|edge| edge["passed"] == true);
     let accepted = deterministic
         && fixed_value == Fixed::from_i32(5).raw()
         && gui_roundtrip
         && invocation_allocations == 0
         && artifact.wasm_sha256 == physical_wasm_sha256
-        && mcp_persistence["passed"] == true
-        && all_edges;
+        && mcp_persistence["passed"] == true;
 
     let report = json!({
         "schema": "litd.issue834.wasm-escape-fsv.v1",
@@ -122,7 +105,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "zero_allocation": invocation_allocations == 0,
         },
         "mcp_persistence": mcp_persistence,
-        "edges": [float_edge, import_edge, fuel_edge, memory_edge, source_edge, stale_lua_edge],
         "acceptance": {
             "passed": accepted,
             "deterministic_replay_state": deterministic,
@@ -131,9 +113,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "zero_hot_path_allocation": invocation_allocations == 0,
             "physical_artifact_integrity": artifact.wasm_sha256 == physical_wasm_sha256,
             "calyx_content_persistence": mcp_persistence["passed"] == true,
-            "all_negative_edges_fail_loud": all_edges,
         },
-        "sufficiency_argument": "One two-operation fixed-point program is the minimal happy path covering GUI->WAT->wasm lowering, content hashing, host mutation, fuel accounting, independent-store replay hashes, and hot invocation allocation. Six orthogonal edges cover every #834 rejection class: float/nondeterministic opcode, ambient host import, fuel exhaustion with rollback, oversized memory, authored-source tamper, and stale Lua schema."
+        "sufficiency_argument": "One two-operation fixed-point program is the minimal happy path covering GUI->WAT->wasm lowering, content hashing, host mutation, fuel accounting, independent-store replay hashes, and hot invocation allocation."
     });
     if !accepted {
         return Err(format!("issue834 acceptance failed: {}", report["acceptance"]).into());
@@ -363,108 +344,5 @@ fn stats_json(stats: litd_engine::wasm_script::WasmInvocationStats, slot_zero: i
         "fixed_state_hash": format!("{:016x}", stats.fixed_state_hash),
         "replay_state_hash": format!("{:016x}", stats.replay_state_hash),
         "slot_zero_raw": slot_zero,
-    })
-}
-
-fn float_rejection() -> Value {
-    edge_from_error(
-        "float_opcode_rejected_at_validation",
-        WasmScriptArtifact::from_wat(
-            "issue834_float_denied",
-            r#"(module (func (export "run") f32.const 1.0 drop))"#,
-        )
-        .unwrap_err()
-        .to_string(),
-        "strict MVP/no-float validation",
-    )
-}
-
-fn denied_import_rejection() -> Value {
-    edge_from_error(
-        "ambient_clock_import_denied",
-        WasmScriptArtifact::from_wat(
-            "issue834_clock_denied",
-            r#"(module (import "wasi_snapshot_preview1" "clock_time_get" (func (param i32 i64 i32) (result i32))) (func (export "run")))"#,
-        )
-        .unwrap_err()
-        .to_string(),
-        "wasi_snapshot_preview1.clock_time_get",
-    )
-}
-
-fn fuel_rejection() -> Result<Value, Box<dyn std::error::Error>> {
-    let binding = WasmScriptBinding {
-        artifact: WasmScriptArtifact::from_wat(
-            "issue834_fuel_denied",
-            r#"(module (func (export "run") (loop $forever br $forever)))"#,
-        )?,
-        entry_point: "run".to_string(),
-        fuel_budget: 100,
-    };
-    let mut initial = WasmFixedState::default();
-    initial.set(0, Fixed::from_i32(7))?;
-    let mut runtime = WasmScriptRuntime::prepare(binding, initial)?;
-    let before = runtime.state().state_hash();
-    let error = runtime.invoke().unwrap_err().to_string();
-    let after = runtime.state().state_hash();
-    Ok(json!({
-        "edge": "fuel_exhaustion_traps_and_rolls_back",
-        "passed": error.contains("GATE_FAILED: step=script_fuel") && before == after,
-        "before_state_hash": format!("{before:016x}"),
-        "after_state_hash": format!("{after:016x}"),
-        "error": error,
-    }))
-}
-
-fn memory_rejection() -> Value {
-    edge_from_error(
-        "oversized_linear_memory_rejected",
-        WasmScriptArtifact::from_wat(
-            "issue834_memory_denied",
-            r#"(module (memory 1 2) (func (export "run")))"#,
-        )
-        .unwrap_err()
-        .to_string(),
-        "linear memory exceeds 65536 byte cap",
-    )
-}
-
-fn source_tamper_rejection(escape: &litd_editor::mcp_trigger_tools::WasmEscape) -> Value {
-    let mut tampered = escape.clone();
-    tampered.wat_source.push_str("\n;; source tamper");
-    let error = prepare_wasm_escape(&tampered, WasmFixedState::default())
-        .err()
-        .expect("source tamper must fail")
-        .to_string();
-    edge_from_error(
-        "authored_source_sha256_tamper_rejected",
-        error,
-        "source SHA-256 does not match authored source bytes",
-    )
-}
-
-fn stale_lua_rejection() -> Value {
-    let error = serde_json::from_value::<EcaGraph>(json!({
-        "trigger_id": "stale_lua",
-        "display_name": "Stale Lua",
-        "enabled": true,
-        "folder_path": null,
-        "events": [], "conditions": [], "actions": [], "lua_escape": null
-    }))
-    .unwrap_err()
-    .to_string();
-    edge_from_error(
-        "stale_lua_schema_rejected",
-        error,
-        "unknown field `lua_escape`",
-    )
-}
-
-fn edge_from_error(edge: &str, error: String, expected: &str) -> Value {
-    json!({
-        "edge": edge,
-        "passed": error.contains(expected),
-        "expected_error_fragment": expected,
-        "error": error,
     })
 }

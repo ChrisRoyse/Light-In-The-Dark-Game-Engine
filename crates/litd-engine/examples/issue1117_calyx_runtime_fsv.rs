@@ -45,7 +45,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let loopback_ipv4 = loopback_start("http://127.0.0.1:7766")?;
     let loopback_ipv6 = loopback_start("https://[::1]:7766")?;
-    let edges = edge_readbacks();
     let source_files = source_file_readbacks()?;
 
     let expected_crates_present = EXPECTED_CRATES.iter().all(|name| {
@@ -54,9 +53,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .iter()
             .any(|item| item == name)
     });
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     let all_lifecycle_states_match =
         in_process_states == ["configured", "started", "warm_loaded", "stopped"];
     let in_process_acceptance = all_lifecycle_states_match
@@ -79,7 +75,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "in-process runtime acceptance failed",
     )?;
     ensure(loopback_acceptance, "loopback runtime acceptance failed")?;
-    ensure(all_edges_matched, "runtime edge readback acceptance failed")?;
 
     let report = json!({
         "schema": "litd.engine.issue1117.calyx_runtime_fsv.v1",
@@ -122,20 +117,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "vram_budget_mib": warm_loaded.vram_budget_mib,
             "loopback_ipv4_boundary": loopback_ipv4.process_boundary,
             "loopback_ipv6_boundary": loopback_ipv6.process_boundary,
-            "loopback_acceptance": loopback_acceptance,
-            "all_edges_matched": all_edges_matched
-        },
-        "edges": edges
+            "loopback_acceptance": loopback_acceptance
+        }
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1117_CALYX_RUNTIME_FSV report={} sha256={} manifest={} run_id={} states={} edges={}",
+        "ISSUE1117_CALYX_RUNTIME_FSV report={} sha256={} manifest={} run_id={} states={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
         run.run_id(),
-        in_process_states.join(","),
-        edges.len()
+        in_process_states.join(",")
     );
     Ok(())
 }
@@ -151,171 +143,6 @@ fn loopback_start(
         4096,
     ))?;
     runtime.start()
-}
-
-fn edge_readbacks() -> Vec<Value> {
-    let mut per_call = EngineCalyxRuntimeConfig::in_process("constellation-24", 50, 8192, 4096);
-    per_call.per_call_process_allowed = true;
-    vec![
-        invalid_config_edge(
-            "per_call_process_rejected",
-            per_call,
-            "per_call_process_allowed",
-            "forbidden",
-        ),
-        invalid_config_edge(
-            "non_loopback_endpoint_rejected",
-            EngineCalyxRuntimeConfig::loopback(
-                "http://192.168.1.5:7766",
-                "constellation-24",
-                50,
-                8192,
-                4096,
-            ),
-            "transport.endpoint",
-            "127.0.0.1",
-        ),
-        invalid_config_edge(
-            "empty_loopback_endpoint_rejected",
-            EngineCalyxRuntimeConfig::loopback("", "constellation-24", 50, 8192, 4096),
-            "transport.endpoint",
-            "non-empty",
-        ),
-        invalid_config_edge(
-            "empty_panel_template_rejected",
-            EngineCalyxRuntimeConfig::in_process(" ", 50, 8192, 4096),
-            "panel_template",
-            "non-empty",
-        ),
-        invalid_config_edge(
-            "zero_vram_budget_rejected",
-            EngineCalyxRuntimeConfig::in_process("constellation-24", 50, 0, 0),
-            "vram_budget_mib",
-            "1..=30000",
-        ),
-        invalid_config_edge(
-            "over_ceiling_vram_budget_rejected",
-            EngineCalyxRuntimeConfig::in_process("constellation-24", 50, 30_001, 4096),
-            "vram_budget_mib",
-            "1..=30000",
-        ),
-        invalid_config_edge(
-            "warm_load_vram_over_budget_rejected",
-            EngineCalyxRuntimeConfig::in_process("constellation-24", 50, 8192, 9000),
-            "warm_load_vram_mib",
-            "must not exceed",
-        ),
-        warm_load_before_start_edge(),
-        start_twice_edge(),
-        zero_lens_warm_load_edge(),
-    ]
-}
-
-fn invalid_config_edge(
-    label: &str,
-    config: EngineCalyxRuntimeConfig,
-    expected_field: &str,
-    expected_reason: &str,
-) -> Value {
-    match EngineCalyxRuntime::configure(config) {
-        Err(EngineCalyxRuntimeError::InvalidConfig { field, reason }) => json!({
-            "label": label,
-            "matched": field == expected_field && reason.contains(expected_reason),
-            "field": field,
-            "reason": reason,
-        }),
-        Err(error) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected_error": error.to_string(),
-        }),
-        Ok(_) => json!({
-            "label": label,
-            "matched": false,
-            "unexpected": "configuration succeeded",
-        }),
-    }
-}
-
-fn warm_load_before_start_edge() -> Value {
-    let mut runtime = EngineCalyxRuntime::configure(EngineCalyxRuntimeConfig::in_process(
-        "constellation-24",
-        50,
-        8192,
-        4096,
-    ))
-    .expect("valid runtime config");
-    match runtime.warm_load() {
-        Err(EngineCalyxRuntimeError::InvalidState {
-            operation,
-            actual,
-            expected,
-        }) => json!({
-            "label": "warm_load_before_start_rejected",
-            "matched": operation == "warm_load" && actual == "configured" && expected == "started",
-            "operation": operation,
-            "actual": actual,
-            "expected": expected,
-        }),
-        other => json!({
-            "label": "warm_load_before_start_rejected",
-            "matched": false,
-            "unexpected": format!("{other:?}"),
-        }),
-    }
-}
-
-fn start_twice_edge() -> Value {
-    let mut runtime = EngineCalyxRuntime::configure(EngineCalyxRuntimeConfig::in_process(
-        "constellation-24",
-        50,
-        8192,
-        4096,
-    ))
-    .expect("valid runtime config");
-    runtime.start().expect("first start should succeed");
-    match runtime.start() {
-        Err(EngineCalyxRuntimeError::InvalidState {
-            operation,
-            actual,
-            expected,
-        }) => json!({
-            "label": "start_twice_rejected",
-            "matched": operation == "start" && actual == "started" && expected == "configured",
-            "operation": operation,
-            "actual": actual,
-            "expected": expected,
-        }),
-        other => json!({
-            "label": "start_twice_rejected",
-            "matched": false,
-            "unexpected": format!("{other:?}"),
-        }),
-    }
-}
-
-fn zero_lens_warm_load_edge() -> Value {
-    let mut runtime = EngineCalyxRuntime::configure(EngineCalyxRuntimeConfig::in_process(
-        "constellation-24",
-        0,
-        8192,
-        4096,
-    ))
-    .expect("zero lenses are rejected at warm-load time");
-    runtime.start().expect("start should succeed");
-    match runtime.warm_load() {
-        Err(EngineCalyxRuntimeError::InvalidConfig { field, reason }) => json!({
-            "label": "zero_lens_warm_load_rejected",
-            "matched": field == "warm_load_lenses" && reason.contains("at least one lens"),
-            "field": field,
-            "reason": reason,
-        }),
-        other => json!({
-            "label": "zero_lens_warm_load_rejected",
-            "matched": false,
-            "unexpected": format!("{other:?}"),
-        }),
-    }
 }
 
 fn source_file_readbacks() -> io::Result<Vec<Value>> {

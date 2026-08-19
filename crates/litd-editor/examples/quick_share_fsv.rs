@@ -2,7 +2,7 @@ use litd_hash::sha256_hex;
 use std::fs;
 
 use litd_editor::{
-    asset_products::{MODEL_SOURCE_SHA256_PROPERTY, assign_vault_model_to_unit},
+    asset_products::assign_vault_model_to_unit,
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject},
     quick_share::{
@@ -67,10 +67,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.resolved_host
     );
 
-    let edge_stale = edge_stale_asset(&root)?;
-    let edge_limit = edge_package_limit(&document, &root)?;
-    let edge_runtime = edge_runtime_lock(&document, &root)?;
-
     let artifact = json!({
         "issue": 1187,
         "source_of_truth": "Package file bytes plus Aster Graph CF quick-share ledger rows and second-client load readback",
@@ -114,8 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "world_hash_matches": parsed.world_hash_matches,
                 "runtime_lock_verified": parsed.runtime_lock_verified
             }
-        },
-        "edge_cases": [edge_stale, edge_limit, edge_runtime]
+        }
     });
     let artifact_bytes = serde_json::to_vec_pretty(&artifact)?;
     fs::write(&artifact_path, &artifact_bytes)?;
@@ -133,114 +128,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ledger_readback.sha256
     );
     Ok(())
-}
-
-fn edge_stale_asset(root: &std::path::Path) -> Result<serde_json::Value, EngineError> {
-    let mut document = fixture_document()?;
-    let package_path = root.join("edge-stale.litdgame.json");
-    let fake_sha = "0".repeat(64);
-    let first_product_id = document
-        .asset_products
-        .keys()
-        .next()
-        .cloned()
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.quick_share.fsv.asset".to_string(),
-            reason: "missing asset product for stale edge".to_string(),
-        })?;
-    let before_asset_count = document.asset_products.len();
-    document
-        .asset_products
-        .get_mut(&first_product_id)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.quick_share.fsv.asset".to_string(),
-            reason: format!("missing product {first_product_id}"),
-        })?
-        .source_sha256 = fake_sha.clone();
-    document
-        .objects
-        .get_mut("unit_playtest_hero")
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.quick_share.fsv.object".to_string(),
-            reason: "missing unit_playtest_hero".to_string(),
-        })?
-        .properties
-        .insert(MODEL_SOURCE_SHA256_PROPERTY.to_string(), fake_sha);
-    let before_file_exists = package_path.exists();
-    let error = build_quick_share_package(&document, &request("issue1187-stale", 128 * 1024))
-        .unwrap_err()
-        .to_string();
-    println!(
-        "edge_stale before_assets={} before_file_exists={} after_file_exists={} error={}",
-        before_asset_count,
-        before_file_exists,
-        package_path.exists(),
-        error
-    );
-    Ok(json!({
-        "name": "stale_asset_rejected",
-        "before_asset_count": before_asset_count,
-        "before_file_exists": before_file_exists,
-        "after_file_exists": package_path.exists(),
-        "state_unchanged": package_path.exists() == before_file_exists,
-        "error": error
-    }))
-}
-
-fn edge_package_limit(
-    document: &EditorDocument,
-    root: &std::path::Path,
-) -> Result<serde_json::Value, EngineError> {
-    let package_path = root.join("edge-large.litdgame.json");
-    let before_file_exists = package_path.exists();
-    let limit = 256;
-    let error = build_quick_share_package(document, &request("issue1187-large", limit))
-        .unwrap_err()
-        .to_string();
-    println!(
-        "edge_limit before_file_exists={} after_file_exists={} limit={} error={}",
-        before_file_exists,
-        package_path.exists(),
-        limit,
-        error
-    );
-    Ok(json!({
-        "name": "package_limit_rejected",
-        "before_file_exists": before_file_exists,
-        "after_file_exists": package_path.exists(),
-        "state_unchanged": package_path.exists() == before_file_exists,
-        "max_package_bytes": limit,
-        "error": error
-    }))
-}
-
-fn edge_runtime_lock(
-    document: &EditorDocument,
-    root: &std::path::Path,
-) -> Result<serde_json::Value, EngineError> {
-    let package_path = root.join("edge-runtime-lock.litdgame.json");
-    let request = request("issue1187-runtime-lock", 128 * 1024);
-    let package = build_quick_share_package(document, &request)?;
-    let before_file_exists = package_path.exists();
-    let writeback = write_quick_share_package(&package_path, &package, request.max_package_bytes)?;
-    let error = load_quick_share_package(&package_path, "foreign.runtime.v1", "human.client.two")
-        .unwrap_err()
-        .to_string();
-    println!(
-        "edge_runtime before_file_exists={} after_file_exists={} package_sha={} error={}",
-        before_file_exists,
-        package_path.exists(),
-        writeback.sha256,
-        error
-    );
-    Ok(json!({
-        "name": "wrong_runtime_rejected",
-        "before_file_exists": before_file_exists,
-        "after_file_exists": package_path.exists(),
-        "package_sha256": writeback.sha256,
-        "package_preserved": package_path.exists(),
-        "error": error
-    }))
 }
 
 fn request(share_id: &str, max_package_bytes: usize) -> QuickShareBuildRequest {

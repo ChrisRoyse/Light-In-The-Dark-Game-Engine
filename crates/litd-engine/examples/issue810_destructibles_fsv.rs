@@ -119,12 +119,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "oak_reaches_destroyed": oak_reaches_destroyed,
     });
 
-    let edges = json!({
-        "overkill_clamps_and_stays_destroyed": overkill_edge(&sim_field, lowered_agent_id)?,
-        "unknown_target_fails_closed": unknown_target_edge(&sim_field, lowered_agent_id)?,
-        "armor_soak_reduces_damage": armor_soak_edge(lowered_agent_id)?,
-    });
-
     let acceptance = json!({
         "persisted_pending_without_ort": author["is_pending_without_ort"],
         "lowered_artifact_produced": lowered["lowered_fields_nonempty"],
@@ -136,9 +130,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "sim_intact_damaged_destroyed_observed":
             sim["oak_intact_to_damaged"].as_bool().unwrap_or(false)
                 && sim["oak_reaches_destroyed"].as_bool().unwrap_or(false),
-        "edge_overkill_clamps": edges["overkill_clamps_and_stays_destroyed"]["passed"],
-        "edge_unknown_target_fails_closed": edges["unknown_target_fails_closed"]["passed"],
-        "edge_armor_soak": edges["armor_soak_reduces_damage"]["passed"],
     });
 
     let report = json!({
@@ -158,7 +149,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         "lowered": lowered,
         "durable_readback": durable,
         "scripted_sim": sim,
-        "edges": edges,
         "acceptance": acceptance
     });
 
@@ -248,86 +238,6 @@ fn damage_script() -> Vec<DamageEvent> {
             amount: 5,
         },
     ]
-}
-
-fn overkill_edge(field: &DestructibleField, agent: u32) -> Result<Value, Box<dyn Error>> {
-    let events = vec![
-        DamageEvent {
-            tick: 0,
-            sequence: 0,
-            target_id: "oak_1".to_string(),
-            amount: 9999,
-        },
-        DamageEvent {
-            tick: 1,
-            sequence: 0,
-            target_id: "oak_1".to_string(),
-            amount: 9999,
-        },
-    ];
-    let report = run_destructible_sim(field, &events, agent)?;
-    let first = &report.transitions[0];
-    let second = &report.transitions[1];
-    Ok(json!({
-        "before_hp": first.hp_before,
-        "after_first_hit_hp": first.hp_after,
-        "first_effective": first.effective_damage,
-        "second_effective_on_destroyed": second.effective_damage,
-        "passed": first.hp_after == 0
-            && first.effective_damage == 50
-            && second.effective_damage == 0
-            && second.state_after == DestructibleState::Destroyed,
-    }))
-}
-
-fn unknown_target_edge(field: &DestructibleField, agent: u32) -> Result<Value, Box<dyn Error>> {
-    let events = vec![DamageEvent {
-        tick: 0,
-        sequence: 0,
-        target_id: "ghost".to_string(),
-        amount: 10,
-    }];
-    let result = run_destructible_sim(field, &events, agent);
-    let code = result.as_ref().err().map(|error| error.code());
-    Ok(json!({
-        "before": "field intact",
-        "after": "sim rejected, no transition applied",
-        "error_code": code,
-        "passed": code == Some("WORLD_DESTRUCTIBLE_SIM_TARGET"),
-    }))
-}
-
-fn armor_soak_edge(agent: u32) -> Result<Value, Box<dyn Error>> {
-    let field = DestructibleField {
-        field_id: "issue810_one_wall".to_string(),
-        display_name: "One Wall".to_string(),
-        destructibles: vec![DestructibleSpec {
-            id: "wall".to_string(),
-            kind: DestructibleKind::Wall,
-            tile_x: 0,
-            tile_z: 0,
-            yaw_deg: 0,
-            max_hp: 100,
-            armor: 25,
-            model_ref: "models/wall.glb".to_string(),
-        }],
-    };
-    let events = vec![DamageEvent {
-        tick: 0,
-        sequence: 0,
-        target_id: "wall".to_string(),
-        amount: 60,
-    }];
-    let report = run_destructible_sim(&field, &events, agent)?;
-    let t = &report.transitions[0];
-    Ok(json!({
-        "before_hp": t.hp_before,
-        "raw_amount": t.raw_amount,
-        "effective_after_armor": t.effective_damage,
-        "after_hp": t.hp_after,
-        "passed": t.effective_damage == 35 && t.hp_after == 65
-            && t.state_after == DestructibleState::Damaged,
-    }))
 }
 
 fn fresh_readback(

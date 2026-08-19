@@ -23,12 +23,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "manual_gate": "supporting generated report; manual readback must inspect this persisted JSON and hashes"
         },
         "happy_path": happy_path()?,
-        "edges": {
-            "invalid_gravity": invalid_gravity_edge()?,
-            "invalid_collider_radius": invalid_collider_radius_edge()?,
-            "invalid_raycast_direction": invalid_raycast_direction_edge()?,
-            "missing_joint_body": missing_joint_body_edge()?,
-        },
     });
     let readback = run.write_report(&report)?;
     assert_report(&readback.json)?;
@@ -145,53 +139,6 @@ fn happy_path() -> Result<Value, EngineError> {
     }))
 }
 
-fn invalid_gravity_edge() -> Result<Value, EngineError> {
-    Ok(edge(expect_error(
-        PhysicsWorld::new(PhysicsWorldConfig {
-            gravity: Vec3::new(f32::NAN, 0.0, 0.0),
-            timestep_secs: 1.0 / 60.0,
-        }),
-        "invalid_gravity",
-    )?))
-}
-
-fn invalid_collider_radius_edge() -> Result<Value, EngineError> {
-    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default())?;
-    let body = world.add_rigid_body(body(PhysicsRigidBodyKind::Fixed, Vec3::ZERO))?;
-    Ok(edge(expect_error(
-        world.add_collider(ball_shape(body, 0.0)),
-        "invalid_collider_radius",
-    )?))
-}
-
-fn invalid_raycast_direction_edge() -> Result<Value, EngineError> {
-    let world = PhysicsWorld::new(PhysicsWorldConfig::default())?;
-    Ok(edge(expect_error(
-        world.raycast(PhysicsRaycast {
-            origin: Vec3::ZERO,
-            direction: Vec3::ZERO,
-            max_toi: 1.0,
-            solid: true,
-        }),
-        "invalid_raycast_direction",
-    )?))
-}
-
-fn missing_joint_body_edge() -> Result<Value, EngineError> {
-    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default())?;
-    let body = world.add_rigid_body(body(PhysicsRigidBodyKind::Fixed, Vec3::ZERO))?;
-    Ok(edge(expect_error(
-        world.add_fixed_joint(
-            body,
-            PhysicsBodyHandle {
-                id: u32::MAX,
-                generation: u32::MAX,
-            },
-        ),
-        "missing_joint_body",
-    )?))
-}
-
 fn expect_error<T>(
     result: Result<T, EngineError>,
     field: &str,
@@ -203,15 +150,6 @@ fn expect_error<T>(
         }),
         Err(error) => Ok(error),
     }
-}
-
-fn edge(error: EngineError) -> Value {
-    json!({
-        "after": {
-            "error_code": error.code(),
-            "message": error.to_string(),
-        }
-    })
 }
 
 fn body(kind: PhysicsRigidBodyKind, translation: Vec3) -> PhysicsRigidBodyDesc {

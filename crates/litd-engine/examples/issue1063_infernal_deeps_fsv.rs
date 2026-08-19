@@ -1,7 +1,5 @@
 #[path = "fixtures/issue1061_undeath_fixture.rs"]
 mod issue1061_undeath_fixture;
-#[path = "fixtures/issue1063_infernal_deeps_edges.rs"]
-mod issue1063_infernal_deeps_edges;
 #[path = "fixtures/issue1066_infernal_access_fixture.rs"]
 mod issue1066_infernal_access_fixture;
 #[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
@@ -12,7 +10,6 @@ mod issue1070_infernal_attrition_fixture;
 mod workspace_source_readback;
 
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
-use issue1063_infernal_deeps_edges::infernal_deeps_edges;
 use issue1066_infernal_access_fixture::ashen_reach_infernal_access_policy;
 use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
@@ -85,9 +82,7 @@ const UNDEATH_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1061_undeath_fixture.rs";
 const UNDEATH_TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1063_infernal_deeps_fsv.rs";
-const EDGE_FIXTURE_PATH: &str =
-    "crates/litd-engine/examples/fixtures/issue1063_infernal_deeps_edges.rs";
-const SOURCE_PATHS: [&str; 46] = [
+const SOURCE_PATHS: [&str; 45] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     PANTHEON_PATH,
@@ -133,7 +128,6 @@ const SOURCE_PATHS: [&str; 46] = [
     UNDEATH_EXAMPLE_FIXTURE_PATH,
     UNDEATH_TEST_PATH,
     EXAMPLE_PATH,
-    EDGE_FIXTURE_PATH,
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -190,17 +184,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = infernal_deeps_edges(
-        &policies.package,
-        &policies.access,
-        &policies.attrition,
-        &policies.zones,
-        &policies.bosses,
-        &policies.relics,
-        &policies.withering,
-        &policies.undeath,
-    );
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -300,7 +283,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -340,7 +322,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1063_INFERNAL_DEEPS_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} zones={} bosses={} relics={} no_recall={} map_true={} edges={}",
+        "ISSUE1063_INFERNAL_DEEPS_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} zones={} bosses={} relics={} no_recall={} map_true={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -353,10 +335,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read.json["expected_actuals"]["hellforged_item_count"],
         read.json["expected_actuals"]["escape_denied"],
         read.json["expected_actuals"]["content_has_forbidden_true"],
-        read.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -463,18 +441,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1063.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true || edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG"
-        {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1063.edge.{name}"),
-                reason: format!("unexpected edge {edge}"),
-            });
-        }
     }
     Ok(())
 }

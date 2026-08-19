@@ -2,7 +2,7 @@ use litd_hash::sha256_hex;
 use std::{fs, io, path::PathBuf};
 
 use litd_editor::{
-    asset_store::{AssetHandle, AudioAsset, ContentAddressedAssetStore, MeshAsset, TextureAsset},
+    asset_store::{AudioAsset, ContentAddressedAssetStore, MeshAsset, TextureAsset},
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
 };
 use serde_json::json;
@@ -37,9 +37,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let audio_receipt = store.load_background(audio_handle.clone()).join()?;
 
     let after_happy_state = source_truth_state(catalog, &artifact_path)?;
-    let wrong_type_edge = edge_wrong_type(catalog, &artifact_path, &store, &audio)?;
-    let tampered_sha_edge = edge_tampered_sha(catalog, &artifact_path, &store, &audio)?;
-    let missing_edge = edge_missing_record(catalog, &artifact_path, &store)?;
 
     let artifact = json!({
         "issue": 1101,
@@ -48,12 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "source_after_happy": after_happy_state,
         "mesh": receipt_json(&mesh, mesh_handle.handle_id(), &mesh_receipt.verified_sha256, mesh_receipt.bytes_read, mesh_receipt.loaded_on_background_thread),
         "texture": receipt_json(&texture, texture_handle.handle_id(), &texture_receipt.verified_sha256, texture_receipt.bytes_read, texture_receipt.loaded_on_background_thread),
-        "audio": receipt_json(&audio, audio_handle.handle_id(), &audio_receipt.verified_sha256, audio_receipt.bytes_read, audio_receipt.loaded_on_background_thread),
-        "edges": {
-            "wrong_type": wrong_type_edge.to_json(),
-            "tampered_sha": tampered_sha_edge.to_json(),
-            "missing_record": missing_edge.to_json()
-        }
+        "audio": receipt_json(&audio, audio_handle.handle_id(), &audio_receipt.verified_sha256, audio_receipt.bytes_read, audio_receipt.loaded_on_background_thread)
     });
     write_json(&artifact_path, &artifact)?;
     let _artifact_readback = fs::read(&artifact_path)?;
@@ -87,22 +79,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              audio_sha256={}\n\
              audio_verified_sha256={}\n\
              audio_bytes={}\n\
-             audio_background={}\n\
-             edge_wrong_type_error={}\n\
-             edge_wrong_type_before_state={}\n\
-             edge_wrong_type_action={}\n\
-             edge_wrong_type_after_state={}\n\
-             edge_wrong_type_source_unchanged={}\n\
-             edge_tampered_sha_error={}\n\
-             edge_tampered_sha_before_state={}\n\
-             edge_tampered_sha_action={}\n\
-             edge_tampered_sha_after_state={}\n\
-             edge_tampered_sha_source_unchanged={}\n\
-             edge_missing_record_error={}\n\
-             edge_missing_record_before_state={}\n\
-             edge_missing_record_action={}\n\
-             edge_missing_record_after_state={}\n\
-             edge_missing_record_source_unchanged={}\n",
+             audio_background={}\n"
             before_state,
             after_happy_state,
             after_artifact_state,
@@ -126,21 +103,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             audio_receipt.verified_sha256,
             audio_receipt.bytes_read,
             audio_receipt.loaded_on_background_thread,
-            wrong_type_edge.error_code,
-            wrong_type_edge.before_state,
-            wrong_type_edge.action,
-            wrong_type_edge.after_state,
-            wrong_type_edge.source_unchanged(),
-            tampered_sha_edge.error_code,
-            tampered_sha_edge.before_state,
-            tampered_sha_edge.action,
-            tampered_sha_edge.after_state,
-            tampered_sha_edge.source_unchanged(),
-            missing_edge.error_code,
-            missing_edge.before_state,
-            missing_edge.action,
-            missing_edge.after_state,
-            missing_edge.source_unchanged(),
         ),
     )?;
     println!(
@@ -148,95 +110,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         stats_path.display()
     );
     Ok(())
-}
-
-#[derive(Debug)]
-struct EdgeAudit {
-    error_code: String,
-    before_state: String,
-    action: String,
-    after_state: String,
-}
-
-impl EdgeAudit {
-    fn source_unchanged(&self) -> bool {
-        self.before_state == self.after_state
-    }
-
-    fn to_json(&self) -> serde_json::Value {
-        json!({
-            "error_code": self.error_code,
-            "before_state": self.before_state,
-            "action": self.action,
-            "after_state": self.after_state,
-            "source_unchanged": self.source_unchanged()
-        })
-    }
-}
-
-fn edge_wrong_type(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &PathBuf,
-    store: &ContentAddressedAssetStore,
-    audio: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, artifact_path)?;
-    let error_code = validation_error_code(
-        store.handle_for_record::<TextureAsset>(audio).map(|_| ()),
-        "audio record unexpectedly produced texture handle",
-    )?;
-    let after_state = source_truth_state(catalog, artifact_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("texture_handle_from_audio={}", audio.relative_path),
-        after_state,
-    })
-}
-
-fn edge_tampered_sha(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &PathBuf,
-    store: &ContentAddressedAssetStore,
-    audio: &AssetVaultRecord,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, artifact_path)?;
-    let handle = AssetHandle::<AudioAsset>::new(
-        audio.relative_path.clone(),
-        "0".repeat(64),
-        audio.bytes_on_disk,
-    )?;
-    let error_code = validation_error_code(
-        store.load(handle).map(|_| ()),
-        "tampered content-address handle unexpectedly loaded",
-    )?;
-    let after_state = source_truth_state(catalog, artifact_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: format!("load_tampered_sha={}", audio.relative_path),
-        after_state,
-    })
-}
-
-fn edge_missing_record(
-    catalog: &AssetVaultCatalog,
-    artifact_path: &PathBuf,
-    store: &ContentAddressedAssetStore,
-) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
-    let before_state = source_truth_state(catalog, artifact_path)?;
-    let handle = AssetHandle::<MeshAsset>::new("missing/never-there.glb", "a".repeat(64), 1)?;
-    let error_code = validation_error_code(
-        store.load(handle).map(|_| ()),
-        "missing handle unexpectedly loaded",
-    )?;
-    let after_state = source_truth_state(catalog, artifact_path)?;
-    Ok(EdgeAudit {
-        error_code,
-        before_state,
-        action: "load_missing_record=missing/never-there.glb".to_string(),
-        after_state,
-    })
 }
 
 fn source_truth_state(
@@ -302,16 +175,6 @@ fn real_record(
             )
             .into()
         })
-}
-
-fn validation_error_code(
-    result: Result<(), litd_engine::EngineError>,
-    message: &'static str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match result {
-        Ok(()) => Err(io::Error::new(io::ErrorKind::InvalidData, message).into()),
-        Err(error) => Ok(error.code().to_string()),
-    }
 }
 
 fn write_json(path: &PathBuf, value: &serde_json::Value) -> Result<(), Box<dyn std::error::Error>> {

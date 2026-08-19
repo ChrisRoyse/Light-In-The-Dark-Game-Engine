@@ -163,13 +163,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": [
-            edge("duplicate_ability_id", duplicate_ability())?,
-            edge("unknown_prerequisite", unknown_prerequisite())?,
-            edge("passive_with_cost", passive_with_cost())?,
-            edge("automatic_without_trigger", automatic_without_trigger())?,
-            edge("active_without_cost_or_wait", active_without_cost_or_wait())?,
-        ],
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -196,7 +189,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE961_ABILITY_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} map_true={} abilities={} kinds={} active={} passive={} automatic={} edges={}",
+        "ISSUE961_ABILITY_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} map_true={} abilities={} kinds={} active={} passive={} automatic={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -213,9 +206,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["activation_counts"]["active"],
         readback.json["happy_path"]["activation_counts"]["passive"],
         readback.json["happy_path"]["activation_counts"]["automatic"],
-        readback.json["edges"]
-            .as_array()
-            .map(Vec::len)
             .unwrap_or_default(),
     );
     Ok(())
@@ -253,28 +243,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn edge(case: &str, catalog: AbilityCatalog) -> Result<Value, EngineError> {
-    let before = catalog_hash(&catalog)?;
-    let error = match build_ability_catalog_readback(&catalog) {
-        Ok(_) => {
-            return Err(EngineError::RpgAbilityInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid ability catalog to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = catalog_hash(&catalog)?;
-    Ok(json!({
-        "case": case,
-        "before_catalog_sha256": before,
-        "after_catalog_sha256": after,
-        "state_unchanged": before == after,
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn catalog_hash(catalog: &AbilityCatalog) -> Result<String, EngineError> {

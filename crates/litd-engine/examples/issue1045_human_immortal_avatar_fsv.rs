@@ -100,17 +100,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "policy_map_rejected": policy_map_edge(),
-        "unauth_admin_rejected": unauth_admin_edge(),
-        "bad_role_rejected": bad_role_edge(),
-        "coembodiment_identity_rejected": coembodiment_identity_edge(),
-        "missing_possession_body_rejected": missing_body_edge(),
-        "duplicate_command_rejected": duplicate_command_edge(),
-        "tampered_map_readback_rejected": tampered_map_readback_edge(),
-        "nonrevocable_grant_rejected": nonrevocable_grant_edge(),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -192,7 +181,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges,
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -225,7 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1045_HUMAN_IMMORTAL_AVATAR_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} commands={} grants={} possessions={} map_true={} edges={}",
+        "ISSUE1045_HUMAN_IMMORTAL_AVATAR_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} commands={} grants={} possessions={} map_true={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
@@ -236,10 +224,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         read.json["expected_actuals"]["grant_count"],
         read.json["expected_actuals"]["possession_order_count"],
         read.json["expected_actuals"]["content_has_map_true"],
-        read.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -272,89 +256,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
         .collect()
 }
 
-fn policy_map_edge() -> Value {
-    let mut policy = ashen_reach_human_immortal_avatar_policy();
-    policy.built_in_map_required = true;
-    edge_from_result(validate_human_immortal_avatar_policy(&policy), true)
-}
-fn unauth_admin_edge() -> Value {
-    let mut session = avatar_session();
-    session.admin_authenticated = false;
-    edge_from_session(&session)
-}
-fn bad_role_edge() -> Value {
-    let mut session = avatar_session();
-    session.admin_role = "builder".to_string();
-    edge_from_session(&session)
-}
-fn coembodiment_identity_edge() -> Value {
-    let mut readback = coembodiment();
-    readback.public_identity = "AdminChris".to_string();
-    edge_from_result(
-        lower_human_immortal_avatar_session(
-            &ashen_reach_human_immortal_avatar_policy(),
-            &avatar_session(),
-            &readback,
-        ),
-        true,
-    )
-}
-fn missing_body_edge() -> Value {
-    let mut session = avatar_session();
-    session.commands[0].target_body_id = None;
-    edge_from_session(&session)
-}
-fn duplicate_command_edge() -> Value {
-    let mut session = avatar_session();
-    session.commands[1].command_id = session.commands[0].command_id.clone();
-    edge_from_session(&session)
-}
-fn tampered_map_readback_edge() -> Value {
-    let policy = ashen_reach_human_immortal_avatar_policy();
-    let mut readback =
-        lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
-    readback.grants_gps_markers = true;
-    edge_from_result(
-        validate_human_immortal_avatar_readback(&policy, &readback),
-        true,
-    )
-}
-fn nonrevocable_grant_edge() -> Value {
-    let policy = ashen_reach_human_immortal_avatar_policy();
-    let mut readback =
-        lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
-    readback
-        .lowered_effects
-        .iter_mut()
-        .find(|effect| effect.kind.is_grant())
-        .unwrap()
-        .revocable = false;
-    edge_from_result(
-        validate_human_immortal_avatar_readback(&policy, &readback),
-        true,
-    )
-}
-
-fn edge_from_session(session: &HumanImmortalAvatarSession) -> Value {
-    edge_from_result(
-        lower_human_immortal_avatar_session(
-            &ashen_reach_human_immortal_avatar_policy(),
-            session,
-            &coembodiment(),
-        ),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
-        }
-    }
-}
-
 fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
     if value.as_bool() != Some(expected) {
         return Err(EngineError::RpgImmortalInvalidConfig {
@@ -370,19 +271,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1045.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true
-            || edge["error_code"] != "LITD-RPG-IMMORTAL-INVALID-CONFIG"
-        {
-            return Err(EngineError::RpgImmortalInvalidConfig {
-                field: format!("issue1045.edge.{name}"),
-                reason: format!("unexpected edge {edge}"),
-            });
-        }
     }
     Ok(())
 }

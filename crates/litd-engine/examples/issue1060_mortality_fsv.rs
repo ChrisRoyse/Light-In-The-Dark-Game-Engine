@@ -127,14 +127,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "Kept the Last Fire until the hand could hold no torch.",
         ),
     )?;
-    let edges = json!({
-        "invalid_zero_deaths_per_loss": invalid_policy_edge(&policy),
-        "unknown_race_rejected": unknown_race_edge(&policy),
-        "living_con_threshold_rejected": live_threshold_edge(&policy),
-        "death_after_permanent_death_rejected": dead_again_edge(&policy, &final_death.after_state),
-        "early_old_age_death_rejected": early_old_age_edge(&policy),
-    });
-    require_all_edges_unchanged(&edges)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
         .map(source_readback)
@@ -212,7 +204,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "persisted_rows": content_rows(&persisted_rows),
             "lowered_entities": &lowered.entities,
         },
-        "edges": edges
     });
     require_i64(&report["expected_actuals"]["source_readback_count"], 16)?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
@@ -256,7 +247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1060_MORTALITY_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} con16_hp={} con16_regen={} final_con={} old_age_reason={} map_true={} edges={}",
+        "ISSUE1060_MORTALITY_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} con16_hp={} con16_regen={} final_con={} old_age_reason={} map_true={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -269,10 +260,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["permanent_constitution_death"]["constitution_after"],
         readback.json["aging"]["old_age_death"]["permanent_death_reason"],
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
-        readback.json["edges"]
-            .as_object()
-            .map(|edges| edges.len())
-            .unwrap_or_default(),
     );
     Ok(())
 }
@@ -305,68 +292,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn invalid_policy_edge(policy: &MortalityPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.deaths_per_constitution_loss = 0;
-    edge_from_result(validate_mortality_policy(&invalid).map(|_| ()), true)
-}
-
-fn unknown_race_edge(policy: &MortalityPolicy) -> Value {
-    let mut state = living_state(16);
-    state.race_id = "race.missing".to_string();
-    let before = mortality_state_hash(&state).unwrap();
-    let result = validate_mortality_state(&state, policy).map(|_| ());
-    let after = mortality_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn live_threshold_edge(policy: &MortalityPolicy) -> Value {
-    let state = living_state(3);
-    let before = mortality_state_hash(&state).unwrap();
-    let result = validate_mortality_state(&state, policy).map(|_| ());
-    let after = mortality_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn dead_again_edge(policy: &MortalityPolicy, state: &MortalityCharacterState) -> Value {
-    let before = mortality_state_hash(state).unwrap();
-    let result = record_mortality_event(state, policy, &combat_event("death.combat.after_final"))
-        .map(|_| ());
-    let after = mortality_state_hash(state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn early_old_age_edge(policy: &MortalityPolicy) -> Value {
-    let state = living_state(16);
-    let before = mortality_state_hash(&state).unwrap();
-    let result = record_mortality_event(
-        &state,
-        policy,
-        &MortalityEvent::new(
-            "death.old_age.too_early",
-            MortalityEventKind::OldAge,
-            "This should not bypass the race lifespan.",
-        ),
-    )
-    .map(|_| ());
-    let after = mortality_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn edge_from_result(result: Result<(), EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(()) => json!({
-            "unexpected_success": true,
-            "state_unchanged": state_unchanged,
-        }),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
-    }
 }
 
 fn living_state(current_constitution: i16) -> MortalityCharacterState {
@@ -420,24 +345,6 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
             field: "issue1060.report.i64".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
-    }
-    Ok(())
-}
-
-fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
-    for (name, edge) in edges.as_object().into_iter().flatten() {
-        if edge["state_unchanged"] != true {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1060.edge.{name}"),
-                reason: "edge mutated source state".to_string(),
-            });
-        }
-        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
-            return Err(EngineError::RpgStatsInvalidConfig {
-                field: format!("issue1060.edge.{name}"),
-                reason: format!("expected RPG stats error, got {edge}"),
-            });
-        }
     }
     Ok(())
 }

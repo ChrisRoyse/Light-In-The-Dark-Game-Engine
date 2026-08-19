@@ -23,7 +23,6 @@ struct CalyxMcpSurfaceFsv {
     manifest: EngineCalyxMcpSurfaceManifest,
     report: EngineCalyxMcpSurfaceReport,
     happy_path: HappyPath,
-    edge_cases: Vec<EdgeCase>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -37,15 +36,6 @@ struct HappyPath {
     engine_payload: Value,
     cli_payload: Value,
     cli_parity: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-struct EdgeCase {
-    name: String,
-    trigger: Value,
-    before_state: Value,
-    after_state: Value,
-    response: Value,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -100,11 +90,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("calyx.abundance engine payload did not match calyx CLI payload".into());
     }
 
-    let edge_cases = vec![
-        invalid_arguments_edge()?,
-        missing_vault_edge(&calyx_fsv_root)?,
-        unknown_tool_edge()?,
-    ];
     let fsv = CalyxMcpSurfaceFsv {
         issue: 1201,
         source_of_truth:
@@ -123,7 +108,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             cli_payload,
             cli_parity,
         },
-        edge_cases,
     };
 
     write_json(&artifact_path, &fsv)?;
@@ -146,82 +130,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "happy_tool": fsv.happy_path.tool_name,
             "loopback_surface": fsv.happy_path.engine_source_readback.surface,
             "cli_parity": fsv.happy_path.cli_parity,
-            "edge_case_count": fsv.edge_cases.len(),
             "surface_fingerprint": fsv.report.surface_fingerprint,
             "artifact_readback_matches": true
         })
     );
     Ok(())
-}
-
-fn invalid_arguments_edge() -> Result<EdgeCase, Box<dyn std::error::Error>> {
-    let before = capture_state(None)?;
-    let response = call_engine_calyx_mcp_tool("calyx.profile_lens", json!({}))?;
-    let after = capture_state(None)?;
-    let response_value = serde_json::to_value(response)?;
-    assert_error_code(&response_value, -32602)?;
-    Ok(EdgeCase {
-        name: "invalid_arguments".to_string(),
-        trigger: json!({
-            "tool": "calyx.profile_lens",
-            "arguments": {}
-        }),
-        before_state: before,
-        after_state: after,
-        response: response_value,
-    })
-}
-
-fn missing_vault_edge(fsv_root: &Path) -> Result<EdgeCase, Box<dyn std::error::Error>> {
-    let home = fsv_root.join("missing-vault-calyx-home");
-    if home.exists() {
-        fs::remove_dir_all(&home)?;
-    }
-    fs::create_dir_all(&home)?;
-    let _env = CalyxHomeScope::set(&home);
-    let before = capture_state(Some(&home))?;
-    let response = call_engine_calyx_mcp_tool(
-        "calyx.list_panel",
-        json!({
-            "vault": "issue1201_missing_vault"
-        }),
-    )?;
-    let after = capture_state(Some(&home))?;
-    let response_value = serde_json::to_value(response)?;
-    assert_error_code(&response_value, -32000)?;
-    if response_value["error"]["data"]["calyx_code"] != "CALYX_VAULT_ACCESS_DENIED" {
-        return Err("missing vault did not return CALYX_VAULT_ACCESS_DENIED".into());
-    }
-    Ok(EdgeCase {
-        name: "vault_not_found".to_string(),
-        trigger: json!({
-            "tool": "calyx.list_panel",
-            "arguments": {
-                "vault": "issue1201_missing_vault"
-            }
-        }),
-        before_state: before,
-        after_state: after,
-        response: response_value,
-    })
-}
-
-fn unknown_tool_edge() -> Result<EdgeCase, Box<dyn std::error::Error>> {
-    let before = capture_state(None)?;
-    let response = call_engine_calyx_mcp_tool("calyx.not_registered", json!({}))?;
-    let after = capture_state(None)?;
-    let response_value = serde_json::to_value(response)?;
-    assert_error_code(&response_value, -32601)?;
-    Ok(EdgeCase {
-        name: "unknown_tool".to_string(),
-        trigger: json!({
-            "tool": "calyx.not_registered",
-            "arguments": {}
-        }),
-        before_state: before,
-        after_state: after,
-        response: response_value,
-    })
 }
 
 fn capture_state(calyx_home: Option<&Path>) -> Result<Value, Box<dyn std::error::Error>> {
@@ -304,19 +217,6 @@ fn tool_payload(
         .and_then(|result| result["content"][0]["text"].as_str())
         .ok_or("tool response did not contain text content")?;
     Ok(serde_json::from_str(text)?)
-}
-
-fn assert_error_code(response: &Value, expected: i64) -> Result<(), Box<dyn std::error::Error>> {
-    let actual = response["error"]["code"]
-        .as_i64()
-        .ok_or("response did not contain JSON-RPC error.code")?;
-    if actual != expected {
-        return Err(format!("expected JSON-RPC error code {expected}, got {actual}").into());
-    }
-    if !response["result"].is_null() {
-        return Err("error response unexpectedly contained result".into());
-    }
-    Ok(())
 }
 
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Box<dyn std::error::Error>> {

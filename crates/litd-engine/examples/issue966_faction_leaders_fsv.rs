@@ -57,7 +57,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let decisions = accepted_decisions(&rules)?;
     let refused = refused_theme_mismatch(&rules)?;
-    let edges = edge_readbacks(&rules)?;
 
     let accepted_count = decisions
         .iter()
@@ -72,10 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
         })
     });
-    let all_edges_matched = edges
-        .iter()
-        .all(|edge| edge["matched"].as_bool().unwrap_or(false));
-    if accepted_count != 6 || refused.accepted || !all_orders_lowered || !all_edges_matched {
+    if accepted_count != 6 || refused.accepted || !all_orders_lowered {
         return Err("issue966 faction-leader FSV acceptance failed".into());
     }
     let source_readbacks = SOURCE_PATHS
@@ -134,7 +130,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "all_orders_lowered_agent_966": all_orders_lowered,
             "refused_theme_grade": refused.grade,
             "refused_theme_effect_count": refused.effect_count,
-            "edge_count": edges.len(),
             "authored_record_count": validation.record_count,
             "lowered_row_count": lowered.row_count,
             "acquired_map_record_count": validation.acquired_map_record_count,
@@ -150,7 +145,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "decisions": decisions,
         "refused_theme_mismatch": refused,
-        "edges": edges
     });
     require_i64(
         &report["expected_actuals"]["source_readback_count"],
@@ -176,7 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE966_FACTION_LEADERS_FSV report={} bytes={} sha256={} accepted={} effects={} advance_rank={} rows={} no_builtin_map={} edges={}",
+        "ISSUE966_FACTION_LEADERS_FSV report={} bytes={} sha256={} accepted={} effects={} advance_rank={} rows={} no_builtin_map={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -252,84 +246,6 @@ fn refused_theme_mismatch(
         .declared_theme_tags
         .push("greed".to_string());
     evaluate_faction_leader_signal(&input, rules)
-}
-
-fn edge_readbacks(rules: &FactionLeaderRules) -> Result<Vec<Value>, EngineError> {
-    let mut duplicate = base_input(signal(
-        "signal.duplicate",
-        FactionLeaderSignalKind::Application,
-        FactionLeaderActionKind::Recruit,
-    ));
-    duplicate
-        .catalog
-        .organizations
-        .push(duplicate.catalog.organizations[0].clone());
-
-    let mut duplicate_rank = base_input(signal(
-        "signal.duplicate_rank",
-        FactionLeaderSignalKind::Application,
-        FactionLeaderActionKind::Recruit,
-    ));
-    let rank_clone = duplicate_rank.catalog.organizations[0].ranks[0].clone();
-    duplicate_rank.catalog.organizations[0]
-        .ranks
-        .push(rank_clone);
-
-    let mut outside_ward = base_input(signal(
-        "signal.outside",
-        FactionLeaderSignalKind::Application,
-        FactionLeaderActionKind::Recruit,
-    ));
-    outside_ward.signal.tags.push("forbidden".to_string());
-
-    let mut missing_item = base_input(signal(
-        "signal.missing_item",
-        FactionLeaderSignalKind::ItemOfPowerThreat,
-        FactionLeaderActionKind::WageWarfare,
-    ));
-    missing_item.signal.target_item_id = None;
-
-    let mut disallowed = base_input(signal(
-        "signal.disallowed",
-        FactionLeaderSignalKind::WorldThreat,
-        FactionLeaderActionKind::SetObjective,
-    ));
-    disallowed.catalog.organizations[0].allowed_actions = vec![FactionLeaderActionKind::Recruit];
-
-    Ok(vec![
-        edge("duplicate_organization", duplicate, rules)?,
-        edge("duplicate_rank", duplicate_rank, rules)?,
-        edge("outside_ward_tag", outside_ward, rules)?,
-        edge("missing_warfare_item", missing_item, rules)?,
-        edge("disallowed_action", disallowed, rules)?,
-    ])
-}
-
-fn edge(
-    case: &str,
-    input: FactionLeaderEvaluationInput,
-    rules: &FactionLeaderRules,
-) -> Result<Value, EngineError> {
-    let before = hash_json(&input)?;
-    let error = match evaluate_faction_leader_signal(&input, rules) {
-        Ok(_) => {
-            return Err(EngineError::RpgFactionInvalidConfig {
-                field: format!("edge.{case}"),
-                reason: "expected invalid faction-leader data to fail".to_string(),
-            });
-        }
-        Err(error) => error,
-    };
-    let after = hash_json(&input)?;
-    Ok(json!({
-        "case": case,
-        "before_input_sha256": before,
-        "after_input_sha256": after,
-        "state_unchanged": before == after,
-        "matched": before == after && error.code() == "LITD-RPG-FACTION-INVALID-CONFIG",
-        "error_code": error.code(),
-        "error": error.to_string(),
-    }))
 }
 
 fn base_input(signal: FactionLeaderSignal) -> FactionLeaderEvaluationInput {

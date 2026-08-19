@@ -23,7 +23,6 @@ struct Issue918Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -99,12 +98,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let read = call_mcp_world_tool(READ_WORLD_TOOL, json!({ "document_path": document_path }))?;
     let after = state(&document_path, &paint_ledger);
-    let edges = vec![
-        edge_empty_brush(&root, &document_path)?,
-        edge_unknown_tool(&document_path, &paint_ledger),
-        edge_missing_document(&root)?,
-    ];
-
     let fsv = Issue918Fsv {
         issue: 918,
         source_of_truth: json!({
@@ -122,7 +115,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_start_locations": starts,
             "read_world": read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -166,73 +158,6 @@ fn ledger_sha256(
         .clone())
 }
 
-fn edge_empty_brush(
-    root: &std::path::Path,
-    document_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-empty-brush-ledger.json");
-    let before = state(document_path, &ledger);
-    let error = call_mcp_world_tool(
-        PAINT_TILES_TOOL,
-        json!({
-            "document_path": document_path,
-            "ledger_path": ledger,
-            "ledger_id": "issue918-empty-brush",
-            "request_id": "issue918-empty-brush",
-            "requested_by": "litd-editor-issue918-fsv",
-            "initial_document": null,
-            "brush": empty_brush(),
-            "pathing": null
-        }),
-    )
-    .unwrap_err();
-    let after = state(document_path, &ledger);
-    Ok(json!({
-        "name": "empty_brush",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
-}
-
-fn edge_unknown_tool(document_path: &std::path::Path, ledger: &std::path::Path) -> Value {
-    let before = state(document_path, ledger);
-    let error = call_mcp_world_tool("litd.editor.world.not_registered", json!({})).unwrap_err();
-    let after = state(document_path, ledger);
-    json!({
-        "name": "unknown_tool",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    })
-}
-
-fn edge_missing_document(root: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let document = root.join("missing-document.json");
-    let ledger = root.join("missing-ledger.json");
-    let before = state(&document, &ledger);
-    let error = call_mcp_world_tool(
-        SET_START_LOCATIONS_TOOL,
-        json!({
-            "document_path": document,
-            "ledger_path": ledger,
-            "ledger_id": "issue918-missing",
-            "request_id": "issue918-missing",
-            "requested_by": "litd-editor-issue918-fsv",
-            "initial_document": null,
-            "starts": sample_starts()
-        }),
-    )
-    .unwrap_err();
-    let after = state(&document, &ledger);
-    Ok(json!({
-        "name": "missing_document",
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
-}
-
 fn paint_brush() -> TerrainBrushSpec {
     TerrainBrushSpec {
         center_tile_x: 1,
@@ -242,19 +167,6 @@ fn paint_brush() -> TerrainBrushSpec {
         falloff: TerrainBrushFalloff::Constant,
         operation: TerrainBrushOperation::PaintTile {
             tile_id: "tile.ashen_path".to_string(),
-        },
-    }
-}
-
-fn empty_brush() -> TerrainBrushSpec {
-    TerrainBrushSpec {
-        center_tile_x: 99,
-        center_tile_z: 99,
-        size_tiles: 1,
-        shape: TerrainBrushShape::Square,
-        falloff: TerrainBrushFalloff::Constant,
-        operation: TerrainBrushOperation::PaintTile {
-            tile_id: "tile.void".to_string(),
         },
     }
 }

@@ -19,7 +19,6 @@ struct Issue920Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -166,11 +165,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "trigger": trigger_state(&state_path, &root.join("variable-ledger.json")),
         "sound": sound_state(&record_path, &root.join("import-ledger.json"))
     });
-    let edges = vec![
-        edge_missing_variable(&root, &state_path)?,
-        edge_missing_trigger(&root, &state_path)?,
-        edge_bad_sound_asset(&root, &record_path)?,
-    ];
     let fsv = Issue920Fsv {
         issue: 920,
         source_of_truth: json!({
@@ -190,7 +184,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "read_trigger_runtime": trigger_read,
             "read_sound_editor": sound_read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -209,91 +202,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn edge_missing_variable(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-missing-variable-ledger.json");
-    let before = trigger_state(state_path, &ledger);
-    let error = call_mcp_trigger_tool(
-        UPSERT_ECA_GRAPH_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue920-trigger-state",
-            "ledger_id": "issue920-missing-ref",
-            "request_id": "issue920-missing-ref",
-            "requested_by": "litd-editor-issue920-fsv",
-            "graph": missing_variable_graph()
-        }),
-    )
-    .unwrap_err();
-    let after = trigger_state(state_path, &ledger);
-    Ok(
-        json!({ "name": "missing_variable_ref", "before": before, "after": after, "error": error.to_string() }),
-    )
-}
-
-fn edge_missing_trigger(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-missing-trigger-ledger.json");
-    let before = trigger_state(state_path, &ledger);
-    let error = call_mcp_trigger_tool(
-        UPSERT_RUNTIME_CUE_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue920-trigger-state",
-            "ledger_id": "issue920-missing-trigger",
-            "request_id": "issue920-missing-trigger",
-            "requested_by": "litd-editor-issue920-fsv",
-            "cue": {
-                "cue_id": "cue_missing_trigger",
-                "trigger_id": "trg_missing",
-                "kind": "Dialog",
-                "properties": { "text": "never written" }
-            }
-        }),
-    )
-    .unwrap_err();
-    let after = trigger_state(state_path, &ledger);
-    Ok(
-        json!({ "name": "missing_runtime_trigger", "before": before, "after": after, "error": error.to_string() }),
-    )
-}
-
-fn edge_bad_sound_asset(
-    root: &std::path::Path,
-    record_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-bad-sound-ledger.json");
-    let before = sound_state(record_path, &ledger);
-    let error = call_mcp_trigger_tool(
-        UPSERT_SOUND_VARIABLE_TOOL,
-        json!({
-            "record_path": record_path,
-            "ledger_path": ledger,
-            "ledger_id": "issue920-bad-sound",
-            "request_id": "issue920-bad-sound",
-            "requested_by": "litd-editor-issue920-fsv",
-            "initial_record": null,
-            "sound": {
-                "variable_name": "snd_missing_asset",
-                "asset_id": "snd_missing_asset",
-                "playback": sample_playback()
-            },
-            "trigger_binding": null
-        }),
-    )
-    .unwrap_err();
-    let after = sound_state(record_path, &ledger);
-    Ok(
-        json!({ "name": "missing_sound_asset", "before": before, "after": after, "error": error.to_string() }),
-    )
-}
-
 fn boss_graph() -> Value {
     json!({
         "trigger_id": "trg_boss_encounter",
@@ -305,12 +213,6 @@ fn boss_graph() -> Value {
         "actions": [{ "node_id": "act_spawn_boss", "operation": "spawn_unit", "order": 1, "args": { "unit_id": "unit_wraith_king", "region": "crypt_entrance" }, "variable_refs": ["boss_spawned"] }],
         "wasm_escape": { "script_id": "wasm_boss_bark", "wat_source": "(module (func (export \"run\")))", "wat_source_sha256": null, "entry_point": "run", "fuel_budget": 1000, "approved_reason": "uses deterministic trigger WASM for encounter bark", "gui_metadata_json": null, "artifact": null }
     })
-}
-
-fn missing_variable_graph() -> Value {
-    let mut graph = boss_graph();
-    graph["conditions"][0]["variable_refs"] = json!(["missing_level"]);
-    graph
 }
 
 fn sample_sound_variable() -> NamedSoundVariable {

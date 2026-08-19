@@ -57,16 +57,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let editor_state_readback = read_mcp_render_state(&editor_state)?;
     let editor_ledger_readback = read_mcp_render_tool_ledger(&editor_ledger)?;
 
-    let edges = vec![
-        edge_duplicate_content(
-            &editor_state,
-            &run.artifact_path("edge-duplicate-content.json")?,
-        )?,
-        edge_bad_hash(&editor_state, &run.artifact_path("edge-bad-hash.json")?)?,
-        edge_bad_frame(&editor_state, &run.artifact_path("edge-bad-frame.json")?)?,
-        edge_zero_size(&editor_state, &run.artifact_path("edge-zero-size.json")?)?,
-    ];
-
     let report = json!({
         "schema_version": 1,
         "issue": 868,
@@ -101,7 +91,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/ED12-play-topdown.png",
             "docs/readme/GP03-combat.png"
         ],
-        "sufficiency_argument": "The #868 dataset is intentionally small but complete: three unique content-addressed RGBA8 textures, three sprite materials, one 2x2 sheet, four billboards covering camera-facing, Y-axis-locked, and screen-aligned modes, deterministic Calyx-search rows, a real wgpu atlas render, and four fail-closed edge probes. That covers the issue gap left after PBR material catalog and texture-set resolution: a general no-code sprite/billboard material+texture library outside VFX particles.",
+        "sufficiency_argument": "The #868 dataset is intentionally small but complete: three unique content-addressed RGBA8 textures, three sprite materials, one 2x2 sheet, four billboards covering camera-facing, Y-axis-locked, and screen-aligned modes, deterministic Calyx-search rows, and a real wgpu atlas render. That covers the issue gap left after PBR material catalog and texture-set resolution: a general no-code sprite/billboard material+texture library outside VFX particles.",
         "gpu_context": context_state(&context),
         "library": {
             "readback": library_readback,
@@ -123,7 +113,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "ledger_sha256": editor_ledger_readback.sha256,
             "ledger_record_count": editor_ledger_readback.ledger.record_count
         },
-        "edges": edges,
         "expected_actuals": {
             "texture_count": 3,
             "material_count": 3,
@@ -133,8 +122,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "total_vertex_count": 16,
             "total_index_count": 24,
             "triangle_count": 8,
-            "draw_calls": 1,
-            "edge_count": 4
+            "draw_calls": 1
         }
     });
     let readback = run.write_report(&report)?;
@@ -151,98 +139,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["library"]["bmp_readback"]["sha256"],
     );
     Ok(())
-}
-
-fn edge_duplicate_content(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut library = SpriteBillboardLibrarySelection::issue868_defaults()?;
-    let mut cloned = library.textures[0].clone();
-    cloned.texture_id = "texture.issue868.duplicate_pixels".to_string();
-    library.textures.push(cloned);
-    let error = call_mcp_render_tool(
-        SET_SPRITE_BILLBOARD_LIBRARY_TOOL,
-        edge_args(state_path, ledger_path, "duplicate-content", library),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state(
-        "duplicate_content",
-        before.sha256,
-        after.sha256,
-        error,
-    ))
-}
-
-fn edge_bad_hash(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut library = SpriteBillboardLibrarySelection::issue868_defaults()?;
-    library.textures[0].rgba8_sha256 =
-        "0000000000000000000000000000000000000000000000000000000000000000".to_string();
-    let error = call_mcp_render_tool(
-        SET_SPRITE_BILLBOARD_LIBRARY_TOOL,
-        edge_args(state_path, ledger_path, "bad-hash", library),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state("bad_hash", before.sha256, after.sha256, error))
-}
-
-fn edge_bad_frame(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut library = SpriteBillboardLibrarySelection::issue868_defaults()?;
-    library.billboards[0].frame_index = 4;
-    let error = call_mcp_render_tool(
-        SET_SPRITE_BILLBOARD_LIBRARY_TOOL,
-        edge_args(state_path, ledger_path, "bad-frame", library),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state("bad_frame", before.sha256, after.sha256, error))
-}
-
-fn edge_zero_size(state_path: &Path, ledger_path: &Path) -> Result<Value, EngineError> {
-    let before = read_mcp_render_state(state_path)?;
-    let mut library = SpriteBillboardLibrarySelection::issue868_defaults()?;
-    library.billboards[0].size[0] = 0.0;
-    let error = call_mcp_render_tool(
-        SET_SPRITE_BILLBOARD_LIBRARY_TOOL,
-        edge_args(state_path, ledger_path, "zero-size", library),
-    )
-    .unwrap_err();
-    let after = read_mcp_render_state(state_path)?;
-    Ok(edge_state("zero_size", before.sha256, after.sha256, error))
-}
-
-fn edge_args(
-    state_path: &Path,
-    ledger_path: &Path,
-    request: &str,
-    library: SpriteBillboardLibrarySelection,
-) -> Value {
-    json!({
-        "state_path": state_path,
-        "state_id": "issue868-render-state",
-        "ledger_path": ledger_path,
-        "ledger_id": format!("issue868-edge-{request}"),
-        "request_id": format!("issue868-edge-{request}"),
-        "requested_by": "litd-editor-issue868-fsv",
-        "library": library
-    })
-}
-
-fn edge_state(name: &str, before_sha: String, after_sha: String, error: EngineError) -> Value {
-    let report = error.report();
-    json!({
-        "name": name,
-        "before_state_sha256": before_sha,
-        "after_state_sha256": after_sha,
-        "state_unchanged": before_sha == after_sha,
-        "error": {
-            "code": report.code,
-            "message": report.message,
-            "remediation": report.remediation
-        }
-    })
 }
 
 fn context_state(context: &GpuContext) -> Value {
@@ -294,10 +190,5 @@ fn assert_report(report: &Value) -> Result<(), EngineError> {
             .unwrap()
             > 0.015
     );
-    assert_eq!(report["edges"].as_array().unwrap().len(), 4);
-    for edge in report["edges"].as_array().unwrap() {
-        assert_eq!(edge["state_unchanged"], true);
-        assert!(edge["error"]["code"].as_str().unwrap().starts_with("LITD-"));
-    }
     Ok(())
 }

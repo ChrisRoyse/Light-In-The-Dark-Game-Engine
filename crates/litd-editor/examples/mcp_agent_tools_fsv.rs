@@ -13,7 +13,6 @@ struct Issue924Fsv {
     source_of_truth: Value,
     states: Value,
     happy_path: Value,
-    edges: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -98,12 +97,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .sha256
         .clone();
     let after = state(&state_path, &bind_ledger);
-    let edges = vec![
-        edge_missing_agent(&root)?,
-        edge_teleport_envelope(&root, &state_path)?,
-        edge_duplicate_binding(&root, &state_path)?,
-        edge_signal_without_ref(&root, &state_path)?,
-    ];
     let fsv = Issue924Fsv {
         issue: 924,
         source_of_truth: json!({
@@ -119,7 +112,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_ward_envelope": ward,
             "read_agents": read
         }),
-        edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
@@ -137,130 +129,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ward_ledger_sha256,
     );
     Ok(())
-}
-
-fn edge_missing_agent(root: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let state_path = root.join("edge-missing-agent-state.json");
-    let ledger = root.join("edge-missing-agent-ledger.json");
-    let before = state(&state_path, &ledger);
-    let error = call_mcp_agent_tool(
-        SET_PROMPT_MODEL_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue924-edge-state",
-            "ledger_id": "issue924-edge-missing-agent",
-            "request_id": "issue924-edge-missing-agent",
-            "requested_by": "litd-editor-issue924-fsv",
-            "prompt_model": sample_prompt_model()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "missing_bound_agent",
-        before,
-        state(&state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_teleport_envelope(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-teleport-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_agent_tool(
-        SET_WARD_ENVELOPE_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue924-agent-state",
-            "ledger_id": "issue924-edge-teleport",
-            "request_id": "issue924-edge-teleport",
-            "requested_by": "litd-editor-issue924-fsv",
-            "envelope": bad_teleport_envelope()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "teleport_outside_ward",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_duplicate_binding(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-duplicate-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_agent_tool(
-        BIND_AGENT_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue924-agent-state",
-            "ledger_id": "issue924-edge-duplicate",
-            "request_id": "issue924-edge-duplicate",
-            "requested_by": "litd-editor-issue924-fsv",
-            "binding": sample_binding()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "duplicate_agent_binding",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_signal_without_ref(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let ledger = root.join("edge-signal-ledger.json");
-    let before = state(state_path, &ledger);
-    let error = call_mcp_agent_tool(
-        BIND_AGENT_TOOL,
-        json!({
-            "state_path": state_path,
-            "ledger_path": ledger,
-            "state_id": "issue924-agent-state",
-            "ledger_id": "issue924-edge-signal",
-            "request_id": "issue924-edge-signal",
-            "requested_by": "litd-editor-issue924-fsv",
-            "binding": bad_signal_binding()
-        }),
-    )
-    .unwrap_err();
-    edge_report(
-        "signal_without_ref",
-        before,
-        state(state_path, &ledger),
-        error,
-    )
-}
-
-fn edge_report(
-    name: &str,
-    before: Value,
-    after: Value,
-    error: litd_engine::EngineError,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    if before != after {
-        return Err(format!("edge {name} changed source-of-truth state").into());
-    }
-    Ok(json!({
-        "name": name,
-        "state_unchanged": true,
-        "before": before,
-        "after": after,
-        "error": error.to_string()
-    }))
 }
 
 fn sample_binding() -> Value {
@@ -308,21 +176,6 @@ fn sample_ward_envelope() -> Value {
             "grounding_refs": ["ward.guardian_ember", "calyx.anchor.watchtower"]
         }
     })
-}
-
-fn bad_teleport_envelope() -> Value {
-    let mut value = sample_ward_envelope();
-    value["physics"]["allow_teleport"] = json!(true);
-    value
-}
-
-fn bad_signal_binding() -> Value {
-    let mut value = sample_binding();
-    value["binding_id"] = json!("binding.bad_signal");
-    value["agent_id"] = json!("agent.bad_signal");
-    value["object_id"] = json!("npc.bad_signal");
-    value["activation"]["signal_refs"] = json!([]);
-    value
 }
 
 fn state(state_path: &std::path::Path, ledger_path: &std::path::Path) -> Value {

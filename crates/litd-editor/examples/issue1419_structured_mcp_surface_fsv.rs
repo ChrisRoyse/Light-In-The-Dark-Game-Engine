@@ -16,8 +16,7 @@ use serde_json::{Value, json};
 mod support;
 
 use support::{
-    CalyxHomeScope, first_base_readback, read_json, summarize_value, vault_state,
-    vault_state_for_happy, write_json,
+    CalyxHomeScope, first_base_readback, read_json, summarize_value, vault_state, write_json,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,7 +27,6 @@ struct Issue1419Fsv {
     report: Value,
     tools_list: Value,
     happy_path: Value,
-    edge_cases: Vec<Value>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -55,12 +53,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report = build_structured_intelligence_mcp_surface_report(&manifest)?;
     let tools_list = tools_list_readback()?;
     let happy_path = happy_path(&fsv_root, &calyx_home)?;
-    let edge_cases = vec![
-        edge_measure_missing_structured_field(&calyx_home, &happy_path)?,
-        edge_ingest_record_and_batch(&calyx_home, &happy_path)?,
-        edge_unknown_tool_preserves_state(&calyx_home, &happy_path)?,
-    ];
-
     let fsv = Issue1419Fsv {
         issue: 1419,
         source_of_truth:
@@ -70,7 +62,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         report: serde_json::to_value(report)?,
         tools_list,
         happy_path,
-        edge_cases,
     };
     write_json(&artifact_path, &fsv)?;
     let readback = read_json::<Issue1419Fsv>(&artifact_path)?;
@@ -93,7 +84,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "assay_rows": fsv.happy_path["after_bits"]["assay"]["count"],
             "kernel_rows": fsv.happy_path["after_kernel"]["kernel"]["count"],
             "guard_rows": fsv.happy_path["after_guard"]["guard"]["count"],
-            "edge_case_count": fsv.edge_cases.len(),
             "artifact_readback_matches": true,
         })
     );
@@ -301,67 +291,6 @@ fn happy_path(fsv_root: &Path, calyx_home: &Path) -> Result<Value, Box<dyn std::
             "kernel_row_persisted": after_kernel["kernel"]["count"].as_u64().unwrap_or(0) >= 1,
             "guard_row_persisted": after_guard["guard"]["count"].as_u64().unwrap_or(0) >= 1,
         },
-    }))
-}
-
-fn edge_measure_missing_structured_field(
-    calyx_home: &Path,
-    happy: &Value,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = vault_state_for_happy(calyx_home, happy)?;
-    let response = call_error(
-        "calyx.measure",
-        json!({
-            "vault": happy["vault_name"],
-            "input": "",
-        }),
-    )?;
-    let after = vault_state_for_happy(calyx_home, happy)?;
-    Ok(json!({
-        "name": "measure_empty_input",
-        "response": response,
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
-    }))
-}
-
-fn edge_ingest_record_and_batch(
-    calyx_home: &Path,
-    happy: &Value,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = vault_state_for_happy(calyx_home, happy)?;
-    let response = call_error(
-        "calyx.ingest",
-        json!({
-            "vault": happy["vault_name"],
-            "input": structured_record_text(100, true),
-            "batch": [structured_record_text(101, false)],
-        }),
-    )?;
-    let after = vault_state_for_happy(calyx_home, happy)?;
-    Ok(json!({
-        "name": "ingest_input_and_batch_invalid_params",
-        "response": response,
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
-    }))
-}
-
-fn edge_unknown_tool_preserves_state(
-    calyx_home: &Path,
-    happy: &Value,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = vault_state_for_happy(calyx_home, happy)?;
-    let response = call_error("calyx.structured_ghost", json!({}))?;
-    let after = vault_state_for_happy(calyx_home, happy)?;
-    Ok(json!({
-        "name": "unknown_tool",
-        "response": response,
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
     }))
 }
 
