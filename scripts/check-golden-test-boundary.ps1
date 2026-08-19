@@ -122,8 +122,11 @@ if ($missingGatePackages.Count -gt 0) {
     throw "GOLDEN_TEST_BOUNDARY_FAILED gate_missing_packages=$($missingGatePackages -join ',')"
 }
 
-if ($gateText -notmatch '(?s)\$editorContractSources\s*=\s*@\("litd-editor-mcp",\s*"litd-editor-routine-golden"\)') {
+if ($gateText -notmatch '(?s)\$editorContractSources\s*=\s*@\("litd-editor",\s*"litd-editor-mcp",\s*"litd-editor-routine-golden"\)') {
     throw "GOLDEN_TEST_BOUNDARY_FAILED editor_contract_sources_missing"
+}
+if ($gateText -notmatch '(?s)\$_ -in @\("litd-editor",\s*"litd-editor-mcp",\s*"litd-editor-routine-golden"\)') {
+    throw "GOLDEN_TEST_BOUNDARY_FAILED editor_golden_selection_missing_litd_editor"
 }
 if ($gateText -notmatch '(?s)Assert-GoldenSelectionCoverage\s+-ChangedPackageScope\s+\$changedPackageScope\s+-RunEditorGolden\s+\$runEditorGolden') {
     throw "GOLDEN_TEST_BOUNDARY_FAILED editor_selection_contract_missing"

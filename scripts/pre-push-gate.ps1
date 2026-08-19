@@ -56,6 +56,12 @@ param(
     # -FullTests always overrides this policy.
     [switch]$ChangedOnly,
     [string]$BaseRef = "origin/main",
+    # #1900 FSV probe: replace git diff with an explicit changed-path set so
+    # editor-source / mixed / engine-only / invalid-path classifications can be
+    # executed against the shipped selection contract. Requires -ChangedOnly.
+    # Each path is repo-relative and must exist on disk; empty or missing paths
+    # fail loud.
+    [string[]]$SyntheticChangedPaths,
 
     # Production golden targets are the short edit-cycle proof. Keep the routine
     # gate at 30 seconds; allow the push gate 120 seconds because cargo run may
@@ -507,18 +513,38 @@ function Invoke-LintStep {
 }
 
 function Get-CompileRelevantChangeSet {
-    Push-Location -LiteralPath $repoRoot
-    try {
-        $paths = @(git diff --name-only --diff-filter=ACDMRTUXB "$BaseRef...HEAD")
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-    }
-    if ($code -ne 0) {
-        throw "PRE_PUSH_GATE_FAILED: could not read changed paths for base ref '$BaseRef' (exit_code=$code)"
+    $paths = @()
+    $synthetic = @($SyntheticChangedPaths | ForEach-Object { [string]$_ } | Where-Object { $_ })
+    if ($synthetic.Count -gt 0) {
+        if (-not $ChangedOnly) {
+            throw "PRE_PUSH_GATE_FAILED: SyntheticChangedPaths requires -ChangedOnly"
+        }
+        foreach ($raw in $synthetic) {
+            $normalized = $raw.Trim() -replace '\\', '/'
+            if ([string]::IsNullOrWhiteSpace($normalized)) {
+                throw "PRE_PUSH_GATE_FAILED: synthetic_changed_path_empty"
+            }
+            $full = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ($normalized -replace '/', [IO.Path]::DirectorySeparatorChar)))
+            if (-not (Test-Path -LiteralPath $full)) {
+                throw "PRE_PUSH_GATE_FAILED: synthetic_changed_path_missing path=$normalized"
+            }
+            $paths += $normalized
+        }
+        Write-Host "PRE_PUSH_GATE_SYNTHETIC_PATHS count=$($paths.Count) paths=$($paths -join ',')"
+    } else {
+        Push-Location -LiteralPath $repoRoot
+        try {
+            $paths = @(git diff --name-only --diff-filter=ACDMRTUXB "$BaseRef...HEAD")
+            $code = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($code -ne 0) {
+            throw "PRE_PUSH_GATE_FAILED: could not read changed paths for base ref '$BaseRef' (exit_code=$code)"
+        }
     }
     $deletedTestOnly = $false
-    if (@($paths).Count -gt 0) {
+    if (@($paths).Count -gt 0 -and $synthetic.Count -eq 0) {
         $changeRecords = @(git diff --name-status --diff-filter=ACDMRTUXB "$BaseRef...HEAD")
         $recordCode = $LASTEXITCODE
         if ($recordCode -ne 0) {
@@ -664,13 +690,13 @@ function Assert-GoldenSelectionCoverage {
         [Parameter(Mandatory = $true)][bool]$RunEditorGolden
     )
 
-    $editorContractSources = @("litd-editor-mcp", "litd-editor-routine-golden")
+    $editorContractSources = @("litd-editor", "litd-editor-mcp", "litd-editor-routine-golden")
     $editorContractSelected = @($ChangedPackageScope | Where-Object {
         $editorContractSources -contains [string]$_
     }).Count -gt 0
     Write-Host "PRE_PUSH_GATE_SELECTION_CONTRACT editor_sources=$($editorContractSources -join ',') source_selected=$editorContractSelected editor_golden=$RunEditorGolden"
     if ($editorContractSelected -and -not $RunEditorGolden) {
-        throw "PRE_PUSH_GATE_FAILED: step=golden-selection editor_contract_unselected changed_scope=$($ChangedPackageScope -join ',') required=litd-editor-routine-golden"
+        throw "PRE_PUSH_GATE_FAILED: step=golden-selection editor_contract_unselected changed_scope=$($ChangedPackageScope -join ',') required=litd-editor,litd-editor-mcp,litd-editor-routine-golden"
     }
 }
 
@@ -812,11 +838,11 @@ try {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
         }).Count -gt 0
         $runEditorGolden = @($changedPackageScope | Where-Object {
-            # The lightweight editor golden target depends on litd-editor-mcp. When the
-            # production MCP surface changes, the broad cfg(test) target is intentionally
-            # excluded from routine pushes, so the dedicated golden must run as the
-            # executable-level proof for that dependency too.
-            $_ -in @("litd-editor-mcp", "litd-editor-routine-golden")
+            # litd-editor-mcp does not depend on litd-editor, so reverse-closure of an
+            # editor-only change never pulls in the MCP package. The dedicated editor
+            # golden is the executable-level proof for editor, MCP, and the golden
+            # crate itself (#1900).
+            $_ -in @("litd-editor", "litd-editor-mcp", "litd-editor-routine-golden")
         }).Count -gt 0
         $runGameProduction = @($changedPackageScope | Where-Object {
             $_ -in @("litd-game", "litd-engine", "litd-hash", "litd-engine-routine-golden")
