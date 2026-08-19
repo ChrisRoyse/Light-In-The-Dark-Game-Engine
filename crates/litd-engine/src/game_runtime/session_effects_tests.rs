@@ -201,6 +201,9 @@ fn issue882_apply_damage_spawns_one_exact_renderable_number() {
 #[test]
 fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
     let mut s = session();
+    let before_hp = s.match_state().hp_milli(2).expect("structure HP");
+    let before_hud = s.hud().floating.active_count();
+    println!("ISSUE882_BEFORE overkill_clamp hp={before_hp} hud_count={before_hud}");
     s.apply(SessionOrder::ApplyDamage {
         target: 2,
         amount_milli: u32::MAX,
@@ -208,6 +211,14 @@ fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
     .expect("overkill structure");
 
     let entry = s.hud().floating.text(0).expect("damage number");
+    println!(
+        "ISSUE882_AFTER overkill_clamp hp={} hud_count={} text={} position_mm={:?} requested={}",
+        s.match_state().hp_milli(2).expect("structure HP"),
+        s.hud().floating.active_count(),
+        entry.text,
+        entry.position_mm,
+        u32::MAX
+    );
     assert_eq!(entry.text, "3000", "must display amount_applied");
     assert_eq!(entry.position_mm, [12_000, 0, 13_000]);
     assert_eq!(s.hud().floating.active_count(), 1);
@@ -217,20 +228,41 @@ fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
 fn issue882_rejected_damage_never_spawns_or_duplicates_number() {
     let mut s = session();
     let hp = s.match_state().hp_milli(10).expect("target HP");
+    println!(
+        "ISSUE882_BEFORE zero_damage hp={hp} hud_count={}",
+        s.hud().floating.active_count()
+    );
 
-    s.apply(SessionOrder::ApplyDamage {
-        target: 10,
-        amount_milli: 0,
-    })
-    .expect_err("zero damage");
+    let zero_err = s
+        .apply(SessionOrder::ApplyDamage {
+            target: 10,
+            amount_milli: 0,
+        })
+        .expect_err("zero damage");
+    println!(
+        "ISSUE882_AFTER zero_damage rejected=true code={} hp={} hud_count={}",
+        zero_err.code(),
+        s.match_state().hp_milli(10).expect("target HP"),
+        s.hud().floating.active_count()
+    );
     assert_eq!(s.match_state().hp_milli(10).expect("target HP"), hp);
     assert_eq!(s.hud().floating.active_count(), 0);
 
-    s.apply(SessionOrder::ApplyDamage {
-        target: 999,
-        amount_milli: 100,
-    })
-    .expect_err("missing target");
+    println!(
+        "ISSUE882_BEFORE missing_target hp={hp} hud_count={}",
+        s.hud().floating.active_count()
+    );
+    let missing_err = s
+        .apply(SessionOrder::ApplyDamage {
+            target: 999,
+            amount_milli: 100,
+        })
+        .expect_err("missing target");
+    println!(
+        "ISSUE882_AFTER missing_target rejected=true code={} hud_count={}",
+        missing_err.code(),
+        s.hud().floating.active_count()
+    );
     assert_eq!(s.hud().floating.active_count(), 0);
 
     s.apply(SessionOrder::ApplyDamage {
@@ -238,12 +270,29 @@ fn issue882_rejected_damage_never_spawns_or_duplicates_number() {
         amount_milli: u32::MAX,
     })
     .expect("lethal damage");
-    assert_eq!(s.hud().floating.active_count(), 1);
-    s.apply(SessionOrder::ApplyDamage {
-        target: 10,
-        amount_milli: 100,
-    })
-    .expect_err("dead target");
+    println!(
+        "ISSUE882_BEFORE dead_target hp={} hud_count={} texts={:?}",
+        s.match_state().hp_milli(10).expect("target HP"),
+        s.hud().floating.active_count(),
+        s.hud()
+            .floating
+            .texts()
+            .iter()
+            .map(|text| text.text.as_str())
+            .collect::<Vec<_>>()
+    );
+    let dead_err = s
+        .apply(SessionOrder::ApplyDamage {
+            target: 10,
+            amount_milli: 100,
+        })
+        .expect_err("dead target");
+    println!(
+        "ISSUE882_AFTER dead_target rejected=true code={} hp={} hud_count={}",
+        dead_err.code(),
+        s.match_state().hp_milli(10).expect("target HP"),
+        s.hud().floating.active_count()
+    );
     assert_eq!(
         s.hud().floating.active_count(),
         1,

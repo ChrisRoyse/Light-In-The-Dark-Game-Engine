@@ -548,6 +548,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue882_damage_number_fsv"
+path = "examples/issue882_damage_number_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue783_agent_lowering_boundary_fsv"
 path = "examples/issue783_agent_lowering_boundary_fsv.rs"
 required-features = ["fsv"]
