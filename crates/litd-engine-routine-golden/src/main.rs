@@ -291,17 +291,19 @@ fn run_campaign_golden() -> Result<u64, Box<dyn Error>> {
                 title: id.to_string(),
                 map_ref: map_ref.to_string(),
                 map_document_fingerprint: stable_package_fingerprint(&maps[map_ref])?,
-                unlock_after: (order > 0)
-                    .then(|| vec!["ch1".to_string()])
-                    .unwrap_or_default(),
-                branch_on_victory: (order == 0)
-                    .then(|| {
-                        vec![RuntimeCampaignBranch {
-                            victory_condition: "cleared".to_string(),
-                            next_chapter_id: "ch2".to_string(),
-                        }]
-                    })
-                    .unwrap_or_default(),
+                unlock_after: if order > 0 {
+                    vec!["ch1".to_string()]
+                } else {
+                    Vec::new()
+                },
+                branch_on_victory: if order == 0 {
+                    vec![RuntimeCampaignBranch {
+                        victory_condition: "cleared".to_string(),
+                        next_chapter_id: "ch2".to_string(),
+                    }]
+                } else {
+                    Vec::new()
+                },
                 shared_data_resolution: Vec::new(),
             })
         };
