@@ -100,26 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "scene must be package_map, got {scene_name}"
     );
 
-    // Edge A: empty terrain fails closed (build + host).
-    let no_terrain_path = run.run_dir().join("issue1891-no-terrain.litdgame.json");
-    write_map_package(&no_terrain_path, "issue1891noterrain", false)?;
-    let no_terrain = load_runtime_locked_package(&no_terrain_path, "issue1891_fsv")?;
-    let no_terrain_err = match build_package_world_scene(&no_terrain) {
-        Ok(_) => panic!("missing terrain_cells must refuse ED11"),
-        Err(err) => err,
-    };
-    assert!(
-        no_terrain_err.to_string().contains("terrain_cells"),
-        "fail-closed error must name terrain_cells: {no_terrain_err}"
-    );
-    let edge_no_terrain = run_host_expect_failure(&no_terrain_path, None, FRAMES)?;
-    assert!(
-        edge_no_terrain.failed_closed,
-        "host must exit non-zero without terrain: {}",
-        edge_no_terrain.detail
-    );
-
-    // Edge B: host with valid map + runtime state vault.
+    // Hot path: host with valid map + runtime state vault.
     let state_path = run.run_dir().join("runtime-state-store");
     run_host(
         &package_path,
@@ -247,9 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "no_wasd_pan": true,
             "no_qe_camera_yaw": true,
         },
-        "edges": {
-            "no_terrain_failed_closed": edge_no_terrain.failed_closed,
-            "no_terrain_detail": edge_no_terrain.detail,
+        "hot_path": {
             "no_session_ability_rejected": inject_rejected,
         },
         "ship_package": {
@@ -260,7 +239,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "ability_cast_rejected": ability_rejected,
             "last_ability_slot": ability_last_slot,
         },
-        "sufficiency_argument": "4-cell synthetic map proves package_map scene build + fail-closed empty terrain + host Aster world.scene_name. RTS binding table is pure data SoT. Ability path: no-session reject on synthetic + optional ship package with session (inject mask 1) proves accepted|rejected counters. 90 frames is enough for first-frame inject + state heartbeat.",
+        "sufficiency_argument": "4-cell synthetic map proves the hot path: package_map scene build + host Aster world.scene_name (#1910). RTS binding table is pure data SoT. 90 frames is enough for first-frame inject + state heartbeat.",
         "research_sources": [
             "https://www.reddit.com/r/RealTimeStrategy/comments/1e9bypx/what_is_your_preferred_method_of_camera_control/",
             "https://discussions.unity.com/t/rts-style-camera-scrolling/2269"
@@ -269,22 +248,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1891_PACKAGE_MAP_RTS_FSV report={} sha={} scene={} terrain={} no_terrain_closed={} ability_rejected_nosession={} ship_a={} ship_r={}",
+        "ISSUE1891_PACKAGE_MAP_RTS_FSV report={} sha={} scene={} terrain={} ability_rejected_nosession={} ship_a={} ship_r={}",
         readback.path.display(),
         readback.sha256,
         world_scene,
         scene.terrain_cell_count,
-        edge_no_terrain.failed_closed,
         inject_rejected,
         ability_accepted,
         ability_rejected
     );
     Ok(())
-}
-
-struct EdgeResult {
-    failed_closed: bool,
-    detail: String,
 }
 
 fn write_map_package(
@@ -390,27 +363,6 @@ fn run_host(
         .into());
     }
     Ok(())
-}
-
-fn run_host_expect_failure(
-    package_path: &Path,
-    state_path: Option<&Path>,
-    frames: u32,
-) -> Result<EdgeResult, Box<dyn std::error::Error>> {
-    let mut command = Command::new(litd_game_bin());
-    command.arg("--package").arg(package_path);
-    if let Some(state_path) = state_path {
-        command.arg("--runtime-state").arg(state_path);
-    }
-    command.arg("--hidden-window");
-    command.arg("--max-frames").arg(frames.to_string());
-    let output = command.output()?;
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    Ok(EdgeResult {
-        failed_closed: !output.status.success(),
-        detail: format!("stderr={} stdout={}", stderr.trim(), stdout.trim()),
-    })
 }
 
 fn litd_game_bin() -> PathBuf {

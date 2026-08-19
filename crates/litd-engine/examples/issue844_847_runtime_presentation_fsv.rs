@@ -330,7 +330,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         destroy_on_owner_death: true,
     };
     let lowered = lower_effect_spawn(&attach_spawn, &registry)?;
-    let effect_id = effects.spawn(&lowered, 0);
+    let effect_id = effects.spawn(&lowered, 0)?;
     let mut alive: BTreeSet<u32> = BTreeSet::new();
     alive.insert(42);
     effects.tick(1, &alive);

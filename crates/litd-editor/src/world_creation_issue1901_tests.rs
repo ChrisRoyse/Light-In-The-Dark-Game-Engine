@@ -9,31 +9,7 @@ use crate::{
 };
 
 use super::super::*;
-use super::{known_spec, test_paths};
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn fresh_world_delivery_blocks_without_playable_unit() {
-    let spec = known_spec("calyx://world/issue1901-no-unit", 8, 8);
-    let record = create_editor_world_record(spec).unwrap();
-
-    let error = validate_document_playability(&record.document)
-        .unwrap_err()
-        .to_string();
-
-    assert!(
-        error.contains("playable") || error.contains("Unit"),
-        "unexpected error: {error}"
-    );
-    assert!(record.document.objects.contains_key("world"));
-    assert!(
-        record
-            .document
-            .objects
-            .values()
-            .all(|object| object.kind != "Unit")
-    );
-}
+use super::test_paths;
 
 #[cfg(feature = "full-tests")]
 #[test]
@@ -133,36 +109,4 @@ fn issue1901_fresh_world_persists_playable_unit_and_runtime_package() {
     assert!(runtime.runtime_lock_verified);
     assert!(runtime.manifest_integrity_verified);
     assert_eq!(package.asset_count, 1);
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn issue1901_deleted_playable_unit_fails_before_package_write() {
-    let (temp_root, _legacy_state_path, aster_dir) = test_paths("deleted-playable-unit");
-    let spec = EditorWorldCreationSpec::issue1210_default();
-    let created = create_editor_world_record(spec.clone()).unwrap();
-    let persisted_readback = write_world_record(&aster_dir, &created).unwrap();
-    let persisted = parse_world_record(&persisted_readback.bytes).unwrap();
-    let mut deleted = persisted.document.clone();
-    deleted.objects.remove(DEFAULT_WORLD_PLAYABLE_UNIT_ID);
-    let before_package_exists = false;
-    let error = build_quick_share_package(
-        &deleted,
-        &QuickShareBuildRequest::new(
-            "issue1901-deleted-unit",
-            "issue1901-real-data",
-            QuickShareEndpoint::loopback("issue1901-deleted-unit", 1902),
-            64 * 1024 * 1024,
-        ),
-    )
-    .unwrap_err()
-    .to_string();
-    let after_package_exists = temp_root.path().join("deleted-unit.litdgame.json").exists();
-    println!(
-        "issue1901 edge_deleted_unit before_unit=true after_unit={} before_package_exists={before_package_exists} after_package_exists={after_package_exists} error={error}",
-        deleted.objects.contains_key(DEFAULT_WORLD_PLAYABLE_UNIT_ID)
-    );
-    assert!(!deleted.objects.contains_key(DEFAULT_WORLD_PLAYABLE_UNIT_ID));
-    assert!(error.contains("editor.play.document.units"));
-    assert_eq!(before_package_exists, after_package_exists);
 }

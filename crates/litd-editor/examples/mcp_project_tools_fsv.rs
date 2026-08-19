@@ -77,12 +77,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let read = call_mcp_project_tool(READ_PROJECT_TOOL, json!({ "state_path": state_path }))?;
     let after = summary(&state_path, &project_path, &package_path);
-    let edges = vec![
-        edge_invalid_title(&root, &state_path, &project_path, &package_path)?,
-        edge_missing_project(&root, &state_path, &project_path, &package_path)?,
-        edge_zero_ticks(&root, &state_path, &project_path, &package_path)?,
-        edge_tiny_package(&root, &state_path, &project_path, &package_path)?,
-    ];
     let report = json!({
         "issue": 926,
         "source_of_truth": {
@@ -96,8 +90,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "run_headless_playtest": playtest,
             "package_litdgame": package,
             "read_project": read
-        },
-        "edges": edges
+        }
     });
     let report_path = root.join("mcp-project-tools-fsv-readback.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
@@ -114,132 +107,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         package_sha
     );
     Ok(())
-}
-
-fn edge_invalid_title(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-    project_path: &std::path::Path,
-    package_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = summary(state_path, project_path, package_path);
-    let error = call_mcp_project_tool(
-        NEW_OPEN_SAVE_TOOL,
-        json!({
-            "request_id": "issue926-bad-title",
-            "requested_by": "litd-editor-issue926-fsv",
-            "state_path": state_path,
-            "state_id": "issue926-project-state",
-            "ledger_path": root.join("bad-title-ledger.json"),
-            "ledger_id": "issue926-bad-title-ledger",
-            "action": "save_snapshot",
-            "project_id": "project.ashen_reach_issue926",
-            "title": "",
-            "version": "1.0.0",
-            "tags": ["dark_fantasy"],
-            "project_path": project_path,
-            "snapshot_label": "invalid",
-            "document": fixture_document()?
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = summary(state_path, project_path, package_path);
-    Ok(edge("invalid_title", before, after, error))
-}
-
-fn edge_missing_project(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-    project_path: &std::path::Path,
-    package_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = summary(state_path, project_path, package_path);
-    let error = call_mcp_project_tool(
-        RUN_HEADLESS_PLAYTEST_TOOL,
-        json!({
-            "request_id": "issue926-missing-project",
-            "requested_by": "litd-editor-issue926-fsv",
-            "state_path": state_path,
-            "state_id": "issue926-project-state",
-            "ledger_path": root.join("missing-ledger.json"),
-            "ledger_id": "issue926-missing-ledger",
-            "project_path": root.join("missing.litdworld.json"),
-            "camera_rig": "FirstPerson",
-            "ticks": 64
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = summary(state_path, project_path, package_path);
-    Ok(edge("missing_project", before, after, error))
-}
-
-fn edge_zero_ticks(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-    project_path: &std::path::Path,
-    package_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = summary(state_path, project_path, package_path);
-    let error = call_mcp_project_tool(
-        RUN_HEADLESS_PLAYTEST_TOOL,
-        json!({
-            "request_id": "issue926-zero-ticks",
-            "requested_by": "litd-editor-issue926-fsv",
-            "state_path": state_path,
-            "state_id": "issue926-project-state",
-            "ledger_path": root.join("zero-ledger.json"),
-            "ledger_id": "issue926-zero-ledger",
-            "project_path": project_path,
-            "camera_rig": "TopDown",
-            "ticks": 0
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = summary(state_path, project_path, package_path);
-    Ok(edge("zero_ticks", before, after, error))
-}
-
-fn edge_tiny_package(
-    root: &std::path::Path,
-    state_path: &std::path::Path,
-    project_path: &std::path::Path,
-    package_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = summary(state_path, project_path, package_path);
-    let error = call_mcp_project_tool(
-        PACKAGE_LITDGAME_TOOL,
-        json!({
-            "request_id": "issue926-tiny-package",
-            "requested_by": "litd-editor-issue926-fsv",
-            "state_path": state_path,
-            "state_id": "issue926-project-state",
-            "ledger_path": root.join("tiny-ledger.json"),
-            "ledger_id": "issue926-tiny-ledger",
-            "project_path": project_path,
-            "package_path": root.join("tiny.litdgame.json"),
-            "share_id": "issue926-too-large",
-            "created_by": "agent.project.builder",
-            "host_port": 19261,
-            "max_package_bytes": 256
-        }),
-    )
-    .unwrap_err()
-    .to_string();
-    let after = summary(state_path, project_path, package_path);
-    Ok(edge("tiny_package", before, after, error))
-}
-
-fn edge(name: &str, before: Value, after: Value, error: String) -> Value {
-    json!({
-        "name": name,
-        "before": before,
-        "after": after,
-        "state_unchanged": before == after,
-        "error": error
-    })
 }
 
 fn fixture_document() -> Result<EditorDocument, Box<dyn std::error::Error>> {

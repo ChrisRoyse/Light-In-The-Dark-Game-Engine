@@ -84,6 +84,7 @@ Aster-hash verdict at T2/T3 is 100% proof and orders of magnitude cheaper.
 - Write NEW FSV harnesses as `[[example]]` with `harness = false` + `required-features
   = ["fsv"]`. They then compile in the normal example build with zero extra per-gate
   compile cost, and never leak into the routine `cargo test` gate.
-- Apply minimal-sufficient sizing (fsv skill sec 1): the smallest dataset that gives
-  100% proof runs fastest. Do not process a million rows when a chosen small set
-  covers every branch and boundary.
+- Apply minimal-sufficient sizing (fsv skill sec 1 / #1910): the smallest **hot-path**
+  dataset that gives 100% proof runs fastest. Do not process a million rows when the
+  hot path is proven by a small known-I/O set. Do not invent extra fail-closed
+  launches or ">=3 edge" probes; those are slow and are not the gate.

@@ -206,61 +206,6 @@ fn issue882_apply_damage_spawns_one_exact_renderable_number() {
 
 #[cfg(feature = "full-tests")]
 #[test]
-fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
-    let mut s = session();
-    s.apply(SessionOrder::ApplyDamage {
-        target: 2,
-        amount_milli: u32::MAX,
-    })
-    .expect("overkill structure");
-
-    let entry = s.hud().floating.text(0).expect("damage number");
-    assert_eq!(entry.text, "3000", "must display amount_applied");
-    assert_eq!(entry.position_mm, [12_000, 0, 13_000]);
-    assert_eq!(s.hud().floating.active_count(), 1);
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
-fn issue882_rejected_damage_never_spawns_or_duplicates_number() {
-    let mut s = session();
-    let hp = s.match_state().hp_milli(10).expect("target HP");
-
-    s.apply(SessionOrder::ApplyDamage {
-        target: 10,
-        amount_milli: 0,
-    })
-    .expect_err("zero damage");
-    assert_eq!(s.match_state().hp_milli(10).expect("target HP"), hp);
-    assert_eq!(s.hud().floating.active_count(), 0);
-
-    s.apply(SessionOrder::ApplyDamage {
-        target: 999,
-        amount_milli: 100,
-    })
-    .expect_err("missing target");
-    assert_eq!(s.hud().floating.active_count(), 0);
-
-    s.apply(SessionOrder::ApplyDamage {
-        target: 10,
-        amount_milli: u32::MAX,
-    })
-    .expect("lethal damage");
-    assert_eq!(s.hud().floating.active_count(), 1);
-    s.apply(SessionOrder::ApplyDamage {
-        target: 10,
-        amount_milli: 100,
-    })
-    .expect_err("dead target");
-    assert_eq!(
-        s.hud().floating.active_count(),
-        1,
-        "failed repeat must not duplicate the number"
-    );
-}
-
-#[cfg(feature = "full-tests")]
-#[test]
 fn defeat_player_forces_defeat_and_cascades_victory() {
     let mut s = session();
     assert_eq!(

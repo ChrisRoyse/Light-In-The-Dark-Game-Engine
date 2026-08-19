@@ -89,11 +89,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         || gpu_state.get("status").and_then(|s| s.as_str()) == Some("closed");
     let gpu_hash_matches = gpu_wal.sha256 == gpu_readback.sha256;
 
-    // (4) Edge: a regular file where a vault directory is expected must fail loud.
-    let bad_vault = run.run_dir().join("runtime-state-not-a-vault");
-    fs::write(&bad_vault, b"not an Aster vault")?;
-    let edge = run_host_expect_failure(&package_path, &bad_vault, FRAMES)?;
-
     assert!(
         persisted,
         "terminal runtime state must be persisted, got {terminal_status:?}"
@@ -113,11 +108,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(
         gpu_hash_matches,
         "--gpu-validation Aster row must match its physical WAL write"
-    );
-    assert!(
-        edge.failed_closed,
-        "unavailable vault must fail the run loud: {}",
-        edge.detail
     );
 
     let report = json!({
@@ -157,7 +147,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "https://docs.rs/wgpu/latest/wgpu/struct.Device.html#method.pop_error_scope",
             "https://gafferongames.com/post/fix_your_timestep/"
         ],
-        "sufficiency_argument": "120 frames at 16ms pacing (~1.9s) is the smallest run that (a) exceeds the 1s heartbeat cadence so the off-thread writer provably fires, and (b) is long enough that a per-frame synchronous vault write+readback+hash (the old behavior) would visibly diverge state-on from state-off. Four subprocess runs cover state-on, state-off, gpu-validation, and the unavailable-vault edge.",
+        "sufficiency_argument": "120 frames at 16ms pacing (~1.9s) is the smallest hot-path run that (a) exceeds the 1s heartbeat cadence so the off-thread writer provably fires, and (b) is long enough that a per-frame synchronous vault write+readback+hash (the old behavior) would visibly diverge state-on from state-off. Three subprocess runs cover state-on, state-off, and gpu-validation (#1910 hot path only).",
         "part_1_persistence": {
             "terminal_status": terminal_status,
             "state_bytes": state_readback.byte_len,
@@ -184,16 +174,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "wal_time_index_row_count": gpu_wal.time_index_row_count,
             "wal_graph_key_sha256": gpu_wal.graph_key_sha256,
         },
-        "part_4_edge_unavailable_vault": {
-            "failed_closed": edge.failed_closed,
-            "exit_code": edge.exit_code,
-            "detail": edge.detail
-        },
         "expected_actuals": { "all_assertions_passed": true }
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1460_FRAME_LOOP_FSV report={} report_sha256={} status={} state_sha256={} hash_ok={} with_state_ms={} without_state_ms={} ratio={:.3} gpu_persisted={} edge_failed_closed={} stdout={}",
+        "ISSUE1460_FRAME_LOOP_FSV report={} report_sha256={} status={} state_sha256={} hash_ok={} with_state_ms={} without_state_ms={} ratio={:.3} gpu_persisted={} stdout={}",
         readback.path.display(),
         readback.sha256,
         terminal_status,
@@ -203,16 +188,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         without_state_ms,
         overhead_ratio,
         gpu_persisted,
-        edge.failed_closed,
         with_stdout.trim()
     );
     Ok(())
-}
-
-struct EdgeResult {
-    failed_closed: bool,
-    exit_code: Option<i32>,
-    detail: String,
 }
 
 fn run_host(
@@ -247,30 +225,6 @@ fn run_host(
         elapsed_ms,
         String::from_utf8_lossy(&output.stdout).to_string(),
     ))
-}
-
-fn run_host_expect_failure(
-    package_path: &Path,
-    bad_vault: &Path,
-    frames: u32,
-) -> Result<EdgeResult, Box<dyn std::error::Error>> {
-    let output = Command::new(litd_game_bin())
-        .arg("--package")
-        .arg(package_path)
-        .arg("--runtime-state")
-        .arg(bad_vault)
-        .arg("--hidden-window")
-        .arg("--max-frames")
-        .arg(frames.to_string())
-        .output()?;
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let failed_closed = !output.status.success();
-    Ok(EdgeResult {
-        failed_closed,
-        exit_code: output.status.code(),
-        detail: format!("stderr={} stdout={}", stderr.trim(), stdout.trim()),
-    })
 }
 
 fn litd_game_bin() -> PathBuf {

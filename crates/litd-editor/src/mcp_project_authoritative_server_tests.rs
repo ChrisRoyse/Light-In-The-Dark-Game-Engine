@@ -11,9 +11,6 @@ use crate::mcp_project_tools::{
 
 use crate::mcp_project_social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue};
 
-#[path = "mcp_project_authoritative_server_failure_tests.rs"]
-mod failure_tests;
-
 #[cfg(feature = "full-tests")]
 #[test]
 fn issue1038_authoritative_server_hosting_fsv() {

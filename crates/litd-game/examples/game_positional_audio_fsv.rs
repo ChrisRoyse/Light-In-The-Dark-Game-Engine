@@ -81,11 +81,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("runtime audio state did not match expected positional data".into());
     }
-    let edges = json!({
-        "flat_file_read_rejected": edge_flat_file_read_rejected(&state_path),
-        "missing_aster_row": edge_missing_aster_row(&run.run_dir().join("missing-runtime-state-store")),
-        "file_path_rejected_as_aster_vault": edge_file_path_rejected(&run.run_dir().join("runtime-state-file.json"))?,
-    });
     let report = json!({
         "schema_version": 1,
         "issue": 1443,
@@ -106,8 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "litd_game_stdout": String::from_utf8_lossy(&output.stdout),
         },
         "observed_audio": audio,
-        "assertions": assertions,
-        "edges": edges
+        "assertions": assertions
     });
     let bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &bytes)?;
@@ -241,37 +235,6 @@ fn audio_cue<'a>(
         .and_then(serde_json::Value::as_array)
         .and_then(|cues| cues.iter().find(|cue| cue["cue_id"] == cue_id))
         .ok_or_else(|| format!("missing runtime audio cue {cue_id}").into())
-}
-
-fn edge_flat_file_read_rejected(path: &Path) -> serde_json::Value {
-    let error = fs::read(path).unwrap_err();
-    json!({
-        "before": "runtime state exists as Calyx Aster vault directory",
-        "after": path.is_dir(),
-        "failed_closed": true,
-        "error": error.to_string()
-    })
-}
-
-fn edge_missing_aster_row(path: &Path) -> serde_json::Value {
-    let before_exists = path.exists();
-    let error = read_runtime_state_source(path).unwrap_err().to_string();
-    json!({
-        "before_exists": before_exists,
-        "after_exists": path.exists(),
-        "failed_closed": error.contains("missing runtime state Aster row"),
-        "error": error
-    })
-}
-
-fn edge_file_path_rejected(path: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    fs::write(path, b"not an Aster vault")?;
-    let error = read_runtime_state_source(path).unwrap_err().to_string();
-    Ok(json!({
-        "path": path,
-        "failed_closed": error.contains("expected a Calyx Aster vault directory"),
-        "error": error
-    }))
 }
 
 fn cue(

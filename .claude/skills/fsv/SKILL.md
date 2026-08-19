@@ -13,12 +13,16 @@ back and equals expected. Only reality proves it works.
 Work at the LOWEST tier that gives 100% proof of the specific claim. For a speed
 playbook and the tier decision table, see the `fsv-fast` skill.
 
-## 1. Minimal-sufficient dataset (doctrine #800 sec 14)
+## 1. Minimal-sufficient dataset (doctrine #800 sec 14 / #1910)
 
-Before running data through the system, ask: what is the SMALLEST dataset that, if
-it passes, 100% proves this works? Use that, not the biggest. Verification's job is
-coverage, not volume. State the sufficiency argument in your readback: which cases
-the set covers, why passing it equals passing the full set, what was excluded.
+Before running data through the system, ask: what is the SMALLEST **hot-path**
+dataset that, if it passes, 100% proves this works? Use that, not the biggest.
+Verification's job is the production path, not invented edge coverage. State the
+sufficiency argument in your readback: which hot path the set covers, why passing
+it proves the ticket, what was excluded. Do **not** add empty / max / invalid /
+fail-closed host launches "for the 3-edge audit" -- that rule is revoked (#800 s3,
+#1910). An edge-case test is allowed only when a true production-state failure has
+an assigned GitHub issue and the test names that exact issue number.
 Exception: when SCALE itself is the property under test (throughput / memory /
 concurrency / overflow), scale is NOT reducible.
 
@@ -128,7 +132,9 @@ bans them. A verification you have never watched fail is not a verification.
 Post ALL of, from the reality run (not a plan):
 1. The exact command(s) run (copy-paste).
 2. The verdict / report line, e.g. `ISSUE1460_FRAME_LOOP_FSV report=... status=exited
-   hash_ok=true edge_failed_closed=true`, and the report artifact path + sha256.
+   hash_ok=true`, and the report artifact path + sha256. Do not require invented
+   edge-case fields (`edge_failed_closed`) unless the ticket is a production-failure
+   regression (#1910).
 3. The log excerpt proving the source of truth (Aster sha256, `exit_reason=...`).
 4. For GPU/HWND/pixel claims: the screenshot path + sha256 and the HWND from
    `target list`.

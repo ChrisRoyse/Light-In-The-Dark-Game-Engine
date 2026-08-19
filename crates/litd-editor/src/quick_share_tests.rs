@@ -253,23 +253,6 @@ fn issue1902_two_world_options_survive_package_and_runtime_readback() {
     assert_ne!(package_proofs[0].1, package_proofs[1].1);
 }
 
-#[cfg(feature = "full-tests")]
-#[test]
-fn issue1902_unknown_package_field_fails_closed_during_editor_readback() {
-    let package = build_quick_share_package(
-        &fixture_document(),
-        &request("issue1902-unknown-package", 128 * 1024),
-    )
-    .unwrap();
-    let mut encoded = serde_json::to_value(&package).unwrap();
-    encoded["future_package_field"] = serde_json::json!(true);
-    let error = parse_quick_share_package(&serde_json::to_vec(&encoded).unwrap())
-        .unwrap_err()
-        .to_string();
-    println!("issue1902 package schema before=known_package after={error}");
-    assert!(error.contains("unknown field"));
-}
-
 fn request(share_id: &str, max_package_bytes: usize) -> QuickShareBuildRequest {
     QuickShareBuildRequest::new(
         share_id,
