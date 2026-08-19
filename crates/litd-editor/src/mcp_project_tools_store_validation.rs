@@ -1,35 +1,6 @@
 use litd_engine::EngineError;
 
-use super::{EcosystemPublishCatalog, McpProjectToolLedger, invalid_mcp_project};
-
-pub(super) fn validate_tool_ledger(ledger: &McpProjectToolLedger) -> Result<(), EngineError> {
-    if ledger.schema != super::MCP_PROJECT_LEDGER_SCHEMA
-        || ledger.issue != 926
-        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
-        || ledger.source_of_truth != "Calyx Aster MCP project tool ledger"
-        || ledger.record_count != ledger.records.len()
-        || ledger.records.is_empty()
-    {
-        return Err(invalid_mcp_project(
-            "ledger",
-            "schema, issue, and count are invalid",
-        ));
-    }
-    for record in &ledger.records {
-        if record.request_id.trim().is_empty()
-            || record.requested_by.trim().is_empty()
-            || record.state_sha256.len() != 64
-            || record.state_bytes == 0
-            || record.affected_ids.is_empty()
-        {
-            return Err(invalid_mcp_project(
-                "ledger.record",
-                "required record fields are invalid",
-            ));
-        }
-    }
-    Ok(())
-}
+use super::{EcosystemPublishCatalog, invalid_mcp_project};
 
 pub(super) fn validate_publish_catalog(
     catalog: &EcosystemPublishCatalog,
