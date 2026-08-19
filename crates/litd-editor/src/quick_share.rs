@@ -50,6 +50,8 @@ pub use quick_share_store::{
 const MAX_LOADED_PACKAGE_BYTES: u64 = 64 * 1024 * 1024;
 static PACKAGE_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+use serde_json::Value;
+
 use quick_share_lowering::{
     build_source_provenance, collect_verified_assets, lower_document_for_runtime,
 };
@@ -71,8 +73,12 @@ pub fn build_quick_share_package(
     let play_build_fingerprint = stable_fingerprint(&session.build)?;
     let source_provenance =
         build_source_provenance(document, session.build.source_fingerprint.clone())?;
-    let lowered_document =
-        lower_document_for_runtime(document, &session, &assets, &play_build_fingerprint)?;
+    let lowered_document = canonicalize_json_value(lower_document_for_runtime(
+        document,
+        &session,
+        &assets,
+        &play_build_fingerprint,
+    )?)?;
     let document_fingerprint = stable_fingerprint(&lowered_document)?;
     let package_id = format!("litd.quick_share.{}", clean_segment(&request.share_id));
     let manifest_fingerprint = compute_manifest_fingerprint(
@@ -113,12 +119,26 @@ pub fn build_quick_share_package(
     Ok(package)
 }
 
+fn canonicalize_json_value(value: Value) -> Result<Value, EngineError> {
+    let bytes = serde_json::to_vec(&value).map_err(|error| EngineError::SerializationFailed {
+        format: "json",
+        reason: format!("canonicalize lowered document: {error}"),
+    })?;
+    serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
+        format: "json",
+        reason: format!("reparse canonicalized lowered document: {error}"),
+    })
+}
+
 pub fn serialize_quick_share_package(
     package: &QuickSharePackage,
     max_package_bytes: usize,
 ) -> Result<Vec<u8>, EngineError> {
     validate_package(package)?;
     let bytes = package_bytes(package)?;
+    // Independent readback of the exact JSON that will hit disk. Fail here if
+    // serde number/map encoding would drift the stored document fingerprint.
+    parse_quick_share_package(&bytes)?;
     if bytes.len() > max_package_bytes {
         tracing::error!(
             package_id = %package.package_id,
