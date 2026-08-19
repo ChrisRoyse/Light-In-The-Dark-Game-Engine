@@ -43,7 +43,8 @@ fn issue1901_fresh_world_persists_playable_unit_and_runtime_package() {
     let before = read_world_record(&aster_dir, &spec.calyx_document_id)
         .unwrap()
         .is_some();
-    let (created, _writeback) = persist_editor_world(&aster_dir, spec.clone()).unwrap();
+    let created = create_editor_world_record(spec.clone()).unwrap();
+    let _writeback = write_world_record(&aster_dir, &created).unwrap();
     let persisted_readback = read_world_record(&aster_dir, &spec.calyx_document_id)
         .unwrap()
         .expect("fresh world must be physically present in Aster");
@@ -139,7 +140,8 @@ fn issue1901_fresh_world_persists_playable_unit_and_runtime_package() {
 fn issue1901_deleted_playable_unit_fails_before_package_write() {
     let (temp_root, _legacy_state_path, aster_dir) = test_paths("deleted-playable-unit");
     let spec = EditorWorldCreationSpec::issue1210_default();
-    let (_, persisted_readback) = persist_editor_world(&aster_dir, spec.clone()).unwrap();
+    let created = create_editor_world_record(spec.clone()).unwrap();
+    let persisted_readback = write_world_record(&aster_dir, &created).unwrap();
     let persisted = parse_world_record(&persisted_readback.bytes).unwrap();
     let mut deleted = persisted.document.clone();
     deleted.objects.remove(DEFAULT_WORLD_PLAYABLE_UNIT_ID);
