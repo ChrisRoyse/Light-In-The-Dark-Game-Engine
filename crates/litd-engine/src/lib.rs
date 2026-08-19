@@ -375,6 +375,12 @@ mod rpg_item_limited_test_fixture;
 #[path = "rpg/item_limited_tests.rs"]
 mod rpg_item_limited_tests;
 #[cfg(all(test, feature = "full-tests"))]
+#[path = "rpg/item_specs_catalog_1690.rs"]
+mod rpg_item_specs_catalog_1690;
+#[cfg(all(test, feature = "full-tests"))]
+#[path = "rpg/item_specs_catalog_1690_tests.rs"]
+mod rpg_item_specs_catalog_1690_tests;
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/item_specs_taxonomy_tests.rs"]
 mod rpg_item_specs_taxonomy_tests;
 #[cfg(all(test, feature = "full-tests"))]
@@ -416,6 +422,12 @@ mod rpg_race_specs_tests;
 #[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/racial_stealth_tests.rs"]
 mod rpg_racial_stealth_tests;
+#[cfg(all(test, feature = "full-tests"))]
+#[path = "rpg/ranger_home_terrain_test_fixture.rs"]
+mod rpg_ranger_home_terrain_test_fixture;
+#[cfg(all(test, feature = "full-tests"))]
+#[path = "rpg/ranger_home_terrain_tests.rs"]
+mod rpg_ranger_home_terrain_tests;
 #[cfg(all(test, feature = "full-tests"))]
 #[path = "rpg/regions_thera_batch_1649_1660.rs"]
 mod rpg_regions_thera_batch_1649_1660;

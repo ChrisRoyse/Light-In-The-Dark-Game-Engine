@@ -2,13 +2,10 @@ use super::*;
 
 impl EditorShellRuntime {
     pub(crate) fn world_delivery_controls(&mut self, ui: &mut egui::Ui) {
+        let has_active_record = self.world_creation.active_record.is_some();
         let delivery_error = match self.world_creation.active_record.as_ref() {
             Some(record) => world_delivery_readiness::error_for(&record.document),
-            None => Some(EngineError::UiRenderInvalidConfig {
-                field: "editor.world_delivery.active_world".to_string(),
-                reason: "create or load a persisted world before delivery actions become available"
-                    .to_string(),
-            }),
+            None => Some(world_delivery_readiness::missing_active_world_error()),
         };
         let delivery_ready = delivery_error.is_none();
         let hosted_ready = self.world_creation.status.starts_with("hosted:")
@@ -17,11 +14,10 @@ impl EditorShellRuntime {
 
         ui.separator();
         ui.label(RichText::new("World delivery").strong().color(TEXT_DIM));
-        ui.label(if delivery_ready {
-            "Ready: verify, package, publish, and host the active world."
-        } else {
-            "Delivery actions are disabled until a persisted playable world is active."
-        });
+        ui.label(world_delivery_readiness::summary_for(
+            has_active_record,
+            delivery_ready,
+        ));
 
         ui.label(RichText::new("Authoring").strong().color(TEXT_DIM));
         ui.horizontal_wrapped(|ui| {

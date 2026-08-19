@@ -426,7 +426,6 @@ impl EditorShellRuntime {
             &mut self.world_creation.invite_target_account,
             compact,
         );
-        self.world_delivery_controls(ui);
         self.world_camera_controls(ui);
         self.world_region_controls(ui);
         self.world_scenario_controls(ui);

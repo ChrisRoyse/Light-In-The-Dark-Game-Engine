@@ -198,6 +198,9 @@ impl EditorShellRuntime {
             {
                 tracing::error!(error = %err, "inspector reattach failed");
             }
+            // #1906: keep Create/Package/Publish in the docked slot so a
+            // popped inspector + World Map cannot bury the delivery surface.
+            self.world_delivery_controls(ui);
         });
     }
 

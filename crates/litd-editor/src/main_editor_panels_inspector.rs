@@ -70,14 +70,11 @@ impl EditorShellRuntime {
         ui.separator();
         self.intelligence_surfaces_panel(ui);
         ui.separator();
-        // Keep the world lifecycle reachable while authoring objects, triggers, and other
-        // modes. Terrain retains the full authoring form below; other modes get the same
-        // executable delivery surface at the top of the inspector instead of hiding it behind
-        // a mode switch.
-        if self.plan.active_mode != EditorMode::Terrain {
-            self.world_delivery_controls(ui);
-            ui.separator();
-        }
+        // #1906: delivery chrome stays at the top of every mode, including
+        // Terrain, so Create/Package/Publish are not buried under the form
+        // or a popped inspector.
+        self.world_delivery_controls(ui);
+        ui.separator();
         match self.plan.active_mode {
             EditorMode::Terrain => self.terrain_controls(ui),
             EditorMode::Objects => self.object_controls(ui),
